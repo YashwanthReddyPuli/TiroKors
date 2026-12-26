@@ -1,0 +1,25 @@
+# Agent sprint — 72 hours from kickoff
+Target v0.1.0 release candidate, not a guarantee. Codex lead; Antigravity independent ticket batches. Up to available concurrency; only one leader. No background persistence assumed. Update statuses from actual test evidence.
+
+| Ticket | Owner / branch | Window | Dependencies | Acceptance |
+|---|---|---|---|---|
+| TK-01 | Codex lead / foundation | 0–3h | — | repo, docs, contracts, compose, CI, clean install |
+| TK-02 | Codex backend / feat/backend-core | 3–10h | TK-01 | API DB health, migrations, owner auth, queue, preferences |
+| TK-03 | Supporting / feat/discovery | 3–18h | contracts, TK-02 | permitted ATS adapters, source health, real data where reachable, repeat dedupe |
+| TK-04 | Supporting / feat/frontend | 3–18h | contracts | responsive inbox/filters/settings, wire real endpoints, empty/error |
+| TK-05 | Lead QA / test/discovery | 18–24h | TK-02–04 | clean vertical slice, source proof and tests |
+| TK-06 | Codex AI / feat/matching | 24–33h | TK-05 | profile, multiple resumes, four provider configs, explainable scores/fallback |
+| TK-07 | Supporting / feat/documents | 24–42h | TK-06 | true PDF/DOCX tailoring, cover/recruiter drafts, risk evidence |
+| TK-08 | Codex application / feat/applications | 24–42h | TK-05 | single-use approval, manual/verified outcome, event history |
+| TK-09 | Supporting / feat/communications | 24–42h | TK-08 contract | Gmail OAuth/classification, Telegram/email/dash reminders, dedupe |
+| TK-10 | Frontend / feat/workspace | 33–48h | TK-06–09 | resume versions, application board, analytics/settings |
+| TK-11 | Lead / feat/mcp | 48–56h | TK-10 | authenticated API and read-only MCP |
+| TK-12 | QA / test/release | 48–64h | TK-11 | security, accessibility, backups, restore, no hidden failures |
+| TK-13 | Lead / release/v0.1.0 | 64–72h | TK-12 | clean install, versioned RC, release notes and owner sign-off |
+
+## Cut rules
+P0 all core workflow including configurable providers and honest unconnected integration states. P1 twelve direct automated portal connectors and platform-specific autofill/submit only if approved and verified. Never sacrifice privacy, data correctness or tests for deadline. If blocked, report RC with exact unsatisfied gates.
+## Agent handoff prompt
+Read AGENTS.md and assigned ticket. Inspect repo; work only own branch/path. Implement original, functional code with tests and real evidence. Update issue with branch, commit, tests, blockers. Do not merge or publish without lead/owner approval. Do not access credentials or execute real applications.
+## Initial status
+Foundation work underway. Other tickets queued, not yet assigned to active external sessions.
