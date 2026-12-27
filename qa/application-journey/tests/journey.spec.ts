@@ -47,7 +47,13 @@ test.describe("Full Application Journey QA (Steps 1–23)", () => {
       await page.getByLabel("Location").fill("Bengaluru, India");
       await page.getByLabel("Apply URL").fill(destUrl);
       await page.getByLabel("Description").fill("Require Python, FastAPI, SQL, and Docker.");
+      const imported = page.waitForResponse((response) =>
+        response.url().endsWith("/api/v1/opportunities/import") && response.request().method() === "POST",
+        { timeout: 15000 },
+      );
       await page.getByRole("button", { name: "Import listing" }).click();
+      const response = await imported;
+      expect(response.ok(), `Import ${i + 1} returned HTTP ${response.status()}`).toBe(true);
       await expect(page.getByRole("heading", { name: "Import opportunity" })).toBeHidden();
     }
     await expect(page.getByRole("option", { name: new RegExp(title) })).toHaveCount(1);

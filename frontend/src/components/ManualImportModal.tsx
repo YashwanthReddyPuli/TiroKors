@@ -27,7 +27,15 @@ export function ManualImportModal({ open, onClose, onImported }: ManualImportMod
 
   useEffect(() => {
     if (!open) return;
-    requestAnimationFrame(() => titleInputRef.current?.focus());
+    const previous = document.activeElement;
+    titleInputRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !submitting) onClose();
     };
@@ -124,7 +132,7 @@ export function ManualImportModal({ open, onClose, onImported }: ManualImportMod
               Import opportunity
             </h2>
             <p style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 2 }}>
-              Record a listing manually without server-side URL fetching.
+              Paste the listing details. The link stays unopened.
             </p>
           </div>
           <button
