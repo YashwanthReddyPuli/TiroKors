@@ -53,7 +53,15 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
       await page.getByLabel("Role title *").fill(syntheticTitle);
       await page.getByLabel("Company *").fill(syntheticCompany);
       await page.getByLabel("Location").fill("Bengaluru, India");
-      await page.getByRole("button", { name: "Import listing" }).click();
+      const modal = page.getByRole("dialog", {name: "Import opportunity"});
+      await expect(modal.getByLabel("Role title *")).toHaveValue(syntheticTitle);
+      await expect(modal.getByLabel("Company *")).toHaveValue(syntheticCompany);
+      await expect(modal.getByLabel("Location")).toHaveValue("Bengaluru, India");
+      const [response] = await Promise.all([
+        page.waitForResponse(res=>res.url().endsWith("/opportunities/import"), {timeout:15000}),
+        modal.getByRole("button", { name: "Import listing" }).click()
+      ]);
+      expect(response.status()).toBe(201);
       await expect(page.getByRole("heading", { name: "Import opportunity" })).toBeHidden();
     }
 
@@ -61,6 +69,7 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     await expect(page.getByRole("option", { name: new RegExp(syntheticTitle) })).toHaveCount(1);
 
     // Save and verify persistence across reload
+    await page.getByRole("option", {name:new RegExp(syntheticTitle)}).click();
     await page.getByRole("button", { name: /^Save$/ }).click();
     await expect(page.getByRole("button", { name: /^Saved$/ })).toBeVisible();
     await page.reload();

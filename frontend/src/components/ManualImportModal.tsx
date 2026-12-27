@@ -26,7 +26,11 @@ export function ManualImportModal({ open, onClose, onImported }: ManualImportMod
 
   useEffect(() => {
     if (!open) return;
-    requestAnimationFrame(() => titleInputRef.current?.focus());
+    titleInputRef.current?.focus();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !submitting) {
         onClose();
