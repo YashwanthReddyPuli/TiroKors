@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 
 const OWNER_TOKEN = process.env.QA_OWNER_TOKEN || "";
 const COMPOSE_PROJECT = process.env.QA_COMPOSE_PROJECT || "";
+const COMPOSE_ENV_FILE = process.env.QA_ENV_FILE || "";
 
 test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
   test.beforeEach(() => {
@@ -57,19 +58,23 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     }
 
     // Should not create duplicate entries
-    const matches = page.getByText(syntheticTitle);
-    await expect(matches.first()).toBeVisible();
+    await expect(page.getByText(syntheticTitle)).toHaveCount(1);
 
-    // Save via button and verify persistence across reload
+    // Save and verify persistence across reload
     await page.getByRole("button", { name: /^Save$/ }).click();
+    await expect(page.getByRole("button", { name: /^Saved$/ })).toBeVisible();
     await page.reload();
     await expect(page.getByText(syntheticTitle).first()).toBeVisible();
 
-    // Optional API container restart verification when running under isolated Compose
+    // API container restart verification on Linux/Windows under isolated Compose
     if (COMPOSE_PROJECT) {
-      execFileSync("docker", ["compose", "-p", COMPOSE_PROJECT, "restart", "backend"], {
-        stdio: "inherit",
-      });
+      const args = ["compose", "-p", COMPOSE_PROJECT];
+      if (COMPOSE_ENV_FILE) {
+        args.push("--env-file", COMPOSE_ENV_FILE);
+      }
+      args.push("restart", "backend");
+      execFileSync("docker", args, { stdio: "inherit" });
+
       await expect(async () => {
         const res = await page.request.get("/api/v1/health");
         expect(res.ok()).toBeTruthy();
@@ -79,7 +84,7 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     }
   });
 
-  test("settings persistence, keyboard navigation, mobile viewport, discovery run, and sign-out", async ({
+  test("settings persistence, keyboard navigation, mobile viewport, and sign-out", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -98,17 +103,12 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     await page.getByRole("link", { name: "Settings" }).click();
     await expect(page.getByLabel("Minimum stipend (INR / month)")).toHaveValue("25000");
 
-    // Return to Discover for live verified-board discovery run (no external apply visits)
+    // Keyboard navigation on Discover
     await page.getByRole("link", { name: "Discover" }).click();
-    await page.getByRole("button", { name: "Run discovery" }).click();
-    await expect(page.getByRole("button", { name: "Run discovery" })).toBeEnabled({
-      timeout: 45_000,
-    });
-
-    // Open Source Health drawer to inspect verified vs unsupported status
     await page.getByRole("button", { name: /Sources \(/ }).click();
     await expect(page.getByRole("heading", { name: "Source health" })).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(page.getByRole("heading", { name: "Source health" })).toBeHidden();
 
     // Mobile viewport check (no horizontal overflow)
     await page.setViewportSize({ width: 390, height: 844 });
@@ -122,5 +122,33 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     await expect(page.getByRole("heading", { name: "Open your workspace" })).toBeVisible();
     const afterLogout = await page.request.get("/api/v1/opportunities");
     expect(afterLogout.status()).toBe(401);
+  });
+
+  test("live discovery check through UI against enabled verified boards only", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    await page.getByLabel("Owner token").fill(OWNER_TOKEN);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Run discovery" }).click();
+    await expect(page.getByRole("button", { name: "Run discovery" })).toBeEnabled({
+      timeout: 60_000,
+    });
+
+    // Read honest source health & run summary via authenticated session
+    const sourcesRes = await page.request.get("/api/v1/sources");
+    expect(sourcesRes.ok()).toBeTruthy();
+    const sourcesJson = await sourcesRes.json();
+    const summary = sourcesJson.last_run;
+    console.log("LIVE_DISCOVERY_SUMMARY:", JSON.stringify(summary));
+
+    const enabledSources = (sourcesJson.items || []).filter((s: { enabled: boolean }) => s.enabled);
+    for (const src of enabledSources) {
+      expect(src.policy_status).toBe("verified");
+    }
+    if (summary) {
+      expect(summary.sources_checked).toBeGreaterThanOrEqual(1);
+    }
   });
 });
