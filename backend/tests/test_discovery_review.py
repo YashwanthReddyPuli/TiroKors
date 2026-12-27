@@ -160,3 +160,16 @@ def test_separate_posting_ids_and_updated_description():
     updated, created, _, _ = deduplicate_opportunities(both, [changed])
     assert not created and len(updated) == 2
     assert updated[0].review_warnings and updated[0].listing_status == "saved"
+
+
+def test_explicit_foreign_locations_and_india_exclusions_override_ambiguous_signals():
+    from app.discovery.quality.location import normalize_location_and_eligibility as locate
+
+    for place in ("Hyderabad, Sindh, Pakistan", "Manila, NCR, Philippines", "Remote, US"):
+        assert locate(place, title="Software Intern India Team").eligibility_status != "eligible"
+        assert locate(place).eligibility_status != "eligible"
+    for exclusion in ("India excluded", "India not eligible", "outside of India", "not open in India"):
+        assert locate(f"Remote worldwide ({exclusion})").eligibility_status == "ineligible"
+    for place in ("Mysuru", "Vizag", "Visakhapatnam", "Bhubaneswar", "Guwahati", "Mangalore"):
+        assert locate(place).eligibility_status == "eligible"
+    assert locate("Remote, US or India").eligibility_status == "eligible"

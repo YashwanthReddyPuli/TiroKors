@@ -33,11 +33,35 @@ CITY_ALIASES: dict[str, tuple[str, str]] = {
     "jaipur": ("Jaipur", "Rajasthan"),
     "indore": ("Indore", "Madhya Pradesh"),
     "chandigarh": ("Chandigarh", "Chandigarh"),
+    "mysore": ("Mysuru", "Karnataka"),
+    "mysuru": ("Mysuru", "Karnataka"),
+    "mangalore": ("Mangaluru", "Karnataka"),
+    "mangaluru": ("Mangaluru", "Karnataka"),
+    "manipal": ("Manipal", "Karnataka"),
+    "hubballi": ("Hubballi", "Karnataka"),
+    "visakhapatnam": ("Visakhapatnam", "Andhra Pradesh"),
+    "vizag": ("Visakhapatnam", "Andhra Pradesh"),
+    "vijayawada": ("Vijayawada", "Andhra Pradesh"),
+    "bhubaneswar": ("Bhubaneswar", "Odisha"),
+    "mohali": ("Mohali", "Punjab"),
+    "lucknow": ("Lucknow", "Uttar Pradesh"),
+    "ghaziabad": ("Ghaziabad", "Uttar Pradesh"),
+    "faridabad": ("Faridabad", "Haryana"),
+    "nagpur": ("Nagpur", "Maharashtra"),
+    "thane": ("Thane", "Maharashtra"),
+    "surat": ("Surat", "Gujarat"),
+    "vadodara": ("Vadodara", "Gujarat"),
+    "gandhinagar": ("Gandhinagar", "Gujarat"),
+    "bhopal": ("Bhopal", "Madhya Pradesh"),
+    "guwahati": ("Guwahati", "Assam"),
+    "patna": ("Patna", "Bihar"),
+    "dehradun": ("Dehradun", "Uttarakhand"),
+    "kozhikode": ("Kozhikode", "Kerala"),
     "coimbatore": ("Coimbatore", "Tamil Nadu"),
 }
 
 _INDIA_STATES_RE = re.compile(
-    r"(?i)\b(karnataka|maharashtra|telangana|tamil\s+nadu|haryana|uttar\s+pradesh|west\s+bengal|gujarat|kerala|rajasthan)\b"
+    r"(?i)\b(karnataka|maharashtra|telangana|tamil\s+nadu|haryana|uttar\s+pradesh|west\s+bengal|gujarat|kerala|rajasthan|andhra\s+pradesh|odisha|madhya\s+pradesh|uttarakhand|assam|bihar|goa|chhattisgarh|jharkhand|himachal\s+pradesh)\b"
 )
 _INDIA_TEXT_RE = re.compile(
     r"(?i)\b(india|anywhere\s+in\s+india|remote\s*[-–(/]?\s*india|india\s*[-–)/]?\s*remote)\b"
@@ -48,6 +72,7 @@ _INDIA_CODE_RE = re.compile(r"^(?:IN|IND)$|^(?i:remote|hybrid|onsite)\s*[-,( /]\
 _NON_INDIA_RE = re.compile(
     r"(?i)\b("
     r"united\s+states|u\.s\.a?\.?|usa|uk|united\s+kingdom|canada|germany|france|"
+    r"us|pakistan|sindh|philippines|manila|bangladesh|indonesia|malaysia|uae|dubai|"
     r"singapore|australia|netherlands|ireland|switzerland|japan|brazil|mexico|"
     r"denmark|serbia|poland|spain|italy|sweden|norway|finland|"
     r"san\s+francisco|new\s+york|seattle|austin|boston|london|berlin|paris|toronto|"
@@ -111,7 +136,11 @@ def normalize_location_and_eligibility(
     )
     has_non_india = bool(_NON_INDIA_RE.search(raw or "") or _US_STATE_CODE_RE.search(raw or ""))
 
-    if re.search(r"(?i)\b(?:except|excluding|outside|not in)\s+india\b", combined):
+    if re.search(
+        r"(?i)\b(?:(?:except|excluding|outside|not (?:available |open )?in)\s+(?:of\s+)?india"
+        r"|india\s*(?:[-:–]\s*)?(?:is\s+)?(?:excluded|not (?:eligible|supported|allowed)))\b",
+        combined,
+    ):
         return NormalizedLocation(
             raw_location=raw, work_mode=work_mode, eligibility_status="ineligible",
             eligibility_reason="India explicitly excluded.",
