@@ -7,7 +7,7 @@ test("synthetic resume, approval and uncertain manual outcome", async ({page}) =
   test.skip(!project || !env, "Requires disposable Compose fixtures");
   const pdf = execFileSync("docker", ["compose","-p",project!,"--env-file",env!,
     "exec","-T","backend","python","-c",
-    "import sys; from reportlab.pdfgen import canvas; c=canvas.Canvas(sys.stdout.buffer); c.drawString(40,700,'Synthetic training project using Python'); c.save()"]);
+    "import sys; from app.documents import StructuredResume, render_pdf_bytes; sys.stdout.buffer.write(render_pdf_bytes(StructuredResume(candidate_name='Synthetic Candidate',projects=['Synthetic training project using Python'],source_sha256='synthetic')))"]);
   await page.goto("/");
   await page.getByLabel("Owner token").fill(process.env.QA_OWNER_TOKEN!);
   await page.getByRole("button",{name:"Sign in"}).click();

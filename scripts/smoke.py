@@ -47,7 +47,7 @@ if __name__ == "__main__":
             "backend",
             "python",
             "-c",
-            "import sys; from reportlab.pdfgen import canvas; c=canvas.Canvas(sys.stdout.buffer); c.drawString(40,740,'Synthetic Candidate'); c.drawString(40,720,'Projects'); c.drawString(40,700,'Synthetic training project using Python'); c.save()",
+            "import sys; from app.documents import StructuredResume, render_pdf_bytes; sys.stdout.buffer.write(render_pdf_bytes(StructuredResume(candidate_name='Synthetic Candidate',projects=['Synthetic training project using Python'],source_sha256='synthetic')))",
         ]
     )
     upload = (

@@ -1,13 +1,12 @@
-"""PDF and DOCX resume generation using ReportLab and python-docx."""
+"""PDF and DOCX resume generation using Cairo and python-docx."""
 
 from __future__ import annotations
 
 import io
 
 from docx import Document as DocxDocument
-from reportlab.lib.pagesizes import A4
-from reportlab.pdfgen import canvas
 
+from app.documents.pdf import render_pdf_bytes as render_pdf_bytes
 from app.documents.schemas import StructuredResume, TailoredClaim
 
 
@@ -50,36 +49,6 @@ def render_resume_text(
             lines.append(f"- {item}")
 
     return "\n".join(lines).strip()
-
-
-def render_pdf_bytes(
-    resume: StructuredResume,
-    tailored_claims: list[TailoredClaim] | None = None,
-) -> bytes:
-    """Generate a clean, ATS-readable PDF resume in memory."""
-    buffer = io.BytesIO()
-    pdf = canvas.Canvas(buffer, pagesize=A4)
-    width, height = A4
-    y = height - 48
-
-    text = render_resume_text(resume, tailored_claims)
-    pdf.setFont("Helvetica", 10)
-
-    for raw_line in text.splitlines():
-        if y < 48:
-            pdf.showPage()
-            pdf.setFont("Helvetica", 10)
-            y = height - 48
-        if raw_line in {"Summary", "Tailored Highlights", "Skills", "Experience", "Projects", "Education"}:
-            pdf.setFont("Helvetica-Bold", 11)
-            pdf.drawString(48, y, raw_line)
-            pdf.setFont("Helvetica", 10)
-        else:
-            pdf.drawString(48, y, raw_line[:105])
-        y -= 15
-
-    pdf.save()
-    return buffer.getvalue()
 
 
 def render_docx_bytes(

@@ -9,6 +9,7 @@ RUN pip install --no-cache-dir .
 FROM python:3.12-slim
 ENV PATH="/opt/venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends libcairo2 fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 RUN groupadd -r tirokors && useradd -r -g tirokors tirokors
 COPY --from=build /opt/venv /opt/venv
 COPY --chown=tirokors:tirokors app app

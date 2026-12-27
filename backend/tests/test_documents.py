@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 
 import pytest
-from reportlab.pdfgen import canvas
+from pypdf import PdfWriter
 
 from app.documents import (
     DocumentExtractionError,
@@ -76,9 +76,9 @@ def test_malformed_and_scanned_uploads_are_flagged_or_rejected():
 
     # Scanned / blank-page PDF with no extractable text
     buf = io.BytesIO()
-    c = canvas.Canvas(buf)
-    c.showPage()
-    c.save()
+    c = PdfWriter()
+    c.add_blank_page(width=595, height=842)
+    c.write(buf)
     scanned = extract_document_text("scanned.pdf", buf.getvalue())
     assert scanned.is_scanned_or_unreadable is True
     assert any("scanned" in w.lower() for w in scanned.extraction_warnings)
@@ -138,3 +138,11 @@ def test_tailoring_requires_evidence_and_never_invents_claims():
     # Export tailored PDF and DOCX
     assert service.export_pdf(tailored.version_id).startswith(b"%PDF-")
     assert service.export_docx(tailored.version_id).startswith(b"PK")
+
+
+def test_pdf_text_survives_wrapping_and_unicode():
+    resume = _sample_structured_resume()
+    resume.projects = ["₹25,000 • Bengaluru " + "W" * 320 + " finalmarker"]
+    text = extract_document_text("long.pdf", render_pdf_bytes(resume)).raw_text
+    assert "₹25,000" in text and "finalmarker" in text
+    assert "W" * 320 in "".join(text.split())

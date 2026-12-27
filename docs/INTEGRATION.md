@@ -45,4 +45,4 @@ For Codex use the same command and arguments under `[mcp_servers.tirokors]` with
 
 ## Dependency review
 
-Run the Release audit workflow alongside functional CI. Gitleaks scans the checked-out files. The dependency job resolves the backend in a fresh environment and runs pip-audit on all third-party runtime packages. The local audit reported CVE-2026-137940 for Pillow 13.0.0 via ReportLab 5.2.0 with no fix version listed. The application renders escaped text and does not call Pillow ImageMath. Keep release pending a clean audit or explicit risk review. No advisory is suppressed.
+Run the Release audit workflow alongside functional CI. Gitleaks scans the checked-out files. The dependency job resolves the backend in a fresh environment and runs pip-audit on all third-party runtime packages. An earlier audit flagged CVE-2026-137940 in Pillow via ReportLab. Both packages were removed from the backend dependency graph. Both PDF export paths now share a selectable text renderer using Cairo and DejaVu Sans. Docker installs libcairo2 and fonts-dejavu-core. Native installs need Cairo and fonts too. No advisory is suppressed.

@@ -10,4 +10,4 @@ Stacked on `feat/documents` (PR #16). Enhances resume tailoring, single-column A
   - `audit_document_quality(...) -> QualityAuditReport` (missing sections, broken extraction, unsupported claims, excessive length, unresolved placeholders, keyword stuffing, explicit ATS limitations note).
   - `build_application_assistance(...) -> ApplicationAssistanceBundle` (company-specific cover letter, recruiter draft, grounded Q&A flagging missing info).
 - **Versioning:** Immutable `ResumeVersion` hashing remains owned by `app.documents.service.DocumentService`.
-- **Dependencies:** Same as `backend/app/documents/requirements.txt` (`pypdf>=6.0,<8`, `reportlab>=4.2,<6`, `python-docx>=1.1,<2`).
+- **Dependencies:** Same as `backend/app/documents/requirements.txt` (`pypdf>=6.0,<8`, `cairocffi>=1.7,<2`, `python-docx>=1.1,<2`).

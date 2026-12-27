@@ -5,7 +5,7 @@ Standalone Python service for TK-07: PDF/DOCX resume extraction, structured resu
 ## Dependencies & System Packages
 - Python packages (see `requirements.txt`):
   - `pypdf>=6.0,<8` (BSD-3-Clause, pure Python PDF text extraction)
-  - `reportlab>=4.2,<6` (BSD, pure Python PDF generation)
+  - `cairocffi>=1.7,<2` (requires libcairo2 and fonts-dejavu-core)
   - `python-docx>=1.1,<2` (MIT, DOCX extraction and generation; pulls `lxml`)
 - System packages: **None required** for pure-Python PDF/DOCX extraction and generation. (OCR for scanned image-only PDFs is intentionally not bundled; scanned PDFs are flagged with `is_scanned_or_unreadable=True`.)
 
