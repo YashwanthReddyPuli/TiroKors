@@ -6,6 +6,7 @@ import re
 
 from pydantic import BaseModel
 
+from app.discovery.normalizer import classify_work_mode
 from app.discovery.schemas import EligibilityStatus, WorkMode
 
 CITY_ALIASES: dict[str, tuple[str, str]] = {
@@ -80,20 +81,7 @@ def normalize_location_and_eligibility(
     combined = f"{raw or ''}\n{title}".strip()
     combined_lower = combined.lower()
 
-    if "hybrid" in f"{work_mode_hint or ''} {raw or ''} {title}".lower():
-        work_mode: WorkMode = "hybrid"
-    elif is_remote_hint is True or any(
-        tok in f"{work_mode_hint or ''} {raw or ''} {title}".lower()
-        for tok in ("remote", "work from home", "wfh", "distributed")
-    ):
-        work_mode = "remote"
-    elif any(
-        tok in f"{work_mode_hint or ''} {raw or ''}".lower()
-        for tok in ("on-site", "onsite", "in-office", "in office")
-    ) or (raw is not None):
-        work_mode = "onsite"
-    else:
-        work_mode = "unknown"
+    work_mode = classify_work_mode(work_mode_hint, is_remote_hint, raw, title)
 
     cities: list[str] = []
     states: list[str] = []

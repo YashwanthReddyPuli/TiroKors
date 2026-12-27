@@ -105,12 +105,25 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     // Settings persistence
     await page.getByRole("link", { name: "Settings" }).click();
     const stipendInput = page.getByLabel("Minimum stipend (INR / month)");
+    await expect(page.getByRole("button",{name:"All CS + Quant", exact:true})).toHaveAttribute("aria-pressed","true");
+    await page.getByRole("button",{name:"Quant only"}).click();
+    await page.getByLabel("On-site",{exact:true}).uncheck();
+    await page.getByLabel("Hybrid",{exact:true}).uncheck();
     await stipendInput.fill("25000");
     await page.getByRole("button", { name: "Save preferences" }).click();
     await expect(page.getByText("Preferences saved.")).toBeVisible();
     await page.reload();
     await page.getByRole("link", { name: "Settings" }).click();
     await expect(page.getByLabel("Minimum stipend (INR / month)")).toHaveValue("25000");
+
+    await expect(page.getByRole("button",{name:"Quant only"})).toHaveAttribute("aria-pressed","true");
+    await expect(page.getByLabel("On-site",{exact:true})).not.toBeChecked();
+    await expect(page.getByLabel("Remote / online",{exact:true})).toBeChecked();
+    await page.getByRole("button",{name:"All CS + Quant",exact:true}).click();
+    await page.getByLabel("On-site",{exact:true}).check();
+    await page.getByLabel("Hybrid",{exact:true}).check();
+    await page.getByRole("button", {name:"Save preferences"}).click();
+    await expect(page.getByText("Preferences saved.")).toBeVisible();
 
     // Keyboard navigation on Discover
     await page.getByRole("link", { name: "Discover" }).click();
@@ -131,6 +144,31 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     await expect(page.getByRole("heading", { name: "Open your workspace" })).toBeVisible();
     const afterLogout = await page.request.get("/api/v1/opportunities");
     expect(afterLogout.status()).toBe(401);
+  });
+
+  test("filter a multi-role internship by family, exact role and mode", async ({page}) => {
+    await page.goto("/");
+    await page.getByLabel("Owner token").fill(OWNER_TOKEN);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("heading",{name:"Discover"})).toBeVisible();
+    const title = "Synthetic IoT Firmware Intern";
+    const added = await page.request.post("/api/v1/opportunities/import", {
+      headers: {"X-TiroKors":"1"}, data: {title, company:"Synthetic lab", location:"Pune, India", work_mode:"remote"}
+    });
+    expect(added.ok()).toBeTruthy();
+    const role = page.getByLabel("Role category",{exact:true});
+    const mode = page.getByLabel("Work mode",{exact:true});
+    const job = page.getByRole("option",{name:new RegExp(title)});
+    await role.selectOption("IoT");
+    await expect(job).toBeVisible();
+    await mode.selectOption("onsite");
+    await expect(job).toHaveCount(0);
+    await mode.selectOption("remote");
+    await expect(job).toBeVisible();
+    await role.selectOption("DevOps");
+    await expect(job).toHaveCount(0);
+    await role.selectOption("group:Systems & Emerging Tech");
+    await expect(job).toBeVisible();
   });
 
   test("live discovery check through UI against enabled verified boards only", async ({ page }) => {

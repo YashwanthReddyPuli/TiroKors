@@ -198,10 +198,10 @@ export function ManualImportModal({ open, onClose, onImported }: ManualImportMod
                 value={workMode}
                 onChange={(e) => setWorkMode(e.target.value as WorkMode)}
               >
-                <option value="unknown">Unknown</option>
-                <option value="remote">Remote</option>
+                <option value="unknown">Unspecified</option>
+                <option value="remote">Remote / online</option>
                 <option value="hybrid">Hybrid</option>
-                <option value="onsite">Onsite</option>
+                <option value="onsite">On-site</option>
               </select>
             </label>
 

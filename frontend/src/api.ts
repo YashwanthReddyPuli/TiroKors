@@ -126,3 +126,7 @@ export const login = (token:string) => requestJson("/api/v1/auth/login", {
   method:"POST", headers:{ Authorization:"Bearer "+token },
 });
 export const logout = () => requestJson("/api/v1/auth/logout", {method:"POST"});
+
+export function fetchRolePresets(signal?: AbortSignal) {
+  return requestJson<{ presets: Record<string, string[]>; groups: Record<string, string[]> }>("/api/v1/discovery/role-presets", { signal });
+}

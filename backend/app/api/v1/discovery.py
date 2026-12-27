@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.core.database import get_session_factory
+from app.discovery.catalog import FAMILIES, PRESETS
 from app.discovery.schemas import (
     ConnectorHealth,
     DiscoveryRunResult,
@@ -37,6 +38,11 @@ class OpportunitiesResponse(BaseModel):
 class SourcesResponse(BaseModel):
     items: list[ConnectorHealth]
     last_run: DiscoveryRunResult | None = None
+
+
+@router.get("/discovery/role-presets")
+def role_presets():
+    return {"presets": PRESETS, "groups": {k: list(v) for k, v in FAMILIES.items()}}
 
 
 @router.get("/opportunities", response_model=OpportunitiesResponse)

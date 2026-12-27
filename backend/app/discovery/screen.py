@@ -2,9 +2,9 @@
 
 import re
 
+from app.discovery.catalog import ALL_ROLES
 from app.discovery.quality.compensation import normalize_compensation
 from app.discovery.quality.location import normalize_location_and_eligibility
-from app.discovery.quality.roles import CORE_ROLE_KEYWORDS
 
 
 def locate(item):
@@ -25,12 +25,40 @@ def role(item, categories, excluded):
     full = f"{item.title}\n{item.description or ''}".casefold()
     if any(x.casefold() in full for x in excluded or [] if x.strip()):
         return None
-    terms = categories or CORE_ROLE_KEYWORDS
+    terms = categories or ALL_ROLES
     # A company overview can mention AI in every vacancy. Require title evidence.
     title = re.sub(r"[-_]+", " ", item.title.casefold())
     title = re.sub(r"\bai\s*(?:/|&|and)?\s*ml\b", "ai/ml", title)
-    # Prefer a specific label (e.g. Agentic AI) to a generic AI hit.
-    for category in sorted(terms, key=lambda key: key.casefold() == "artificial intelligence"):
+
+    # Specific titles take precedence over general software, AI and quant aliases.
+    def priority(key):
+        if key in ("Software Development", "Artificial Intelligence", "Quantitative Finance"):
+            return 3
+        if key in (
+            "Software Development Engineer (SDE)",
+            "Software Engineer (SWE)",
+            "Mobile App Development",
+        ):
+            return 2
+        if key in (
+            "SDET",
+            "AI / ML Research",
+            "Quant Development",
+            "Quant Research",
+            "Quant Trading",
+            "React Native",
+            "Android / Kotlin",
+            "iOS / Swift",
+        ):
+            return 0
+        return 1
+
+    for category in sorted(terms, key=priority):
+        if (
+            category in ("Software Development Engineer (SDE)", "Software Engineer (SWE)")
+            and "in test" in title
+        ):
+            continue
         keywords = terms[category]
         for text in dict.fromkeys((item.title.casefold(), title)):
             for term in keywords:

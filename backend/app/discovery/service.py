@@ -13,6 +13,7 @@ import httpx
 
 from app.discovery import screen, store
 from app.discovery.base import BaseConnector, ConnectorConfig, ConnectorError
+from app.discovery.catalog import ALL_ROLES, FAMILIES, categories_for
 from app.discovery.connectors import (
     AshbyConnector,
     GreenhouseConnector,
@@ -23,7 +24,6 @@ from app.discovery.deduplication import deduplicate_opportunities
 from app.discovery.india_expansion import SmartRecruitersAdapter
 from app.discovery.normalizer import normalize_posting
 from app.discovery.quality.internship import evaluate_internship_eligibility
-from app.discovery.quality.roles import CORE_ROLE_KEYWORDS
 from app.discovery.registry import get_full_source_catalog
 from app.discovery.schemas import (
     ConnectorHealth,
@@ -38,27 +38,9 @@ from app.discovery.schemas import (
 logger = logging.getLogger("tirokors.discovery.service")
 
 DEFAULT_PREFERENCES: dict[str, object] = {
-    "roles": [
-        "Artificial Intelligence",
-        "Machine Learning",
-        "Data Science",
-        "Data Analytics",
-        "Data Engineering",
-        "Agentic AI",
-        "Generative AI",
-        "Large Language Models",
-        "Retrieval Augmented Generation",
-        "Computer Vision",
-        "Natural Language Processing",
-        "Deep Learning",
-        "MLOps",
-        "AI Research",
-        "Applied AI",
-        "AI Engineering",
-        "AI Automation",
-    ],
-    "keywords": ["intern", "internship", "python", "pytorch", "llm", "rag"],
-    "excluded_keywords": ["senior", "staff", "principal", "director", "10+ years"],
+    "roles": list(ALL_ROLES),
+    "keywords": [],
+    "excluded_keywords": [],
     "required_skills": [],
     "preferred_skills": ["PyTorch", "FastAPI", "LangGraph", "Docker"],
     "locations": [
@@ -164,6 +146,11 @@ class DiscoveryService:
         q_lower = q.lower().strip() if q else None
         loc_lower = location.lower().strip() if location else None
 
+        role_filter = (
+            FAMILIES.get(role[6:], {})
+            if role and role.startswith("group:")
+            else (categories_for([role]) if role else {})
+        )
         for opp in items:
             if india_only and opp.eligibility_status != "eligible":
                 continue
@@ -171,7 +158,11 @@ class DiscoveryService:
                 continue
             if not status and opp.listing_status == "dismissed":
                 continue
-            if role and opp.role_category != role:
+            if (
+                role
+                and opp.role_category not in role_filter
+                and (not role_filter or not screen.role(opp, role_filter, []))
+            ):
                 continue
             if work_mode and opp.work_mode != work_mode:
                 continue
@@ -244,16 +235,8 @@ class DiscoveryService:
             else None
         )
 
-        if prefs.get("roles") and not custom_categories:
-            from app.discovery.filters import DEFAULT_ROLE_CATEGORIES
-
-            known = {name.lower(): list(terms) for name, terms in DEFAULT_ROLE_CATEGORIES.items()}
-            for name, terms in CORE_ROLE_KEYWORDS.items():
-                known[name.lower()] = list(terms)
-            known["machine learning"].extend(["mlops", "deep learning"])
-            known["artificial intelligence"].extend(["llm", "computer vision", "nlp"])
-            known["ai research"] = ["ai research", "ml research", "machine learning research"]
-            custom_categories = {role: known.get(role.lower(), [role]) for role in prefs["roles"]}
+        if not custom_categories:
+            custom_categories = categories_for(prefs.get("roles"))
         targets = [
             s
             for s in self.catalog

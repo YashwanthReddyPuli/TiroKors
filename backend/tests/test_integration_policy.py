@@ -3,6 +3,7 @@ import asyncio
 from fastapi.testclient import TestClient
 
 from app.discovery import screen
+from app.discovery.catalog import PRESETS, categories_for
 from app.discovery.registry import get_full_source_catalog
 from app.discovery.schemas import NormalizedOpportunity
 from app.main import app
@@ -66,7 +67,9 @@ def test_boilerplate_is_not_role_evidence():
     ):
         row = sample(title=title)
         row.description = "Our AI agents use machine learning and data analytics."
-        assert screen.role(row, None, []) is None
+        assert screen.role(row, categories_for(PRESETS["AI & Data"]), []) is None
+        if title.startswith(("Talent", "Sales")):
+            assert screen.role(row, None, []) is None
     for title in (
         "AI & ML Intern",
         "AIML Internship",
@@ -116,3 +119,57 @@ def test_invalid_gmail_key_is_unconfigured(monkeypatch):
     for name in live.GMAIL:
         monkeypatch.setenv(name, "invalid")
     assert not live.configured()
+
+
+def test_all_cs_quant_and_custom_presets():
+    from app.api.v1.core import Preferences
+
+    roles = Preferences().roles
+    assert roles == PRESETS["All CS + Quant"]
+    all_cs = categories_for(roles)
+    for title, category in [
+        ("Cybersecurity Intern", "Cybersecurity"),
+        ("Intern - Cyber Security", "Cybersecurity"),
+        ("IoT Engineering Internship", "IoT"),
+        ("Internet of Things Intern", "IoT"),
+        ("Full-Stack Developer Intern", "Full Stack"),
+        ("DevOps Intern", "DevOps"),
+        ("Software Engineer (CPD) - Winter Intern", "Software Engineer (SWE)"),
+        ("Quant Research Intern", "Quant Research"),
+        ("Quantitative Developer Intern", "Quant Development"),
+        ("SDE Intern", "Software Development Engineer (SDE)"),
+        ("Backend Software Engineer Intern", "Backend"),
+        ("Embedded Firmware Intern", "Embedded Systems"),
+        ("Data Engineer Intern", "Data Engineering"),
+        ("Distributed Systems Intern", "Backend"),
+        ("AI/ML Intern", "Machine Learning"),
+    ]:
+        job = sample(title=title)
+        assert screen.role(job, all_cs, []) == category
+        assert bool(screen.role(job, categories_for(PRESETS["Quant only"]), [])) == (
+            category in PRESETS["Quant only"]
+        )
+    assert screen.role(sample(title="XR developer intern"), categories_for(["XR developer"]), [])
+    assert not screen.role(sample(title="Sales Intern"), all_cs, [])
+
+
+def test_remote_aliases_hybrid_and_unknown():
+    from app.discovery.normalizer import classify_work_mode
+
+    for location, title, expected in [
+        ("Online - India", "IoT Intern", "remote"),
+        ("Mumbai", "SDE Online Internship", "remote"),
+        ("Remote India", "DevOps Intern", "remote"),
+        ("Pune (Hybrid)", "Quant Intern", "hybrid"),
+        ("Hyderabad - On-site", "Full stack intern", "onsite"),
+        ("India", "Distributed Systems Intern", "unknown"),
+        ("India", "Online Payments Backend Intern", "unknown"),
+    ]:
+        assert classify_work_mode(None, None, location, title) == expected
+        row = sample(location, title)
+        screen.locate(row)
+        assert row.work_mode == expected
+        assert not screen.preference_rejection(row, {"work_modes": ["remote", "hybrid", "onsite"]})
+        assert bool(screen.preference_rejection(row, {"work_modes": ["remote"]})) == (
+            expected != "remote"
+        )

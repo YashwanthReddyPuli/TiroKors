@@ -1,8 +1,10 @@
 import { InboxPanel } from "./IntegrationTools";
 import { FormEvent, useEffect, useState } from "react";
-import { fetchPreferences, patchPreferences } from "../api";
+import { fetchRolePresets, fetchPreferences, patchPreferences } from "../api";
 import type { Preferences } from "../types";
 import { joinCommaList, splitCommaList } from "../utils";
+
+const workModes = {remote: "Remote / online", hybrid: "Hybrid", onsite: "On-site"};
 
 interface SettingsViewProps {
   apiOnline: boolean;
@@ -14,7 +16,13 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
-  const [roles, setRoles] = useState("");
+  const [families, setFamilies] = useState<Record<string, string[]>>({});
+  const [presets, setPresets] = useState<Record<string, string[]>>({});
+  const [roles, setRoles] = useState<string[]>([]);
+  const [custom, setCustom] = useState("");
+  const [modes, setModes] = useState<string[]>([]);
+  const catalog = presets["All CS + Quant"] ?? [];
+  const chosen = Array.from(new Set([...roles, ...splitCommaList(custom)]));
   const [keywords, setKeywords] = useState("");
   const [excludedKeywords, setExcludedKeywords] = useState("");
   const [requiredSkills, setRequiredSkills] = useState("");
@@ -28,8 +36,11 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
   const [notifyEmail, setNotifyEmail] = useState(false);
   const [notifyDigest, setNotifyDigest] = useState(true);
 
-  const hydrate = (prefs: Preferences) => {
-    setRoles(joinCommaList(prefs.roles));
+  const hydrate = (prefs: Preferences, all = catalog) => {
+    const selected = prefs.roles.length ? prefs.roles : all;
+    setRoles(selected.filter(role => all.includes(role)));
+    setCustom(joinCommaList(selected.filter(role => !all.includes(role))));
+    setModes(prefs.work_modes?.length ? prefs.work_modes : Object.keys(workModes));
     setKeywords(joinCommaList(prefs.keywords));
     setExcludedKeywords(joinCommaList(prefs.excluded_keywords));
     setRequiredSkills(joinCommaList(prefs.required_skills));
@@ -49,9 +60,13 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
     let active = true;
     setLoading(true);
     setError(null);
-    fetchPreferences(controller.signal)
-      .then((prefs) => {
-        if (active) hydrate(prefs);
+    Promise.all([fetchPreferences(controller.signal), fetchRolePresets(controller.signal)])
+      .then(([prefs, choices]) => {
+        if (active) {
+          setPresets(choices.presets);
+          setFamilies(choices.groups);
+          hydrate(prefs, choices.presets["All CS + Quant"]);
+        }
       })
       .catch((err) => {
         if (active && !(err instanceof DOMException && err.name === "AbortError")) {
@@ -72,6 +87,10 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
     setError(null);
     setSavedNotice(null);
 
+    if (!chosen.length || !modes.length) {
+      setError("Select at least one role and one work mode.");
+      return;
+    }
     const parsedStipend = Number(stipendMinInr);
     const parsedFreq = Number(frequencyHours);
     if (Number.isNaN(parsedStipend) || parsedStipend < 0) {
@@ -86,7 +105,8 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
     setSaving(true);
     try {
       const updated = await patchPreferences({
-        roles: splitCommaList(roles),
+        roles: chosen,
+        work_modes: modes,
         keywords: splitCommaList(keywords),
         excluded_keywords: splitCommaList(excludedKeywords),
         required_skills: splitCommaList(requiredSkills),
@@ -117,7 +137,7 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
         <header className="panel-header">
           <div>
             <h2 id="prefs-heading">Discovery & matching preferences</h2>
-            <p className="quiet">Comma-separated lists control role filtering and discovery.</p>
+            <p className="quiet">These filters apply to your next India internship search.</p>
           </div>
           {loading && <span className="tag">Loading...</span>}
         </header>
@@ -135,15 +155,59 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
           )}
 
           <div className="form-grid">
-            <label className="field span-2">
+            <div className="field span-2">
               <span>Target roles</span>
-              <input
-                type="text"
-                value={roles}
-                onChange={(e) => setRoles(e.target.value)}
-                placeholder="Artificial Intelligence, Machine Learning, Data Science"
-              />
-            </label>
+              <div className="tk-choices" role="group" aria-label="Role presets">
+                {Object.entries(presets).map(([name, group]) => (
+                  <button type="button" className="secondary" key={name}
+                    aria-pressed={chosen.length === group.length && group.every(r => chosen.includes(r))}
+                    onClick={() => {setRoles(group); setCustom("");}}>
+                    {name}
+                  </button>
+                ))}
+              </div>
+              <details className="tk-categories">
+                <summary>Customize roles · {chosen.length} selected</summary>
+                <button type="button" className="secondary" onClick={() => {setRoles([]); setCustom("");}}>Clear roles</button>
+                {Object.entries(families).map(([name, group]) => (
+                  <details key={name}>
+                    <summary>{name} · {group.filter(r => roles.includes(r)).length}/{group.length}</summary>
+                    <div className="tk-choices">
+                      <button type="button" className="secondary" onClick={() => setRoles([...new Set([...roles, ...group])])}>Select group</button>
+                      <button type="button" className="secondary" onClick={() => setRoles(roles.filter(r => !group.includes(r)))}>Clear group</button>
+                    </div>
+                    <div className="tk-role-grid">
+                      {group.map(role => (
+                        <label className="checkbox-inline" key={role}>
+                          <input type="checkbox" checked={roles.includes(role)}
+                            onChange={e => setRoles(e.target.checked ? [...roles, role] : roles.filter(r => r !== role))} />
+                          {role}
+                        </label>
+                      ))}
+                    </div>
+                  </details>
+                ))}
+                <label className="field">
+                  <span>Extra title phrases, separated by commas</span>
+                  <input value={custom} onChange={e => setCustom(e.target.value)}
+                    placeholder="Example: Compiler tooling, XR developer" />
+                </label>
+              </details>
+            </div>
+
+            <div className="field span-2">
+              <span>Work modes for new searches</span>
+              <div className="tk-choices" role="group" aria-label="Work modes for new searches">
+                {Object.entries(workModes).map(([mode, label]) => (
+                  <label key={mode} className="checkbox-inline">
+                    <input type="checkbox" checked={modes.includes(mode)}
+                      onChange={e => setModes(e.target.checked ? [...modes, mode] : modes.filter(m => m !== mode))} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              <small className="quiet">Select all three to include listings with an unspecified work mode.</small>
+            </div>
 
             <label className="field">
               <span>Include keywords</span>

@@ -1202,3 +1202,11 @@ nav {
 .packet label {display:grid; gap:.4rem; font-size:.875rem; min-width:0;}
 .packet input:not([type=checkbox]), .packet select, .packet textarea {width:100%;min-width:0; padding:.6rem; border-radius:.5rem; border:1px solid var(--border); color:var(--text); background:var(--surface);}
 .packet button {justify-self:start;}
+
+.tk-choices { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1rem; padding:.3rem 0; }
+.tk-choices button[aria-pressed="true"] { color:var(--accent); border-color:currentColor; background:var(--surface-subtle); }
+.tk-categories summary { font-weight:500; cursor:pointer; padding:.45rem 0; }
+.tk-categories details { border-top:1px solid var(--border); margin:.4rem 0; }
+.tk-role-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:.65rem; margin:.65rem 0 1rem; }
+.tk-categories input[type=checkbox], .tk-choices input[type=checkbox] { width:1rem; height:1rem; margin:0; accent-color:var(--accent); }
+.filter-bar select { max-width:min(100%, 14rem); }

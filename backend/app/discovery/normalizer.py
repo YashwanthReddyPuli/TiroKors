@@ -80,18 +80,20 @@ def classify_work_mode(
     title: str,
 ) -> WorkMode:
     """Classify work mode strictly from explicit signals; default to 'unknown'."""
-    combined = " ".join(
-        part for part in (work_mode_hint, location, title) if isinstance(part, str)
-    ).lower()
-    if "hybrid" in combined:
+    hint = (work_mode_hint or "").lower().strip()
+    place = (location or "").lower()
+    combined = f"{hint} {place} {title.lower()}"
+    if re.search(r"\bhybrid\b(?! cloud)", combined):
         return "hybrid"
-    if is_remote_hint is True or any(
-        token in combined for token in ("remote", "work from home", "wfh", "distributed")
-    ):
-        return "remote"
-    if any(token in combined for token in ("on-site", "onsite", "in-office", "in office")):
+    if hint in {"onsite", "on-site", "in-office", "on site"}:
         return "onsite"
-    if location and location.strip():
+    if is_remote_hint or re.search(r"\b(?:remote|wfh|work from home|work from anywhere)\b", combined):
+        return "remote"
+    if hint in {"online", "virtual", "distributed"} or re.search(
+        r"\b(?:online|virtual)\b", place
+    ) or re.search(r"\b(?:online|virtual) intern(?:ship)?\b|[(](?:online|virtual)[)]", title.lower()):
+        return "remote"
+    if re.search(r"\b(?:on[ -]?site|in[ -]office|work from office|wfo)\b", combined):
         return "onsite"
     return "unknown"
 

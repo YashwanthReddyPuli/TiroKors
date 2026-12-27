@@ -317,7 +317,7 @@ function Dashboard({onLogout}: {onLogout: () => void}) {
         </nav>
 
         <div className="sidebar-footer">
-          <span className="quiet">India · AI & Data Internships</span>
+          <span className="quiet">India · CS & Quant Internships</span>
           <span className="quiet version">Local workspace · v0.2.0</span>
         </div>
       </aside>

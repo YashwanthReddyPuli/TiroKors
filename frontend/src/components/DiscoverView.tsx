@@ -1,6 +1,7 @@
+import { fetchRolePresets } from "../api";
 import { Prepare } from "./Tracker";
 import { ResumeMatch } from "./ResumeTools";
-import { KeyboardEvent, useRef } from "react";
+import { KeyboardEvent, useRef, useEffect, useState } from "react";
 import type {
   ConnectorHealth,
   DiscoveryRunResult,
@@ -70,6 +71,18 @@ export function DiscoverView({
 }: DiscoverViewProps) {
   const listRef = useRef<HTMLDivElement>(null);
 
+  const [groups, setGroups] = useState<Record<string, string[]>>({});
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchRolePresets(controller.signal)
+      .then(data => setGroups(data.groups))
+      .catch(() => {}); // Local result categories remain available offline.
+    return () => controller.abort();
+  }, []);
+  const known = new Set(Object.values(groups).flat());
+  const categories = Array.from(new Set([filters.role,
+    ...opportunities.map(o => o.role_category ?? "")].filter(r => r && !known.has(r) && !r.startsWith("group:")))).sort();
+
   const selected =
     opportunities.find((item) => item.id === selectedId) ?? opportunities[0] ?? null;
 
@@ -79,6 +92,7 @@ export function DiscoverView({
 
   const hasActiveFilters =
     Boolean(filters.q) ||
+    Boolean(filters.role) ||
     Boolean(filters.work_mode) ||
     Boolean(filters.source) ||
     Boolean(filters.status) ||
@@ -188,15 +202,30 @@ export function DiscoverView({
         </div>
 
         <select
+          aria-label="Role category"
+          value={filters.role}
+          onChange={e => onFiltersChange({...filters, role: e.target.value})}
+        >
+          <option value="">All roles</option>
+          {Object.entries(groups).map(([family, group]) => (
+            <optgroup key={family} label={family}>
+              <option value={"group:" + family}>All {family}</option>
+              {group.map(role => <option key={role} value={role}>{role}</option>)}
+            </optgroup>
+          ))}
+          {categories.map(role => <option key={role} value={role}>{role}</option>)}
+        </select>
+
+        <select
           aria-label="Work mode"
           value={filters.work_mode}
           onChange={(e) => onFiltersChange({ ...filters, work_mode: e.target.value })}
         >
           <option value="">All modes</option>
-          <option value="remote">Remote</option>
+          <option value="remote">Remote / online</option>
           <option value="hybrid">Hybrid</option>
-          <option value="onsite">Onsite</option>
-          <option value="unknown">Unknown</option>
+          <option value="onsite">On-site</option>
+          <option value="unknown">Unspecified</option>
         </select>
 
         <select
