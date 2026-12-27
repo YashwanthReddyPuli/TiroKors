@@ -15,17 +15,28 @@ from app.communications.notifications.adapters import SMTPEmailAdapter, Telegram
 from app.communications.notifications.scheduler import IST, is_in_quiet_hours
 from app.communications.notifications.schemas import ChannelPreferences, NotificationEvent
 from app.core.database import get_session_factory
+from app.core.worker_status import configuration, smtp_port
 from app.models import Application, Notice
 
 
 def smtp():
-    conn = smtplib.SMTP_SSL(
-        os.environ["SMTP_HOST"],
-        int(os.getenv("SMTP_PORT", "465")),
-        timeout=10,
-        context=ssl.create_default_context(),
+    port = smtp_port()
+    if port is None:
+        raise ValueError("SMTP_PORT must be 465 or 587")
+    context = ssl.create_default_context()
+    host = os.environ["SMTP_HOST"]
+    conn = (
+        smtplib.SMTP(host, port, timeout=10)
+        if port == 587
+        else smtplib.SMTP_SSL(host, port, timeout=10, context=context)
     )
-    conn.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+    try:
+        if port == 587:
+            conn.starttls(context=context)
+        conn.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+    except Exception:
+        conn.close()
+        raise
     return conn
 
 
@@ -39,9 +50,10 @@ def adapters():
         ),
         "email": SMTPEmailAdapter(
             host=os.getenv("SMTP_HOST"),
+            port=smtp_port() or 465,
             sender=os.getenv("SMTP_USER"),
             recipient=os.getenv("OWNER_EMAIL"),
-            client_factory=smtp if os.getenv("SMTP_PASSWORD") else None,
+            client_factory=smtp if configuration()["email"] else None,
             enabled=True,
             max_retries=0,
         ),

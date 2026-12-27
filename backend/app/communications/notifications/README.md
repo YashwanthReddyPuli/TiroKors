@@ -5,7 +5,7 @@ Stacked on `feat/communications` (PR #18).
 ## Configuration Requirements
 All external transports default to `enabled=False`:
 - **Telegram:** `TELEGRAM_BOT_TOKEN` (`SecretStr`), `TELEGRAM_CHAT_ID`
-- **SMTP Email (owner alerts only, never recruiter outreach):** `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` (`SecretStr`), `SMTP_FROM`, `SMTP_TO`
+- **SMTP Email (owner alerts only, never recruiter outreach):** `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` (`SecretStr`), `OWNER_EMAIL`. The worker uses the SMTP username as sender and supports implicit TLS (465) or required STARTTLS (587).
 - **In-App:** Enabled by default (`InAppNotificationAdapter`).
 
 ## Codex Scheduler & Database Integration

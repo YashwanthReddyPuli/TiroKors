@@ -18,7 +18,7 @@ Check for a suggestion matching a known recent interview email in Recent updates
 
 For Telegram, use [BotFather](https://t.me/BotFather), create a dedicated bot with `/newbot`, then open the new bot and press Start. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` for your private conversation. Confirm the chat belongs to you before enabling alerts. Avoid third-party token tools.
 
-For Gmail SMTP use `SMTP_HOST=smtp.gmail.com`, your full sender address as `SMTP_USER`, a [Google app password](https://myaccount.google.com/apppasswords) as `SMTP_PASSWORD` and your personal destination as `OWNER_EMAIL`. This requires an eligible account with two-step verification. Do not use your normal password. Receiving notices by email is independent of Gmail interview detection.
+For the TK-18 Gmail SMTP setup use `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587` for STARTTLS, your full sender address as `SMTP_USER`, a [Google app password](https://myaccount.google.com/apppasswords) as `SMTP_PASSWORD` and your personal destination as `OWNER_EMAIL`. This requires an eligible account with two-step verification. Do not use your normal password. Receiving notices by email is independent of Gmail interview detection.
 
 ## Verify after installation
 

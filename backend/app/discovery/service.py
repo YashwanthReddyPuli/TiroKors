@@ -58,7 +58,7 @@ DEFAULT_PREFERENCES: dict[str, object] = {
     "duration_months": [],
     "discovery_frequency_hours": 12,
     "ai_provider": "gemini",
-    "ai_model": "gemini-2.5-flash",
+    "ai_model": "",
     "notifications": {"telegram": False, "email": False, "digest": True},
 }
 

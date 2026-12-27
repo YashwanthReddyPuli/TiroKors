@@ -17,7 +17,7 @@ function WorkerPanel({worker,provider,model}:{worker:WorkerReport;provider:strin
     <ul>
       <li>Scheduled discovery · {worker.auto_discovery?"On":"Off · run searches manually"}</li>
       <li>Telegram · {worker.telegram?"Credentials present":"Missing bot token or chat ID"}</li>
-      <li>Email · {worker.email?"Credentials present":"Missing SMTP settings or owner email"}</li>
+      <li>Email · {worker.email?"Credentials present":"Missing SMTP settings or owner email, or invalid port"}</li>
       <li>AI · {ai}{model.trim()?"":" · enter a model name to use AI"}</li>
     </ul>
     <small>These checks only confirm settings are present. No test messages or AI requests are sent.</small>

@@ -32,7 +32,7 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
   const [stipendMinInr, setStipendMinInr] = useState("0");
   const [frequencyHours, setFrequencyHours] = useState("12");
   const [aiProvider, setAiProvider] = useState("gemini");
-  const [aiModel, setAiModel] = useState("gemini-2.5-flash");
+  const [aiModel, setAiModel] = useState("");
   const [notifyTelegram, setNotifyTelegram] = useState(false);
   const [notifyEmail, setNotifyEmail] = useState(false);
   const [notifyDigest, setNotifyDigest] = useState(true);
@@ -309,7 +309,7 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
                 type="text"
                 value={aiModel}
                 onChange={(e) => setAiModel(e.target.value)}
-                placeholder="gemini-2.5-flash"
+                placeholder={aiProvider === "gemini" ? "gemini-3.5-flash-lite" : "Enter model name"}
               />
             </label>
           </div>

@@ -9,6 +9,11 @@ from app.core.database import get_session_factory
 from app.models import WorkerStatus
 
 
+def smtp_port():
+    value = os.getenv("SMTP_PORT", "465").strip()
+    return int(value) if value in {"465", "587"} else None
+
+
 def configuration():
     def present(*names):
         return all(os.getenv(name, "").strip() for name in names)
@@ -16,7 +21,8 @@ def configuration():
     return {
         "auto_discovery": os.getenv("AUTO_DISCOVERY") == "1",
         "telegram": present("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"),
-        "email": present("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "OWNER_EMAIL"),
+        "email": smtp_port() is not None
+        and present("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "OWNER_EMAIL"),
         "gemini": present("GEMINI_API_KEY"),
         "groq": present("GROQ_API_KEY"),
         "openai": present("OPENAI_API_KEY"),

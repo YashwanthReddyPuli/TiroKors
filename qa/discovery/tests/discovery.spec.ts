@@ -108,6 +108,9 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     await expect(worker).toContainText("Scheduled discovery");
     await expect(worker).toContainText("Missing bot token or chat ID");
     await expect(worker).toContainText("Missing SMTP settings or owner email");
+    await page.getByLabel("AI provider", {exact:true}).selectOption("gemini");
+    await expect(page.getByLabel("AI model", {exact:true})).toHaveAttribute("placeholder","gemini-3.5-flash-lite");
+    await page.getByLabel("AI provider", {exact:true}).selectOption("ollama");
     const stipendInput = page.getByLabel("Minimum stipend (INR / month)");
     await expect(page.getByRole("button",{name:"CS only", exact:true})).toHaveAttribute("aria-pressed","true");
     await page.getByRole("button",{name:"Quant only"}).click();
