@@ -172,9 +172,7 @@ export function ResumesView({ opportunities }: ResumesViewProps) {
   return (
     <div className="page-wrap">
       <div className="page-header" style={{ alignItems: "center" }}>
-        <p className="page-subheading" style={{ marginTop: 0 }}>
-          Manage immutable resume versions and evaluate ATS skill coverage locally.
-        </p>
+        <h2 className="page-heading">Resume library</h2>
       </div>
 
       {error && (
@@ -205,10 +203,10 @@ export function ResumesView({ opportunities }: ResumesViewProps) {
       >
         <UploadCloud size={22} style={{ color: "var(--text-muted)" }} />
         <div style={{ fontSize: 13.5, fontWeight: 500 }}>
-          Drop a PDF or DOCX resume here, or choose a file
+          Drop your resume here
         </div>
         <div style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
-          Up to 10 MB · Text-based files only · Stored locally with no external sharing
+          PDF or DOCX · 10 MB max · Stored locally
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6, flexWrap: "wrap", justifyContent: "center" }}>
           <input
@@ -240,7 +238,7 @@ export function ResumesView({ opportunities }: ResumesViewProps) {
             <EmptyState
               icon={<FileText size={18} />}
               title="No resumes uploaded"
-              description="Upload your base PDF or DOCX resume above to extract skills and compare against internships."
+              description="Add a resume to compare your skills with an internship."
             />
           ) : (
             items.map((row, idx) => {
@@ -263,7 +261,7 @@ export function ResumesView({ opportunities }: ResumesViewProps) {
                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                       <FileText size={14} style={{ color: "var(--accent)", flexShrink: 0 }} />
                       <span style={{ fontSize: 13.5, fontWeight: 500 }}>{row.name}</span>
-                      <span className="badge mono">v{items.length - idx} · {row.id.slice(0, 6)}</span>
+                      <span className="badge mono">v{items.length - idx}</span>
                     </div>
                     <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 3 }}>
                       Uploaded {formatIstTimestamp(row.created_at)}
@@ -301,7 +299,7 @@ export function ResumesView({ opportunities }: ResumesViewProps) {
 
         <section className="surface-panel" aria-label="Resume comparison workspace">
           <div>
-            <h3 style={{ fontSize: 14.5, fontWeight: 600 }}>Compare against an internship</h3>
+            <h3 style={{ fontSize: 14.5, fontWeight: 600 }}>Compare with a role</h3>
             <p style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 2 }}>
               Inspect matched skills, missing gaps, and ATS readability for{" "}
               <strong>{activeResume?.name ?? "your selected resume"}</strong>.

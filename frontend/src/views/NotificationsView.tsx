@@ -65,9 +65,7 @@ export function NotificationsView({
   return (
     <div className="page-wrap">
       <div className="page-header" style={{ alignItems: "center" }}>
-        <p className="page-subheading" style={{ marginTop: 0 }}>
-          Reminders, Gmail interview signals, and integration updates grouped by IST day.
-        </p>
+        <h2 className="page-heading">Inbox</h2>
         <button type="button" className="btn btn-secondary" onClick={onRefresh}>
           <RefreshCw size={13} /> Refresh
         </button>

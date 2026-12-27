@@ -28,23 +28,21 @@ export function AnalyticsView({
   }
 
   const funnelEntries = analytics
-    ? Object.entries(analytics.by_status).map(([stage, count]) => ({ stage, count }))
+    ? Object.entries(analytics.by_status).filter(([,count])=>count>0).map(([stage, count]) => ({ stage, count }))
     : [];
   const activityEntries = analytics
-    ? Object.entries(analytics.summary.applications_per_day).map(([date, count]) => ({
+    ? Object.entries(analytics.summary.applications_per_day).sort(([a],[b])=>a.localeCompare(b)).map(([date, count]) => ({
         date,
         count,
       }))
     : [];
   const maxFunnel = Math.max(1, ...funnelEntries.map((f) => f.count));
-  const maxDay = Math.max(1, ...activityEntries.map((d) => d.count));
+  const maxDay = Math.max(1, ...activityEntries.slice(-14).map((d) => d.count));
 
   return (
     <div className="page-wrap">
       <div className="page-header" style={{ alignItems: "center" }}>
-        <p className="page-subheading" style={{ marginTop: 0 }}>
-          Conversion rates, response timing, and source performance derived from recorded history.
-        </p>
+        <h2 className="page-heading">Application performance</h2>
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button
@@ -53,7 +51,7 @@ export function AnalyticsView({
             aria-pressed={tabular}
             onClick={() => setTabular((v) => !v)}
           >
-            {tabular ? "Visual bars" : "Accessible tables"}
+            {tabular ? "Show charts" : "Show tables"}
           </button>
           <a className="btn btn-secondary btn-sm" href="/api/v1/analytics?format=csv" download>
             <Download size={13} /> Export CSV
@@ -89,8 +87,8 @@ export function AnalyticsView({
       ) : (
         <>
           {analytics.summary.applied_denominator < 5 && (
-            <div className="inline-alert warn" role="status">
-              Small sample size ({analytics.summary.applied_denominator} submitted). Percentages stabilize once 5 or more submissions are recorded.
+            <div className="quiet-note" role="status">
+              Based on {analytics.summary.applied_denominator} submitted. Rates may change quickly.
             </div>
           )}
 
@@ -105,7 +103,7 @@ export function AnalyticsView({
               <strong className="kpi-value">
                 {Math.round(analytics.summary.response_rate * 100)}%
               </strong>
-              <span className="kpi-sub">Excluding unsubmitted drafts</span>
+              <span className="kpi-sub">Of submissions</span>
             </div>
             <div className="kpi-cell">
               <span className="kpi-label">Interview conversion</span>
@@ -119,15 +117,15 @@ export function AnalyticsView({
               <strong className="kpi-value">
                 {analytics.summary.average_response_time_hours != null
                   ? `${analytics.summary.average_response_time_hours}h`
-                  : "Unknown"}
+                  : "—"}
               </strong>
-              <span className="kpi-sub">From confirmed submission</span>
+              <span className="kpi-sub">After submission</span>
             </div>
           </section>
 
           <div className="overview-grid">
-            <section className="surface-panel" aria-label="Application funnel">
-              <span style={{ fontSize: 13.5, fontWeight: 600 }}>Application funnel</span>
+            <section className="surface-panel" aria-label="Current stages">
+              <span style={{ fontSize: 13.5, fontWeight: 600 }}>Current stages</span>
               {tabular ? (
                 <table className="data-table">
                   <thead>
@@ -182,7 +180,7 @@ export function AnalyticsView({
             </section>
 
             <section className="surface-panel" aria-label="Application activity over time">
-              <span style={{ fontSize: 13.5, fontWeight: 600 }}>Activity over time (IST)</span>
+              <span style={{ fontSize: 13.5, fontWeight: 600 }}>Submissions by day · IST</span>
               {activityEntries.length === 0 ? (
                 <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
                   No dated activity recorded yet.
@@ -205,48 +203,14 @@ export function AnalyticsView({
                   </tbody>
                 </table>
               ) : (
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "flex-end",
-                    gap: 14,
-                    height: 140,
-                    paddingTop: 12,
-                    borderBottom: "1px solid var(--border)",
-                    paddingBottom: 6,
-                  }}
-                >
-                  {activityEntries.slice(-14).map((d) => {
-                    const h = Math.max(12, Math.round((d.count / maxDay) * 88));
-                    return (
-                      <div
-                        key={d.date}
-                        title={`${d.date}: ${d.count} event(s)`}
-                        style={{
-                          width: 34,
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "center",
-                          gap: 4,
-                        }}
-                      >
-                        <span style={{ fontSize: 11, color: "var(--text-muted)" }} className="tabular">
-                          {d.count}
-                        </span>
-                        <div
-                          style={{
-                            width: 24,
-                            height: h,
-                            background: "var(--accent)",
-                            borderRadius: "4px 4px 2px 2px",
-                          }}
-                        />
-                        <span style={{ fontSize: 10.5, color: "var(--text-muted)" }} className="tabular">
-                          {d.date.slice(5)}
-                        </span>
-                      </div>
-                    );
-                  })}
+                <div className="daily-chart" aria-label="Most recent 14 submission dates">
+                  {activityEntries.slice(-14).map(({date,count}) => (
+                    <div key={date} title={date+" · "+count} className="chart-column">
+                      <span>{count}</span>
+                      <i style={{height: (count / maxDay * 102)+"px"}} />
+                      <time dateTime={date}>{new Date(date+"T00:00:00Z").toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short"})}</time>
+                    </div>
+                  ))}
                 </div>
               )}
             </section>

@@ -52,6 +52,8 @@ export function formatStipend(opp: NormalizedOpportunity): string {
 
 export function formatCompactStipend(opp: NormalizedOpportunity): string | null {
   const { stipend_min, stipend_max, currency } = opp;
+  const period = opp.stipend_period;
+  const suffix = period === "month" ? "/mo" : period === "year" ? "/yr" : period ? " / " + period : "";
   if (stipend_min == null && stipend_max == null) return null;
   const curr = currency || "INR";
   const fmt = (n: number) => {
@@ -59,9 +61,9 @@ export function formatCompactStipend(opp: NormalizedOpportunity): string | null 
     return curr === "INR" ? `₹${n.toLocaleString("en-IN")}` : `${curr} ${n.toLocaleString("en-US")}`;
   };
   if (stipend_min != null && stipend_max != null && stipend_min !== stipend_max) {
-    return `${fmt(stipend_min)}–${fmt(stipend_max)}/mo`;
+    return `${fmt(stipend_min)}–${fmt(stipend_max)}${suffix}`;
   }
-  return `${fmt(stipend_min ?? stipend_max ?? 0)}/mo`;
+  return `${fmt(stipend_min ?? stipend_max ?? 0)}${suffix}`;
 }
 
 export function isSafeHttpUrl(url: string | null | undefined): url is string {

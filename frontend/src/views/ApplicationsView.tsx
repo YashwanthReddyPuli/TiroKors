@@ -45,12 +45,12 @@ const KANBAN_COLUMNS: { id: ApplicationStatus; label: string }[] = [
 const CONSEQUENTIAL_STATUSES = new Set<string>(["offer", "rejected", "withdrawn"]);
 
 function nextActionLabel(row: BackendApplicationRow): string {
-  if (row.status === "prepared") return "Approve payload";
+  if (row.status === "prepared") return "Review draft";
   if (row.status === "approved") return "Confirm submission";
   if (row.status === "needs_review") return "Verify portal outcome";
   if (row.status === "failed") return "Revise draft";
   if (row.followUpDueAt) return "Follow up";
-  if (row.status === "interview") return "Prepare round";
+  if (row.status === "interview") return "Prepare for interview";
   if (row.status === "applied") return "Track response";
   return "Archived";
 }
@@ -153,9 +153,7 @@ export function ApplicationsView({
   return (
     <div className="page-wrap">
       <div className="page-header" style={{ alignItems: "center" }}>
-        <p className="page-subheading" style={{ marginTop: 0 }}>
-          Track drafts, human approvals, submission outcomes, and follow-ups in IST.
-        </p>
+        <h2 className="page-heading">Application tracker</h2>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <a className="btn btn-secondary btn-sm" href="/api/v1/analytics?format=csv" download>
@@ -197,9 +195,9 @@ export function ApplicationsView({
       )}
 
       {analytics && analytics.due.length > 0 && (
-        <div className="inline-alert warn" role="status">
+        <div className="due-note" role="status">
           <span>
-            {analytics.due.length} follow-up reminder{analytics.due.length === 1 ? "" : "s"} due today.
+            {analytics.due.length} follow-up reminder{analytics.due.length === 1 ? "" : "s"} due.
           </span>
         </div>
       )}
@@ -210,7 +208,7 @@ export function ApplicationsView({
           className="input"
           style={{ maxWidth: 280 }}
           aria-label="Filter tracked applications"
-          placeholder="Search company or role..."
+          placeholder="Search company or role…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -268,7 +266,7 @@ export function ApplicationsView({
                   <td>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                       <CompanyAvatar company={row.company} />
-                      <span style={{ fontWeight: 500 }}>{row.company}</span>
+                      <button className="company-link" type="button" aria-label={`Open ${row.company} application`}>{row.company}</button>
                     </div>
                   </td>
                   <td>{row.title}</td>

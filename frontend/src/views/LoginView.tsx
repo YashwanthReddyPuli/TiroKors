@@ -33,13 +33,13 @@ export function LoginView({ onSuccess }: LoginViewProps) {
     <main className="login-shell">
       <form className="login-card" onSubmit={handleSubmit}>
         <div className="login-brand">
-          <BrandMark size={20} />
+          <BrandMark size={30} />
           <span>TiroKors</span>
         </div>
 
         <div>
           <h1 className="login-title">Open your workspace</h1>
-          <p className="login-subtitle">Sign in with your local owner token.</p>
+          <p className="login-subtitle">Use the owner token from your local installation.</p>
         </div>
 
         <div className="field">
@@ -53,7 +53,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
               type={showToken ? "text" : "password"}
               className="input"
               required
-              autoComplete="off"
+              autoComplete="current-password" spellCheck={false}
               autoFocus
             />
             <button
@@ -66,7 +66,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
               {showToken ? <EyeOff size={15} /> : <Eye size={15} />}
             </button>
           </div>
-          <span className="field-hint">Configured as OWNER_TOKEN in your local .env file.</span>
+          <details className="token-help"><summary>Where is my token?</summary>Find OWNER_TOKEN in your private .env file. Keep it out of chat and screenshots.</details>
         </div>
 
         {error && (

@@ -30,7 +30,7 @@ export function InterviewsView({
   );
 
   const upcoming = interviewApps
-    .filter((a) => !a.interviewAt || Date.parse(a.interviewAt) >= nowMs)
+    .filter((a) => a.status === "interview" && (!a.interviewAt || Date.parse(a.interviewAt) >= nowMs))
     .sort((a, b) => (a.interviewAt ?? "9999").localeCompare(b.interviewAt ?? "9999"));
 
   const completed = interviewApps
@@ -41,14 +41,12 @@ export function InterviewsView({
     item.message.startsWith("Gmail ·"),
   );
 
-  const followUps = applications.filter((a) => Boolean(a.followUpDueAt));
+  const followUps = applications.filter(a => a.followUpDueAt && ["applied","interview"].includes(a.status)).sort((a,b) => Date.parse(a.followUpDueAt!) - Date.parse(b.followUpDueAt!));
 
   return (
     <div className="page-wrap">
       <div className="page-header" style={{ alignItems: "center" }}>
-        <p className="page-subheading" style={{ marginTop: 0 }}>
-          Confirmed interview agenda in Asia/Kolkata (IST) and unconfirmed Gmail signals requiring review.
-        </p>
+        <h2 className="page-heading">Interview schedule</h2>
         <a href="#applications" className="btn btn-secondary">
           Open Applications <ArrowRight size={13} />
         </a>
@@ -65,7 +63,7 @@ export function InterviewsView({
               <EmptyState
                 icon={<Calendar size={18} />}
                 title="No upcoming interviews"
-                description="When an application moves to Interview or you schedule an interview timestamp in IST, it appears here."
+                description="Schedule an interview from Applications. Times are shown in IST."
               />
             ) : (
               upcoming.map((app) => (
@@ -89,7 +87,7 @@ export function InterviewsView({
                   </div>
                   <div style={{ textAlign: "right", flexShrink: 0 }}>
                     <span className="badge badge-accent tabular">
-                      {app.interviewAt ? `${formatIstDateTime(app.interviewAt)} IST` : "Time TBD"}
+                      {app.interviewAt ? `${formatIstDateTime(app.interviewAt)} IST` : "Time pending"}
                     </span>
                   </div>
                 </button>
@@ -130,17 +128,17 @@ export function InterviewsView({
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <section className="list-section" aria-label="Gmail suggestions requiring review">
             <div className="list-section-head">
-              <span className="list-section-title">Gmail signals (unconfirmed)</span>
+              <span className="list-section-title">Gmail suggestions</span>
               <Mail size={14} style={{ color: "var(--text-muted)" }} />
             </div>
             <div style={{ padding: "8px 16px", borderBottom: "1px solid var(--border-subtle)", fontSize: 12, color: "var(--text-muted)", background: "var(--sidebar)" }}>
-              Read-only suggestions never mutate application state automatically. Verify inside Gmail before updating tracking.
+              Check Gmail before updating an application.
             </div>
             {gmailSignals.length === 0 ? (
               <div style={{ padding: "18px 16px", fontSize: 13, color: "var(--text-muted)" }}>
                 {notifications?.connected
-                  ? "No recent Gmail recruitment signals detected."
-                  : "Connect read-only Gmail in Settings to review interview signals here."}
+                  ? "No new interview emails."
+                  : "Connect Gmail in Settings to see interview emails."}
               </div>
             ) : (
               gmailSignals.map((item, idx) => (

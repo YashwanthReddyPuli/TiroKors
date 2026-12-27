@@ -77,6 +77,19 @@ const SECONDARY_NAV: { id: SectionId; label: string; icon: typeof Bell }[] = [
 
 const ALL_SECTIONS = [...PRIMARY_NAV, ...SECONDARY_NAV];
 
+const initialFilters: OpportunityFilters = {
+    q: "",
+    role: "",
+    location: "",
+    work_mode: "",
+    source: "",
+    status: "",
+    india_only: true,
+    sort: "newest",
+    stipend_min: "",
+    posted_window: "all",
+  };
+
 function currentSection(): SectionId {
   const candidate = window.location.hash.slice(1).toLowerCase();
   return ALL_SECTIONS.some((item) => item.id === candidate)
@@ -91,13 +104,16 @@ function initialThemePreference(): ThemePreference {
   } catch {
     // Ignore storage errors.
   }
-  return "dark";
+  return "system";
 }
 
 function resolveTheme(pref: ThemePreference): "dark" | "light" {
   if (pref === "dark" || pref === "light") return pref;
   return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
+
+// Apply the saved palette before rendering the session check and sign-in screen.
+document.documentElement.dataset.theme = resolveTheme(initialThemePreference());
 
 function initialSidebarCollapsed(): boolean {
   try {
@@ -165,21 +181,11 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
   const [apiOnline, setApiOnline] = useState(true);
   const [healthTick, setHealthTick] = useState(0);
 
-  const [filters, setFilters] = useState<OpportunityFilters>({
-    q: "",
-    role: "",
-    location: "",
-    work_mode: "",
-    source: "",
-    status: "",
-    india_only: true,
-    sort: "newest",
-    stipend_min: "",
-    posted_window: "all",
-  });
+  const [filters, setFilters] = useState<OpportunityFilters>(initialFilters);
 
   const [opportunities, setOpportunities] = useState<NormalizedOpportunity[]>([]);
   const [totalOpportunities, setTotalOpportunities] = useState(0);
+  const [openDetail, setOpenDetail] = useState(false);
   const [selectedOppId, setSelectedOppId] = useState<string | null>(null);
   const [oppsLoading, setOppsLoading] = useState(false);
   const [oppsError, setOppsError] = useState<string | null>(null);
@@ -271,15 +277,16 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
 
   useEffect(() => {
     const onHashChange = () => {
+      if (currentSection() !== "discover") setOpenDetail(false);
       setSection(currentSection());
       setMobileNavOpen(false);
-      requestAnimationFrame(() => headingRef.current?.focus());
+      requestAnimationFrame(() => { headingRef.current?.focus(); document.getElementById("main-content")?.scrollTo(0,0); });
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
-  // Global Ctrl+K / Cmd+K command palette shortcut
+  // Global Ctrl K / Cmd+K command palette shortcut
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -330,7 +337,8 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
       setOppsError(null);
       try {
         const effectiveFilters =
-          section === "saved" ? { ...activeFilters, status: "saved" } : activeFilters;
+          section === "saved" ? { ...activeFilters, status: "saved" }
+          : section === "discover" ? activeFilters : initialFilters;
         const data = await fetchOpportunities(effectiveFilters, signal);
         setOpportunities(data.items);
         setTotalOpportunities(data.total);
@@ -343,7 +351,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
           setOppsError(err instanceof Error ? err.message : "Failed to load opportunities.");
         }
       } finally {
-        setOppsLoading(false);
+        if (!signal?.aborted) setOppsLoading(false);
       }
     },
     [section],
@@ -448,7 +456,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
   }
 
   const verifiedCount = sources.filter((s) => s.policy_status === "verified").length;
-  const savedCount = opportunities.filter((o) => o.listing_status === "saved").length;
+
   const currentTitle = ALL_SECTIONS.find((s) => s.id === section)?.label ?? "Discover";
 
   const commands: CommandItem[] = useMemo(
@@ -526,7 +534,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
         <div className="sidebar-top">
           <div className="sidebar-brand-row">
             <a href="#discover" className="brand-lockup" onClick={() => setMobileNavOpen(false)}>
-              <BrandMark size={18} />
+              <BrandMark size={26} />
               <span className="brand-wordmark">TiroKors</span>
             </a>
             <button
@@ -548,9 +556,9 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
           >
             <span className="cmd-trigger-left">
               <Search size={14} />
-              <span className="cmd-trigger-text">Search...</span>
+              <span className="cmd-trigger-text">Search…</span>
             </span>
-            <span className="kbd">Ctrl+K</span>
+            <span className="kbd">Ctrl K</span>
           </button>
 
           <nav className="sidebar-nav" aria-label="Workspace">
@@ -558,15 +566,14 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
               const Icon = item.icon;
               const isActive = section === item.id;
               const badge =
-                item.id === "saved" && savedCount > 0
-                  ? savedCount
-                  : item.id === "applications" && applications?.length
+                item.id === "applications" && applications?.length
                     ? applications.length
                     : undefined;
               return (
                 <a
                   key={item.id}
                   href={`#${item.id}`}
+                  aria-label={item.label}
                   className={`nav-item ${isActive ? "active" : ""}`}
                   aria-current={isActive ? "page" : undefined}
                   title={sidebarCollapsed ? item.label : undefined}
@@ -595,6 +602,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
                 <a
                   key={item.id}
                   href={`#${item.id}`}
+                  aria-label={item.label}
                   className={`nav-item ${isActive ? "active" : ""}`}
                   aria-current={isActive ? "page" : undefined}
                   title={sidebarCollapsed ? item.label : undefined}
@@ -696,7 +704,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
 
             <button
               type="button"
-              className="icon-btn sm"
+              className="icon-btn sm mobile-notices"
               aria-label="Notifications"
               title="Notifications"
               onClick={() => navigate("notifications")}
@@ -721,7 +729,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
           </div>
         )}
 
-        <main id="main-content" className="main-scroll">
+        <main id="main-content" className={`main-scroll view-${section}`}>
           {section === "overview" && (
             <OverviewView
               loading={oppsLoading}
@@ -729,8 +737,13 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
               totalOpportunities={totalOpportunities}
               applications={applications ?? []}
               analytics={analytics}
-              onNavigate={navigate}
+              onNavigate={(next) => {
+                if (next === "discover" || next === "saved") setFilters(initialFilters);
+                navigate(next);
+              }}
               onOpenOpportunity={(id) => {
+                setFilters(initialFilters);
+                setOpenDetail(true);
                 setSelectedOppId(id);
                 navigate("discover");
               }}
@@ -746,6 +759,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
           {section === "discover" && (
             <DiscoverView
               mode="discover"
+              initialShowDetail={openDetail}
               opportunities={opportunities}
               total={totalOpportunities}
               selectedId={selectedOppId}

@@ -229,9 +229,7 @@ export function SettingsView({
   return (
     <div className="page-wrap">
       <div className="page-header" style={{ alignItems: "center" }}>
-        <p className="page-subheading" style={{ marginTop: 0 }}>
-          Configure discovery criteria, role presets, AI providers, Gmail OAuth, and alerts.
-        </p>
+        <h2 className="page-heading">Preferences</h2>
         <button
           type="button"
           className="btn btn-primary"
@@ -299,7 +297,7 @@ export function SettingsView({
                   </div>
                 </div>
                 <div className="field-hint">
-                  Display timestamps use Asia/Kolkata (IST) and compensation formats in INR by default.
+                  Times are shown in IST. Stipends default to INR.
                 </div>
               </section>
             )}
@@ -416,7 +414,7 @@ export function SettingsView({
                   <div>
                     <h3 style={{ fontSize: 15, fontWeight: 600 }}>Target roles & skills</h3>
                     <span style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>
-                      {chosen.length} role{chosen.length === 1 ? "" : "s"} active (default preset: CS only)
+                      {chosen.length} role{chosen.length === 1 ? "" : "s"} selected
                     </span>
                   </div>
                   <button
@@ -610,7 +608,7 @@ export function SettingsView({
               <section className="surface-panel" aria-label="Gmail integration">
                 <h3 style={{ fontSize: 15, fontWeight: 600 }}>Read-only Gmail integration</h3>
                 <p style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-                  Scans recent messages with read-only OAuth scope to surface interview signals for review. Never sends email or modifies your inbox.
+                  Review interview suggestions from recent emails. Gmail access is read-only.
                 </p>
                 {gmailError && (
                   <div className="inline-alert err" role="alert">

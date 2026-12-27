@@ -1,3 +1,4 @@
+import { formatCompactStipend } from "../utils.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { formatInrStipend, formatIstDateTime, isSafeHttpUrl } from "./format.ts";
@@ -19,4 +20,12 @@ test("isSafeHttpUrl rejects javascript: and non-http URLs", () => {
   assert.equal(isSafeHttpUrl("https://boards.greenhouse.io/demo/jobs/1"), true);
   assert.equal(isSafeHttpUrl("javascript:alert(1)"), false);
   assert.equal(isSafeHttpUrl(null), false);
+});
+
+test("compact compensation preserves the posting period", () => {
+  const offer = { stipend_min: 25000, currency: "INR" };
+  assert.equal(formatCompactStipend(offer), "₹25k");
+  assert.equal(formatCompactStipend({ ...offer, stipend_period: "year" }), "₹25k/yr");
+  assert.equal(formatCompactStipend({ ...offer, stipend_max: 30000, stipend_period: "month" }), "₹25k–₹30k/mo");
+  assert.equal(formatCompactStipend({}), null);
 });

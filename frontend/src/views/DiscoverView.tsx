@@ -39,6 +39,7 @@ import {
 } from "../utils";
 
 interface DiscoverViewProps {
+  initialShowDetail?: boolean;
   mode?: "discover" | "saved";
   opportunities: NormalizedOpportunity[];
   total: number;
@@ -85,6 +86,7 @@ const eligibilityLabels: Record<NormalizedOpportunity["eligibility_status"], str
 
 export function DiscoverView({
   mode = "discover",
+  initialShowDetail = false,
   opportunities,
   total,
   selectedId,
@@ -110,7 +112,7 @@ export function DiscoverView({
 
   const [groups, setGroups] = useState<Record<string, string[]>>({});
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
-  const [mobileShowDetail, setMobileShowDetail] = useState(false);
+  const [mobileShowDetail, setMobileShowDetail] = useState(initialShowDetail);
   const [matchCache, setMatchCache] = useState<Record<string, MatchReport>>({});
 
   // Quick inline resume match state for selected opportunity
@@ -385,8 +387,8 @@ export function DiscoverView({
             aria-label="Search opportunities"
             placeholder={
               mode === "saved"
-                ? "Search saved shortlist..."
-                : "Search role, company, or location..."
+                ? "Search saved roles…"
+                : "Search roles, companies, locations…"
             }
             value={filters.q}
             onChange={(e) => onFiltersChange({ ...filters, q: e.target.value })}
@@ -582,7 +584,7 @@ export function DiscoverView({
                 ? "Loading listings..."
                 : `${visibleOpportunities.length}${visibleOpportunities.length !== total ? ` of ${total}` : ""} ${total === 1 ? "listing" : "listings"}`}
             </span>
-            <span>↑/↓ move · S save</span>
+            <span>↑ ↓ Navigate · S Save</span>
           </div>
 
           {loading && visibleOpportunities.length === 0 ? (
@@ -716,7 +718,7 @@ export function DiscoverView({
           )}
         </section>
 
-        <section className="discover-detail-col" aria-label="Opportunity details">
+        <section key={selected?.id} className="discover-detail-col" aria-label="Opportunity details">
           {!selected ? (
             <EmptyState
               icon={<Sparkles size={18} />}
@@ -724,7 +726,7 @@ export function DiscoverView({
               description="Choose a listing on the left to read role details, compare your resume, and prepare an application."
             />
           ) : (
-            <article className="detail-reading-wrap">
+            <article className="detail-reading-wrap" key={selected.id}>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm mobile-detail-back"
@@ -735,6 +737,7 @@ export function DiscoverView({
 
               <header className="detail-top">
                 <div className="detail-head-row">
+                  <CompanyAvatar company={selected.company} />
                   <div style={{ minWidth: 0 }}>
                     <h2 className="detail-role-title">{selected.title}</h2>
                     <div style={{ color: "var(--text-primary)", fontWeight: 500, fontSize: 14, marginTop: 6 }}>
@@ -744,20 +747,18 @@ export function DiscoverView({
                       <span>{selected.location ?? "Location unspecified"}</span>
                       <span style={{ color: "var(--text-muted)" }}>·</span>
                       <span>{modeLabels[selected.work_mode]}</span>
-                      <span
+                      {selected.eligibility_status !== "eligible" && (<span
                         className={`badge ${
-                          selected.eligibility_status === "eligible"
-                            ? "badge-ok"
-                            : selected.eligibility_status === "needs_review"
+                            selected.eligibility_status === "needs_review"
                               ? "badge-warn"
                               : ""
                         }`}
                       >
                         {eligibilityLabels[selected.eligibility_status]}
-                      </span>
+                      </span>)}
                     </div>
                   </div>
-                  <CompanyAvatar company={selected.company} />
+
                 </div>
 
                 <div className="detail-action-row">
@@ -824,24 +825,22 @@ export function DiscoverView({
               <ListingWarnings items={selected.review_warnings} />
 
               <div className="detail-facts">
+                {(selected.stipend_min != null || selected.stipend_max != null) && <div className="fact-cell">
+                  <span className="fact-label">Stipend</span><span className="fact-value tabular">{formatStipend(selected)}</span>
+                </div>}
+                {selected.internship_duration && <div className="fact-cell">
+                  <span className="fact-label">Duration</span><span className="fact-value">{selected.internship_duration}</span>
+                </div>}
+                {selected.role_category && <div className="fact-cell">
+                  <span className="fact-label">Category</span><span className="fact-value">{selected.role_category}</span>
+                </div>}
                 <div className="fact-cell">
-                  <span className="fact-label">Stipend</span>
-                  <span className="fact-value tabular">{formatStipend(selected)}</span>
+                  <span className="fact-label">{selected.posted_at ? "Posted" : "Discovered"}</span>
+                  <span className="fact-value tabular">{formatIstDateOnly(selected.posted_at ?? selected.first_seen_at)}</span>
                 </div>
-                <div className="fact-cell">
-                  <span className="fact-label">Duration</span>
-                  <span className="fact-value">{selected.internship_duration ?? "Unspecified"}</span>
-                </div>
-                <div className="fact-cell">
-                  <span className="fact-label">Category</span>
-                  <span className="fact-value">{selected.role_category ?? "Uncategorized"}</span>
-                </div>
-                <div className="fact-cell">
-                  <span className="fact-label">Posted</span>
-                  <span className="fact-value tabular">
-                    {formatIstDateOnly(selected.posted_at ?? selected.first_seen_at)}
-                  </span>
-                </div>
+                {selected.deadline && <div className="fact-cell">
+                  <span className="fact-label">Apply by</span><span className="fact-value">{formatIstDateOnly(selected.deadline)}</span>
+                </div>}
               </div>
 
               {(selected.required_skills.length > 0 || selected.preferred_skills.length > 0) && (
@@ -872,7 +871,7 @@ export function DiscoverView({
               )}
 
               {selected.id && (
-                <section className="surface-panel" aria-label="Resume match">
+                <section className="surface-panel match-panel" aria-label="Resume match">
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
                     <span style={{ fontSize: 13.5, fontWeight: 600 }}>Resume match</span>
                     {activeMatch && activeMatch.score !== null && (
@@ -908,7 +907,7 @@ export function DiscoverView({
                         >
                           {resumes.map((r) => (
                             <option key={r.id} value={r.id}>
-                              {r.name} · {r.id.slice(0, 6)}
+                              {r.name} · {formatIstShortDate(r.created_at)}
                             </option>
                           ))}
                         </select>
@@ -941,7 +940,7 @@ export function DiscoverView({
                             onChange={(e) => setUseAi(e.target.checked)}
                           />
                           <span>
-                            Send matched and missing skill names to {aiProvider} for gap priorities
+                            Share skill names with {aiProvider} to rank gaps
                           </span>
                         </label>
                       )}
@@ -1005,11 +1004,11 @@ export function DiscoverView({
 
               {structuredDesc.overview.length === 0 &&
               structuredDesc.responsibilities.length === 0 &&
-              structuredDesc.requirements.length === 0 ? (
+              structuredDesc.requirements.length === 0 && structuredDesc.other.length === 0 ? (
                 <section className="detail-section">
                   <span className="section-label">Overview</span>
                   <p className="detail-prose" style={{ color: "var(--text-muted)" }}>
-                    No description was provided by the source board.
+                    No description available.
                   </p>
                 </section>
               ) : (
