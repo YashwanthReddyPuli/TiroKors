@@ -295,7 +295,7 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
 
             <label className="field">
               <span>AI provider</span>
-              <select value={aiProvider} onChange={(e) => setAiProvider(e.target.value)}>
+              <select aria-label="AI provider" value={aiProvider} onChange={(e) => setAiProvider(e.target.value)}>
                 <option value="gemini">Gemini</option>
                 <option value="openai">OpenAI</option>
                 <option value="groq">Groq</option>
@@ -307,6 +307,7 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
               <span>AI model</span>
               <input
                 type="text"
+                aria-label="AI model"
                 value={aiModel}
                 onChange={(e) => setAiModel(e.target.value)}
                 placeholder={aiProvider === "gemini" ? "gemini-3.5-flash-lite" : "Enter model name"}
