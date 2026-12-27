@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { importManualOpportunity } from "../api";
 import type { ManualImportPayload, NormalizedOpportunity, WorkMode } from "../types";
 
@@ -26,15 +27,9 @@ export function ManualImportModal({ open, onClose, onImported }: ManualImportMod
 
   useEffect(() => {
     if (!open) return;
-    titleInputRef.current?.focus();
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
+    requestAnimationFrame(() => titleInputRef.current?.focus());
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !submitting) {
-        onClose();
-      }
+      if (event.key === "Escape" && !submitting) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -71,8 +66,10 @@ export function ManualImportModal({ open, onClose, onImported }: ManualImportMod
 
     const parsedMin = stipendMin.trim() ? Number(stipendMin) : null;
     const parsedMax = stipendMax.trim() ? Number(stipendMax) : null;
-    if ((parsedMin !== null && (Number.isNaN(parsedMin) || parsedMin < 0)) ||
-        (parsedMax !== null && (Number.isNaN(parsedMax) || parsedMax < 0))) {
+    if (
+      (parsedMin !== null && (Number.isNaN(parsedMin) || parsedMin < 0)) ||
+      (parsedMax !== null && (Number.isNaN(parsedMax) || parsedMax < 0))
+    ) {
       setError("Stipend values must be non-negative numbers.");
       return;
     }
@@ -90,8 +87,8 @@ export function ManualImportModal({ open, onClose, onImported }: ManualImportMod
       description: description.trim() || null,
       stipend_min: parsedMin,
       stipend_max: parsedMax,
-      currency: parsedMin !== null || parsedMax !== null ? (currency.trim() || "INR") : null,
-      stipend_period: parsedMin !== null || parsedMax !== null ? (stipendPeriod || null) : null,
+      currency: parsedMin !== null || parsedMax !== null ? currency.trim() || "INR" : null,
+      stipend_period: parsedMin !== null || parsedMax !== null ? stipendPeriod || null : null,
     };
 
     setSubmitting(true);
@@ -109,138 +106,152 @@ export function ManualImportModal({ open, onClose, onImported }: ManualImportMod
 
   return (
     <div
-      className="modal-backdrop"
+      className="backdrop"
       role="presentation"
       onClick={(event) => {
         if (event.target === event.currentTarget && !submitting) onClose();
       }}
     >
       <div
-        className="modal"
+        className="modal-panel"
         role="dialog"
         aria-modal="true"
         aria-labelledby="import-modal-title"
       >
-        <header className="modal-header">
+        <div className="panel-head">
           <div>
-            <h2 id="import-modal-title">Import opportunity</h2>
-            <p className="quiet">Add a listing manually without server-side URL scraping.</p>
+            <h2 id="import-modal-title" style={{ fontSize: 16, fontWeight: 600 }}>
+              Import opportunity
+            </h2>
+            <p style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 2 }}>
+              Record a listing manually without server-side URL fetching.
+            </p>
           </div>
           <button
             type="button"
-            className="icon-button"
+            className="icon-btn sm"
             aria-label="Close import modal"
             disabled={submitting}
             onClick={onClose}
           >
-            ✕
+            <X size={16} />
           </button>
-        </header>
+        </div>
 
-        <form className="modal-body" onSubmit={handleSubmit}>
-          {error && (
-            <div className="alert error-alert" role="alert">
-              {error}
-            </div>
-          )}
+        <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1 }}>
+          <div className="panel-body">
+            {error && (
+              <div className="inline-alert err" role="alert">
+                {error}
+              </div>
+            )}
 
-          <div className="form-grid">
-            <label className="field">
-              <span>Role title *</span>
-              <input
-                ref={titleInputRef}
-                type="text"
-                required
-                minLength={2}
-                maxLength={300}
-                placeholder="e.g. Machine Learning Intern"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-            </label>
-
-            <label className="field">
-              <span>Company *</span>
-              <input
-                type="text"
-                required
-                maxLength={250}
-                placeholder="e.g. Sarvam AI"
-                value={company}
-                onChange={(e) => setCompany(e.target.value)}
-              />
-            </label>
-
-            <label className="field">
-              <span>Apply URL</span>
-              <input
-                type="url"
-                placeholder="https://..."
-                value={applyUrl}
-                onChange={(e) => setApplyUrl(e.target.value)}
-              />
-            </label>
-
-            <label className="field">
-              <span>Location</span>
-              <input
-                type="text"
-                maxLength={250}
-                placeholder="e.g. Bengaluru, India"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-              />
-            </label>
-
-            <label className="field">
-              <span>Work mode</span>
-              <select
-                value={workMode}
-                onChange={(e) => setWorkMode(e.target.value as WorkMode)}
-              >
-                <option value="unknown">Unspecified</option>
-                <option value="remote">Remote / online</option>
-                <option value="hybrid">Hybrid</option>
-                <option value="onsite">On-site</option>
-              </select>
-            </label>
-
-            <div className="field-row">
+            <div className="grid-2">
               <label className="field">
-                <span>Stipend min</span>
+                <span className="field-label">Role title *</span>
                 <input
-                  type="number"
-                  min={0}
-                  placeholder="25000"
-                  value={stipendMin}
-                  onChange={(e) => setStipendMin(e.target.value)}
+                  ref={titleInputRef}
+                  className="input"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={300}
+                  placeholder="e.g. Machine Learning Intern"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
                 />
               </label>
+
               <label className="field">
-                <span>Stipend max</span>
+                <span className="field-label">Company *</span>
                 <input
-                  type="number"
-                  min={0}
-                  placeholder="40000"
-                  value={stipendMax}
-                  onChange={(e) => setStipendMax(e.target.value)}
+                  className="input"
+                  type="text"
+                  required
+                  maxLength={250}
+                  placeholder="e.g. Sarvam AI"
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
                 />
               </label>
-            </div>
 
-            <div className="field-row">
               <label className="field">
-                <span>Currency</span>
+                <span className="field-label">Apply URL</span>
                 <input
+                  className="input"
+                  type="url"
+                  placeholder="https://..."
+                  value={applyUrl}
+                  onChange={(e) => setApplyUrl(e.target.value)}
+                />
+              </label>
+
+              <label className="field">
+                <span className="field-label">Location</span>
+                <input
+                  className="input"
+                  type="text"
+                  maxLength={250}
+                  placeholder="e.g. Bengaluru, India"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                />
+              </label>
+
+              <label className="field">
+                <span className="field-label">Work mode</span>
+                <select
+                  className="select"
+                  value={workMode}
+                  onChange={(e) => setWorkMode(e.target.value as WorkMode)}
+                >
+                  <option value="unknown">Unspecified</option>
+                  <option value="remote">Remote / online</option>
+                  <option value="hybrid">Hybrid</option>
+                  <option value="onsite">On-site</option>
+                </select>
+              </label>
+
+              <div className="grid-2" style={{ gap: 8 }}>
+                <label className="field">
+                  <span className="field-label">Stipend min</span>
+                  <input
+                    className="input"
+                    type="number"
+                    min={0}
+                    placeholder="25000"
+                    value={stipendMin}
+                    onChange={(e) => setStipendMin(e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span className="field-label">Stipend max</span>
+                  <input
+                    className="input"
+                    type="number"
+                    min={0}
+                    placeholder="40000"
+                    value={stipendMax}
+                    onChange={(e) => setStipendMax(e.target.value)}
+                  />
+                </label>
+              </div>
+
+              <label className="field">
+                <span className="field-label">Currency</span>
+                <input
+                  className="input"
                   type="text"
                   maxLength={10}
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
                 />
               </label>
+
               <label className="field">
-                <span>Period</span>
+                <span className="field-label">Period</span>
                 <select
+                  className="select"
                   value={stipendPeriod}
                   onChange={(e) => setStipendPeriod(e.target.value)}
                 >
@@ -251,27 +262,28 @@ export function ManualImportModal({ open, onClose, onImported }: ManualImportMod
                 </select>
               </label>
             </div>
+
+            <label className="field">
+              <span className="field-label">Description</span>
+              <textarea
+                className="textarea"
+                rows={4}
+                maxLength={50000}
+                placeholder="Paste role responsibilities, eligibility, and required skills..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </label>
           </div>
 
-          <label className="field">
-            <span>Description</span>
-            <textarea
-              rows={5}
-              maxLength={50000}
-              placeholder="Paste role responsibilities, eligibility, and required skills..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </label>
-
-          <footer className="modal-footer">
-            <button type="button" className="secondary" disabled={submitting} onClick={onClose}>
+          <div className="panel-foot">
+            <button type="button" className="btn btn-secondary" disabled={submitting} onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className="primary" disabled={submitting}>
+            <button type="submit" className="btn btn-primary" disabled={submitting}>
               {submitting ? "Importing..." : "Import listing"}
             </button>
-          </footer>
+          </div>
         </form>
       </div>
     </div>

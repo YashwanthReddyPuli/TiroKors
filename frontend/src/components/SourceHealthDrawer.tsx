@@ -1,12 +1,21 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { RefreshCw, Play, X } from "lucide-react";
 import type { ConnectorHealth, DiscoveryRunResult, PolicyStatus } from "../types";
 import { formatIstTimestamp } from "../utils";
 
-const rejectionLabels:Record<string,string> = {
-  non_internship:"Not an internship", expired:"Expired", role:"Role or exclusion filter",
-  ineligible:"Outside India", needs_review:"Unclear India eligibility", keywords:"Missing include keywords",
-  required_skills:"Required skills missing", location:"Location preference", work_mode:"Work mode preference",
-  duration:"Duration preference", stipend:"Pay below minimum or unclear", malformed:"Incomplete listing"
+const rejectionLabels: Record<string, string> = {
+  non_internship: "Not an internship",
+  expired: "Expired",
+  role: "Role or exclusion filter",
+  ineligible: "Outside India",
+  needs_review: "Unclear India eligibility",
+  keywords: "Missing include keywords",
+  required_skills: "Required skills missing",
+  location: "Location preference",
+  work_mode: "Work mode preference",
+  duration: "Duration preference",
+  stipend: "Pay below minimum or unclear",
+  malformed: "Incomplete listing",
 };
 
 interface SourceHealthDrawerProps {
@@ -22,8 +31,8 @@ interface SourceHealthDrawerProps {
 
 const policyLabels: Record<PolicyStatus, string> = {
   verified: "Verified",
-  unverified: "Unverified",
   manual_only: "Manual only",
+  unverified: "Unverified",
   unsupported: "Unsupported",
 };
 
@@ -40,6 +49,7 @@ export function SourceHealthDrawer({
   onRunDiscovery,
 }: SourceHealthDrawerProps) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const [filterQuery, setFilterQuery] = useState("");
 
   useEffect(() => {
     if (!open) return;
@@ -53,158 +63,228 @@ export function SourceHealthDrawer({
 
   if (!open) return null;
 
+  const q = filterQuery.trim().toLowerCase();
+  const visibleSources = q
+    ? sources.filter(
+        (s) =>
+          s.display_name.toLowerCase().includes(q) ||
+          s.provider.toLowerCase().includes(q) ||
+          s.external_key.toLowerCase().includes(q),
+      )
+    : sources;
+
   const grouped = policyOrder
     .map((policy) => ({
       policy,
-      items: sources.filter((item) => item.policy_status === policy),
+      items: visibleSources.filter((item) => item.policy_status === policy),
     }))
     .filter((group) => group.items.length > 0);
 
   return (
     <div
-      className="drawer-backdrop"
+      className="backdrop drawer-host"
       role="presentation"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
       <aside
-        className="drawer"
+        className="drawer-panel"
         role="dialog"
         aria-modal="true"
         aria-labelledby="sources-drawer-title"
       >
-        <header className="drawer-header">
+        <div className="panel-head">
           <div>
-            <h2 id="sources-drawer-title">Source health & policy</h2>
-            <p className="quiet">
+            <h2 id="sources-drawer-title" style={{ fontSize: 16, fontWeight: 600 }}>
+              Source health
+            </h2>
+            <p style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 2 }}>
               {sources.length} configured {sources.length === 1 ? "source" : "sources"}
             </p>
           </div>
-          <div className="drawer-actions">
-            <button type="button" className="secondary" disabled={loading} onClick={onRefresh}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={loading}
+              onClick={onRefresh}
+            >
+              <RefreshCw size={13} />
               {loading ? "Refreshing..." : "Refresh"}
             </button>
             <button
               ref={closeButtonRef}
               type="button"
-              className="icon-button"
+              className="icon-btn sm"
               aria-label="Close source health drawer"
               onClick={onClose}
             >
-              ✕
+              <X size={16} />
             </button>
           </div>
-        </header>
+        </div>
 
-        <div className="drawer-body">
-          <section className="run-summary-card" aria-label="Last discovery run">
-            <div className="run-summary-head">
-              <h3>Last discovery run</h3>
+        <div className="panel-body">
+          <div className="surface-panel" aria-label="Last discovery run">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <span style={{ fontSize: 13.5, fontWeight: 600 }}>Last discovery run</span>
               <button
                 type="button"
-                className="primary small"
+                className="btn btn-primary btn-sm"
                 disabled={runningDiscovery}
                 onClick={onRunDiscovery}
               >
+                <Play size={12} />
                 {runningDiscovery ? "Running..." : "Run discovery"}
               </button>
             </div>
             {lastRun ? (
-              <div className="run-metrics">
-                <p className="quiet">Finished {formatIstTimestamp(lastRun.finished_at)}</p>
-                <dl className="metric-grid">
-                  <div>
-                    <dt>Sources</dt>
-                    <dd>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  Finished {formatIstTimestamp(lastRun.finished_at)}
+                </span>
+                <div className="detail-facts" style={{ padding: "8px 0 0", borderBottom: 0 }}>
+                  <div className="fact-cell">
+                    <span className="fact-label">Boards</span>
+                    <span className="fact-value tabular">
                       {lastRun.sources_succeeded}/{lastRun.sources_checked} ok
-                    </dd>
+                    </span>
                   </div>
-                  <div>
-                    <dt>Internships</dt>
-                    <dd>{lastRun.internships_kept}</dd>
+                  <div className="fact-cell">
+                    <span className="fact-label">Internships</span>
+                    <span className="fact-value tabular">{lastRun.internships_kept}</span>
                   </div>
-                  <div>
-                    <dt>India-eligible</dt>
-                    <dd>{lastRun.india_eligible_kept}</dd>
+                  <div className="fact-cell">
+                    <span className="fact-label">India-eligible</span>
+                    <span className="fact-value tabular">{lastRun.india_eligible_kept}</span>
                   </div>
-                  <div>
-                    <dt>Created / Deduped</dt>
-                    <dd>
+                  <div className="fact-cell">
+                    <span className="fact-label">New / Deduped</span>
+                    <span className="fact-value tabular">
                       {lastRun.created_count} / {lastRun.deduplicated_count}
-                    </dd>
+                    </span>
                   </div>
-                </dl>
-                {lastRun.rejection_counts && <details>
-                  <summary>Why listings were filtered · {lastRun.raw_fetched.toLocaleString("en-IN")} checked</summary>
-                  <dl className="metric-grid">
-                    {Object.entries(lastRun.rejection_counts).sort((a,b)=>b[1]-a[1]).map(([code,n]) =>
-                      <div key={code}><dt>{rejectionLabels[code] ?? code}</dt><dd>{n.toLocaleString("en-IN")}</dd></div>
-                    )}
-                  </dl>
-                  <small>Counts show the first filter that excluded each posting. Matches are deduplicated afterwards.</small>
-                </details>}
+                </div>
+                {lastRun.rejection_counts && (
+                  <details style={{ fontSize: 12.5 }}>
+                    <summary style={{ cursor: "pointer", color: "var(--text-secondary)", fontWeight: 500 }}>
+                      Filtering breakdown · {lastRun.raw_fetched.toLocaleString("en-IN")} raw listings
+                    </summary>
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                        gap: "6px 12px",
+                        marginTop: 10,
+                      }}
+                    >
+                      {Object.entries(lastRun.rejection_counts)
+                        .sort((a, b) => b[1] - a[1])
+                        .map(([code, n]) => (
+                          <div
+                            key={code}
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              fontSize: 12,
+                              borderBottom: "1px solid var(--border-subtle)",
+                              paddingBottom: 4,
+                            }}
+                          >
+                            <span style={{ color: "var(--text-secondary)" }}>
+                              {rejectionLabels[code] ?? code}
+                            </span>
+                            <span className="tabular">{n.toLocaleString("en-IN")}</span>
+                          </div>
+                        ))}
+                    </div>
+                  </details>
+                )}
                 {lastRun.errors.length > 0 && (
-                  <div className="run-errors" role="alert">
-                    <strong>{lastRun.errors.length} source error(s):</strong>
-                    <ul>
-                      {lastRun.errors.map((err, idx) => (
-                        <li key={`${err.provider}-${err.external_key}-${idx}`}>
-                          <code>{err.provider}:{err.external_key}</code> — {err.message}
-                        </li>
-                      ))}
-                    </ul>
+                  <div className="inline-alert err" role="alert">
+                    <div>
+                      <strong>{lastRun.errors.length} source error(s)</strong>
+                      <ul style={{ paddingLeft: 16, marginTop: 4, fontSize: 12 }}>
+                        {lastRun.errors.map((err, idx) => (
+                          <li key={`${err.provider}-${err.external_key}-${idx}`}>
+                            <code>
+                              {err.provider}:{err.external_key}
+                            </code>{" "}
+                            — {err.message}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   </div>
                 )}
               </div>
             ) : (
-              <p className="quiet">No discovery run has been executed in this session yet.</p>
+              <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
+                No discovery run has been executed in this session yet.
+              </p>
             )}
-          </section>
+          </div>
 
-          {sources.length === 0 ? (
-            <div className="empty compact">
-              <p>No source telemetry available. Check that the backend API is online.</p>
-            </div>
+          <input
+            type="search"
+            className="input"
+            aria-label="Filter sources"
+            placeholder="Filter boards by name or provider..."
+            value={filterQuery}
+            onChange={(e) => setFilterQuery(e.target.value)}
+          />
+
+          {visibleSources.length === 0 ? (
+            <p style={{ fontSize: 13, color: "var(--text-muted)", textAlign: "center", padding: 16 }}>
+              No matching sources.
+            </p>
           ) : (
             grouped.map(({ policy, items }) => (
-              <section key={policy} className="source-group">
-                <header className="source-group-head">
-                  <span className={`pill policy-${policy}`}>{policyLabels[policy]}</span>
-                  <span className="quiet">{items.length}</span>
-                </header>
-                <ul className="source-list">
+              <section key={policy} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <span className="section-label">{policyLabels[policy]}</span>
+                  <span style={{ fontSize: 12, color: "var(--text-muted)" }} className="tabular">
+                    {items.length}
+                  </span>
+                </div>
+                <div className="list-section">
                   {items.map((source) => (
-                    <li
+                    <div
                       key={`${source.provider}:${source.external_key}`}
-                      className="source-card"
+                      className="compact-row"
+                      style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}
                     >
-                      <div className="source-card-top">
-                        <div>
-                          <strong>{source.display_name}</strong>
-                          <span className="source-key">
-                            {source.provider} · {source.external_key}
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                        <div style={{ minWidth: 0 }}>
+                          <span style={{ fontWeight: 500, fontSize: 13 }}>{source.display_name}</span>
+                          <span style={{ color: "var(--text-muted)", fontSize: 12, marginLeft: 8 }}>
+                            {source.provider}/{source.external_key}
                           </span>
                         </div>
-                        <span className={`pill health-${source.status}`}>{source.status}</span>
+                        <span
+                          className={`badge ${
+                            source.status === "operational"
+                              ? "badge-ok"
+                              : source.status === "degraded"
+                                ? "badge-warn"
+                                : ""
+                          }`}
+                        >
+                          {source.status}
+                        </span>
                       </div>
-                      <div className="source-meta">
-                        <span>Method: {source.integration_method}</span>
-                        <span>Listings: {source.listings_count}</span>
+                      <div style={{ display: "flex", gap: 12, fontSize: 12, color: "var(--text-muted)" }}>
+                        <span className="tabular">{source.listings_count} listings</span>
                         <span>{source.enabled ? "Enabled" : "Disabled"}</span>
+                        {source.last_success_at && <span>Synced {formatIstTimestamp(source.last_success_at)}</span>}
                       </div>
-                      <p className="quiet small-note">{source.rate_limit_note}</p>
-                      {source.last_success_at && (
-                        <p className="quiet small-note">
-                          Last success: {formatIstTimestamp(source.last_success_at)}
-                        </p>
-                      )}
                       {source.last_error && (
-                        <p className="source-error">{source.last_error}</p>
+                        <div style={{ fontSize: 12, color: "var(--err-fg)" }}>{source.last_error}</div>
                       )}
-                    </li>
+                    </div>
                   ))}
-                </ul>
+                </div>
               </section>
             ))
           )}
