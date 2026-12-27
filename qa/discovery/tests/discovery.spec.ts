@@ -50,15 +50,15 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
 
     for (let attempt = 1; attempt <= 2; attempt += 1) {
       await page.getByRole("button", { name: "+ Import" }).click();
-      await page.getByLabel("Job title *").fill(syntheticTitle);
+      await page.getByLabel("Role title *").fill(syntheticTitle);
       await page.getByLabel("Company *").fill(syntheticCompany);
       await page.getByLabel("Location").fill("Bengaluru, India");
       await page.getByRole("button", { name: "Import opportunity" }).click();
-      await expect(page.getByRole("button", { name: "+ Import" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Import opportunity" })).toBeHidden();
     }
 
-    // Should not create duplicate entries
-    await expect(page.getByText(syntheticTitle)).toHaveCount(1);
+    // Should not create duplicate entries in the opportunity list
+    await expect(page.getByRole("option", { name: new RegExp(syntheticTitle) })).toHaveCount(1);
 
     // Save and verify persistence across reload
     await page.getByRole("button", { name: /^Save$/ }).click();
@@ -131,8 +131,9 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Run discovery" }).click();
-    await expect(page.getByRole("button", { name: "Run discovery" })).toBeEnabled({
+    const runBtn = page.getByRole("button", { name: "Run discovery" }).first();
+    await runBtn.click();
+    await expect(runBtn).toBeEnabled({
       timeout: 60_000,
     });
 
