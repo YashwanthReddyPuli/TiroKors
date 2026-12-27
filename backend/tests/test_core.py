@@ -306,5 +306,6 @@ def test_application_lifecycle(database):
     assert client.patch(path, json=meeting).status_code == 200
     stats = client.get("analytics").json()
     assert first["id"] in stats["upcoming"] and first["id"] in stats["due"]
+    assert stats["summary"]["interview_conversion_rate"] > 0
     assert client.patch(path, json=dict(revision=7, status="offer")).json()["followUpDueAt"] is None
     assert [e["revision"] for e in client.get(path + "/history").json()] == list(range(8, 0, -1))

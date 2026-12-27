@@ -26,3 +26,4 @@ All routes are owner-only under /api/v1. GET /applications returns the board. PO
 PATCH /applications/{id} requires revision with optional status from transitions, note, interview_at and follow_up_at. Times require UTC offsets. Use null to clear dates. Resolving needs_review requires a note. GET /applications/{id}/history returns newest events first. GET /analytics returns total, by_status and ID lists due and upcoming. A 409 requires refreshing or resolving the conflict. Do not replay writes automatically.
 
 The production workflow uses PostgreSQL rows and the readiness evaluator from the standalone approval module. The module's in-memory service is not the persistence layer. Question population and tailored document generation are not wired into this UI.
+The analytics summary includes source, role and resume breakdowns with submission counts derived from history. A withdrawal before submission is excluded. A direct offer does not imply an interview.

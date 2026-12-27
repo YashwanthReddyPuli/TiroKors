@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl
 from sqlalchemy import select
 
+from app.analytics import ApplicationAnalyticsRecord, compute_application_analytics
 from app.approval.schemas import DocumentBundleRef, InternshipSnapshot
 from app.approval.service import evaluate_readiness
 from app.core.database import get_session_factory
@@ -300,9 +301,41 @@ def update(uid: UUID, body: Change):
 @router.get("/analytics")
 def analytics():
     with get_session_factory()() as db:
-        rows = list(db.scalars(select(Application)))
+        # Read each first milestone once. Later withdrawals retain actual application history.
+        first = {}
+        for uid, status, at in db.execute(
+            select(
+                ApplicationEvent.application_id, ApplicationEvent.status, ApplicationEvent.at
+            ).order_by(ApplicationEvent.revision)
+        ):
+            first.setdefault((uid, status), at)
+            if status in ("interview", "offer", "rejected"):
+                first.setdefault((uid, "response"), at)
+        rows = []
+        records = []
+        for row, details in db.execute(select(Application, Opportunity.details).join(Opportunity)):
+            rows.append(row)
+            info = details or {}
+            records.append(
+                ApplicationAnalyticsRecord(
+                    application_id=str(row.id),
+                    company=row.packet["company"],
+                    title=row.packet["title"],
+                    source_provider=info.get("source_provider") or "unknown",
+                    role_category=info.get("role_category") or "Uncategorized",
+                    resume_version_id=row.packet["resume_id"],
+                    status=row.status,
+                    applied_at=first.get((row.id, "applied")),
+                    first_response_at=first.get((row.id, "response")),
+                    interview_at=first.get((row.id, "interview")),
+                    follow_up_due_at=row.follow_up_at,
+                    deadline_at=info.get("deadline"),
+                )
+            )
+
         now = datetime.now(UTC)
         return dict(
+            summary=compute_application_analytics(records, now),
             total=len(rows),
             by_status=Counter(r.status for r in rows),
             due=[r.id for r in rows if r.follow_up_at and r.follow_up_at <= now],

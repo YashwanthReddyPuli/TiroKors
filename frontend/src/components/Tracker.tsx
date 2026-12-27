@@ -5,7 +5,9 @@ import { ApplicationBoard, ApplicationReviewPanel, formatIstDateTime, type Appli
 const base = "/api/v1/applications";
 type Row = ApplicationRecord & {revision:number; transitions:string[]; resumeAvailable:boolean};
 type EventRow = {revision:number; at:string; status:string; action:string; note:string};
-type Stats = {total:number; due:string[]; upcoming:string[]; by_status:Record<string,number>};
+type Group = {key:string; applied:number; interviews:number; offers:number};
+type Stats = {summary:{applied_denominator:number; interview_conversion_rate:number; response_rate:number;
+  source_performance:Group[];role_performance:Group[];resume_version_performance:Group[]};total:number; due:string[]; upcoming:string[]; by_status:Record<string,number>};
 const reason = (e:unknown) => e instanceof Error ? e.message : "Unable to save. Refresh and check the current record.";
 let focusId = "";
 
@@ -89,11 +91,19 @@ export function Tracker(){
   return <section className="page tracker" aria-label="Applications">
     {error && <div role="alert">{error} <button className="secondary" onClick={()=>{setError("");setReload(n=>n+1);}}>Refresh</button></div>}
     {stats && <div className="tracker-stats">
-      <strong>{stats.total} tracked</strong><span>{stats.by_status.applied??0} applied</span>
+      <strong>{stats.total} tracked</strong><span>{stats.summary.applied_denominator} applied</span>
       <span>{stats.upcoming.length} interviews ahead</span><span>{stats.by_status.offer??0} offers</span>
       <span>{stats.due.length} follow-ups due</span>
       {rows?.filter(r=>stats.due.includes(r.id)).map(r=><button className="secondary" key={r.id} onClick={()=>setId(r.id)}>{r.company} · due</button>)}
     </div>}
+    {stats && stats.summary.applied_denominator>0 && <details className="packet">
+      <summary>Application analytics · {Math.round(stats.summary.response_rate*100)}% response · {Math.round(stats.summary.interview_conversion_rate*100)}% interview</summary>
+      <p>Based on {stats.summary.applied_denominator} recorded submissions. Dates use IST.</p>
+      {Object.entries({Source:stats.summary.source_performance,Role:stats.summary.role_performance,Resume:stats.summary.resume_version_performance}).map(([label,groups])=>
+        <div key={label}><h3>{label}</h3>{groups.map(g=><p key={g.key}>
+          {label==="Resume" ? (rows?.find(r=>r.selectedResumeVersionId===g.key)?.selectedResumeLabel??"Resume")+" · "+g.key.slice(0,6) : g.key} — {g.applied} applied · {g.interviews} interviews · {g.offers} offers
+        </p>)}</div>)}
+    </details>}
     <ApplicationBoard applications={rows??[]} state={!rows?"loading":rows.length?"ready":"empty"}
       selectedApplicationId={row?.id} onSelectApplication={setId}/>
     {row && <div key={row.id+":"+row.revision} className="tracker-review">
