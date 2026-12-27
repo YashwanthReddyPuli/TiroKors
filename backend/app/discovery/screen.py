@@ -109,8 +109,11 @@ def preference_rejection(item, prefs):
     if modes and item.work_mode not in modes and len(set(modes)) < 3:
         return "work_mode"
     if prefs.get("duration_months"):
-        duration = re.fullmatch(r"(\d+) months?", item.internship_duration or "", re.I)
-        if not duration or int(duration[1]) not in prefs["duration_months"]:
+        duration = re.fullmatch(r"(\d+)(?:-(\d+))? months?", item.internship_duration or "", re.I)
+        if not duration or not any(
+            int(duration[1]) <= n <= int(duration[2] or duration[1])
+            for n in prefs["duration_months"]
+        ):
             return "duration"
     locations = terms("locations")
     if locations and "india" not in locations:

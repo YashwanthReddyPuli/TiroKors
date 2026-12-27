@@ -106,3 +106,29 @@ def remove(resume_id: UUID):
         )
         db.delete(row)
     return {"removed": True}
+
+
+@router.get("/opportunities/{opportunity_id}/resume-ranking")
+def rank_resumes(opportunity_id: UUID):
+    """Compare snapshots locally, with no saved task or external model calls."""
+    from app.matching import score
+
+    with get_session_factory()() as db:
+        opp = db.get(Opportunity, opportunity_id)
+        if not opp:
+            raise HTTPException(404, "Opportunity unavailable")
+        skills = extract_skills(opp.title + "\n" + (opp.description or ""))
+        results = []
+        rows = db.scalars(
+            select(Resume)
+            .order_by(Resume.created_at.desc(), Resume.id)
+            .execution_options(yield_per=10)
+        )
+        for row in rows:
+            result = score(row.content, skills)
+            results.append(dict(id=row.id, name=row.name, **result))
+    return sorted(
+        results,
+        key=lambda r: (r["score"] or 0, r["ats"] or 0),
+        reverse=True,
+    )

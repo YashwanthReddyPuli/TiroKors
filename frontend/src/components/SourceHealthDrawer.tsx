@@ -2,6 +2,13 @@ import { useEffect, useRef } from "react";
 import type { ConnectorHealth, DiscoveryRunResult, PolicyStatus } from "../types";
 import { formatIstTimestamp } from "../utils";
 
+const rejectionLabels:Record<string,string> = {
+  non_internship:"Not an internship", expired:"Expired", role:"Role or exclusion filter",
+  ineligible:"Outside India", needs_review:"Unclear India eligibility", keywords:"Missing include keywords",
+  required_skills:"Required skills missing", location:"Location preference", work_mode:"Work mode preference",
+  duration:"Duration preference", stipend:"Pay below minimum or unclear", malformed:"Incomplete listing"
+};
+
 interface SourceHealthDrawerProps {
   open: boolean;
   sources: ConnectorHealth[];
@@ -128,6 +135,15 @@ export function SourceHealthDrawer({
                     </dd>
                   </div>
                 </dl>
+                {lastRun.rejection_counts && <details>
+                  <summary>Why listings were filtered · {lastRun.raw_fetched.toLocaleString("en-IN")} checked</summary>
+                  <dl className="metric-grid">
+                    {Object.entries(lastRun.rejection_counts).sort((a,b)=>b[1]-a[1]).map(([code,n]) =>
+                      <div key={code}><dt>{rejectionLabels[code] ?? code}</dt><dd>{n.toLocaleString("en-IN")}</dd></div>
+                    )}
+                  </dl>
+                  <small>Counts show the first filter that excluded each posting. Matches are deduplicated afterwards.</small>
+                </details>}
                 {lastRun.errors.length > 0 && (
                   <div className="run-errors" role="alert">
                     <strong>{lastRun.errors.length} source error(s):</strong>

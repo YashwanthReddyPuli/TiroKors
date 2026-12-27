@@ -25,7 +25,7 @@ def _format_location(loc: object) -> str | None:
     city = loc.get("city")
     country = loc.get("country")
     if isinstance(country, str) and len(country) == 2:
-        country = country.upper()
+        country = "India" if country.lower() == "in" else country.upper()
     remote = loc.get("remote")
     parts = [str(p).strip() for p in (city, country) if isinstance(p, str) and p.strip()]
     base = ", ".join(parts) if parts else None

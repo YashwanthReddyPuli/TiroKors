@@ -90,6 +90,7 @@ export function ResumeMatch({id,url}: {id:string;url?:string|null}) {
       const saved = await requestJson<Resume>(endpoint,{method:"POST",body:data});
       if (!controller.active) return;
       setItems(list=>list?.some(r=>r.id===saved.id) ? list : [...(list??[]),saved]);
+      setRanking(undefined);
       setSeed(prev=>({id:saved.id,cover,key:(prev?.key??0)+1}));
       setDirty(false);
       const link = document.createElement("a");
@@ -99,6 +100,16 @@ export function ResumeMatch({id,url}: {id:string;url?:string|null}) {
       window.setTimeout(()=>URL.revokeObjectURL(link.href),60000);
     } catch (e) {setError(message(e));}
     finally {setSaving(false);}
+  }
+  const [ranking,setRanking] = useState<(Report & {id:string;name:string})[]>();
+  async function rank() {
+    setBusy(true); setError("");
+    try {
+      setRanking(await requestJson<(Report & {id:string;name:string})[]>(
+        "/api/v1/opportunities/"+id+"/resume-ranking"
+      ));
+    } catch(e) { setError(message(e)); }
+    finally { setBusy(false); }
   }
   const [choice, setChoice] = useState("");
   const [ai, setAi] = useState(false);
@@ -139,6 +150,18 @@ export function ResumeMatch({id,url}: {id:string;url?:string|null}) {
       {provider && <label><input type="checkbox" disabled={busy} checked={ai}
         onChange={e => {setAi(e.target.checked);setReport(null);}} /> Send matched and missing skill names to {provider} for gap priorities</label>}
       <button className="primary" disabled={busy} onClick={compare}>{busy ? "Comparing…" : "Compare skills"}</button>
+      {items.length > 1 && <button className="secondary" disabled={busy || saving} onClick={rank}>
+        Compare all resumes locally
+      </button>}
+      {ranking && <section aria-label="Local resume comparison">
+        <strong>Skill coverage by version</strong>
+        <p>Sorted by coverage, then ATS estimate. Select a version to review its gaps and materials.</p>
+        {ranking.map(r => <button className="secondary" key={r.id} disabled={saving || busy}
+          aria-pressed={(choice || items[0].id) === r.id}
+          onClick={() => {setChoice(r.id); setAi(false); setReport(r);}}>
+          {r.name} · {r.id.slice(0,6)} · {r.score === null ? "No skill evidence" : r.score+"% · ATS "+r.ats+"/100"}
+        </button>)}
+      </section>}
       <Materials key={choice || items[0].id} oid={id} rid={choice || items[0].id} onUse={useTailored} saving={saving} />
       {report && <div role="status">
         {report.score === null ? <p>No recognized skills in this listing. No score available.</p> : <>

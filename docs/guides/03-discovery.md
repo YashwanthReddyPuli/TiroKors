@@ -48,3 +48,11 @@ A listing has one primary label but can appear under several filters. An IoT Fir
 Listings need India evidence or explicit worldwide eligibility. Ambiguous remote listings stay out. Leave **India** in preferred locations to consider all eligible cities. Remove it to narrow to the cities listed. Include keywords match any one term. Required skills must all occur. Preferred skills do not exclude listings.
 
 A positive stipend floor requires a known monthly or yearly INR amount. For a range, the lower bound must qualify. Screening affects new runs only. Review older saved listings yourself. Manual imports remain available independently of these filters.
+
+## Review results
+
+Choose **Preferred skills first** in Discover to prioritize listings mentioning skills saved in Settings. A required skill excludes nonmatches. An optional duration filter accepts a comma-separated list of whole months. A posting offering 3–6 months matches any month in that range. Unknown lengths do not qualify when the filter is active.
+
+Open Sources and expand **Why listings were filtered** for counts. The [SmartRecruiters posting API](https://developers.smartrecruiters.com/docs/endpoints) is queried by country before pagination. At most 12 individual posting descriptions per board are requested for likely matches. If details are missing the source shows a warning. Some results may lack skills or pay data.
+
+**Check listing** highlights possible fee requests, sensitive information requests, suspicious links or messaging-only recruitment. Check the employer’s careers page independently. These are local text checks and can be wrong. No warning does not guarantee legitimacy. A changed destination host is flagged in Applications. If the warning set changes before approval, review and save the draft again.

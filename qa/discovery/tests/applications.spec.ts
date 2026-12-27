@@ -31,6 +31,8 @@ test("synthetic resume, approval and uncertain manual outcome", async ({page}) =
   expect(file.suggestedFilename()).toMatch(/\.pdf$/);
   await expect(page.locator("select[name=resume_id] option:checked")).toContainText(file.suggestedFilename());
   await expect(page.locator("textarea[name=cover_letter]")).toHaveValue(/QA Test/);
+  await page.getByRole("button",{name:"Compare all resumes locally"}).click();
+  await expect(page.getByLabel("Local resume comparison").getByRole("button")).toHaveCount(2);
   await page.getByRole("button",{name:"Save for review"}).click();
   await expect(page.getByLabel("Listing warnings")).toContainText("Do not pay");
   const approve=page.getByRole("button",{name:"Approve exact payload"});

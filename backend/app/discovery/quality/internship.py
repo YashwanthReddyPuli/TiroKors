@@ -21,7 +21,7 @@ _GRAD_YEAR_RE = re.compile(r"\b(202[5-9]|2030)\b")
 _STUDENT_ELIG_RE = re.compile(
     r"(?i)\b(b\.?tech|m\.?tech|b\.?e\.?|bca|mca|phd|currently\s+enrolled|pursuing\s+(?:a\s+)?(?:bachelor|master|degree)|undergraduate|graduate\s+student)\b"
 )
-_DURATION_RE = re.compile(r"(?i)\b(\d{1,2})\s*(?:-|to\s*\d{1,2}\s*)?(months?|weeks?)\b")
+_DURATION_RE = re.compile(r"(?i)\b(\d{1,2})\s*(?:(?:-|to|–)\s*(\d{1,2})\s*)?-?\s*(months?|weeks?)\b")
 _HIGH_EXP_RE = re.compile(r"(?i)\b([3-9]|1\d)\+?\s*years?\s+(?:of\s+)?experience\b")
 
 
@@ -98,8 +98,11 @@ def evaluate_internship_eligibility(
 
     grad_years = sorted(set(_GRAD_YEAR_RE.findall(f"{title}\n{desc}")))
     student_reqs = sorted({m.group(0) for m in _STUDENT_ELIG_RE.finditer(desc)})
-    dur_match = _DURATION_RE.search(desc)
-    duration = f"{dur_match.group(1)} {dur_match.group(2).lower()}" if dur_match else None
+    dur_match = _DURATION_RE.search(title) or _DURATION_RE.search(desc)
+    duration = None
+    if dur_match:
+        start, end, unit = dur_match.groups()
+        duration = f"{start}{'-'+end if end else ''} {unit.lower()}"
 
     return InternshipEligibilityResult(
         is_internship=True,

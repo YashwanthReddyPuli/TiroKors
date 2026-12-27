@@ -254,6 +254,7 @@ export function DiscoverView({
           }
         >
           <option value="newest">Newest first</option>
+          <option value="preferred">Preferred skills first</option>
           <option value="company">Company A–Z</option>
           <option value="title">Title A–Z</option>
         </select>
@@ -353,6 +354,7 @@ export function DiscoverView({
                         </span>
                       )}
                       <span className="pill subtle">{opp.source_provider}</span>
+                      {opp.preferred_skills.length > 0 && <span className="pill">{opp.preferred_skills.length} preferred</span>}
                       {!!opp.review_warnings?.length && <span className="pill">Check listing</span>}
                     </div>
                   </button>
@@ -488,7 +490,7 @@ export function DiscoverView({
                   )}
                   {selected.preferred_skills.length > 0 && (
                     <div className="skill-group">
-                      <span className="quiet">Preferred:</span>
+                      <span className="quiet">Your preferred skills mentioned here</span>
                       <div className="chip-row">
                         {selected.preferred_skills.map((skill) => (
                           <span key={skill} className="chip subtle">
@@ -517,7 +519,7 @@ export function DiscoverView({
                     {selected.provenance.map((entry, idx) => (
                       <li key={idx} className="quiet">
                         <code>
-                          {entry.source_provider ?? "unknown"}:{entry.source_key ?? "unknown"}
+                          {entry.provider ?? entry.source_provider ?? "unknown"}:{entry.source_key ?? "unknown"}
                         </code>{" "}
                         · external ID <code>{entry.external_id ?? "—"}</code>
                         {isSafeHttpUrl(entry.source_url) && (

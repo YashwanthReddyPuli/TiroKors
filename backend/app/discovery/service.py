@@ -34,6 +34,7 @@ from app.discovery.schemas import (
     NormalizedOpportunity,
     SourceCapability,
 )
+from app.skill_terms import mentions
 
 logger = logging.getLogger("tirokors.discovery.service")
 
@@ -151,6 +152,9 @@ class DiscoveryService:
             if role and role.startswith("group:")
             else (categories_for([role]) if role else {})
         )
+        preferred = (
+            self.get_preferences().get("preferred_skills", []) if sort == "preferred" else []
+        )
         for opp in items:
             if india_only and opp.eligibility_status != "eligible":
                 continue
@@ -174,6 +178,15 @@ class DiscoveryService:
                 haystack = f"{opp.title} {opp.company} {opp.location or ''} {opp.description or ''}".lower()
                 if q_lower not in haystack:
                     continue
+            if preferred:
+                text = opp.title + " " + (opp.description or "")
+                opp = opp.model_copy(
+                    update={
+                        "preferred_skills": [
+                            s for s in dict.fromkeys(preferred) if mentions(text, s)
+                        ]
+                    }
+                )
             filtered.append(opp)
 
         if sort == "company":
@@ -185,6 +198,8 @@ class DiscoveryService:
                 key=lambda o: o.posted_at or o.first_seen_at or datetime.min.replace(tzinfo=UTC),
                 reverse=True,
             )
+        if preferred:
+            filtered.sort(key=lambda item: len(item.preferred_skills), reverse=True)
         return filtered
 
     def update_lifecycle(
@@ -339,12 +354,14 @@ class DiscoveryService:
                                 rejected["role"] += 1
                                 continue
                             screen.locate(norm)
-                            if not evaluate_internship_eligibility(
+                            enriched = evaluate_internship_eligibility(
                                 raw.title,
                                 employment_type=raw.employment_type,
                                 description=norm.description,
                                 deadline=raw.deadline,
-                            ).is_internship:
+                            )
+                            norm.internship_duration = enriched.duration or norm.internship_duration
+                            if not enriched.is_internship:
                                 rejected["non_internship"] += 1
                                 continue
                     reason = screen.preference_rejection(norm, prefs)

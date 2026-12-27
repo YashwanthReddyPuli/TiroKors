@@ -90,8 +90,13 @@ def deduplicate_opportunities(
         match_idx = by_source_ext.get(src_key)
         if match_idx is None and canon_url:
             match_idx = by_url.get(canon_url)
-        if match_idx is None:
-            match_idx = by_fingerprint.get(fp)
+        if match_idx is None and fp and fp in by_fingerprint:
+            candidate = merged[by_fingerprint[fp]]
+            # Identical titles at one employer can represent different requisitions.
+            same_board = (candidate.source_provider, candidate.source_key) == src_key[:2]
+            competing_links = canon_url and canonicalize_url(candidate.apply_url)
+            if not same_board and not competing_links:
+                match_idx = by_fingerprint[fp]
 
         if match_idx is not None:
             target = merged[match_idx]
@@ -100,11 +105,25 @@ def deduplicate_opportunities(
             target.last_seen_at = item.last_seen_at or target.last_seen_at
             # An updated post can correct an old city-only on-site assumption.
             if item.source_provider != "manual" and src_key == (
-                target.source_provider, target.source_key, target.external_id
+                target.source_provider,
+                target.source_key,
+                target.external_id,
             ):
                 target.work_mode = item.work_mode
-                if item.title == target.title and item.role_category:
-                    target.role_category = item.role_category
+                if item.title == target.title:
+                    if item.role_category:
+                        target.role_category = item.role_category
+                    if item.description:
+                        target.description = item.description
+                        target.required_skills = item.required_skills
+                        target.internship_duration = item.internship_duration
+                        target.stipend_min = item.stipend_min
+                        target.stipend_max = item.stipend_max
+                        target.currency = item.currency
+                        target.stipend_period = item.stipend_period
+                    if item.apply_url:
+                        target.apply_url = item.apply_url
+                        by_url[canon_url] = match_idx
             if not target.description and item.description:
                 target.description = item.description
             if target.stipend_min is None and item.stipend_min is not None:

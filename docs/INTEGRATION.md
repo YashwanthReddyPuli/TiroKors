@@ -8,7 +8,7 @@ Draft [PR #40](https://github.com/YashwanthReddyPuli/TiroKors/pull/40) targets `
 | --- | --- | --- |
 | TK-01–05 | #17, #14, #15, #20, #21 | Reuse the database queue, owner login, React dashboard and worker already present in #25. |
 | TK-03, TK-05 | #26–28 | Add the verified board catalog, SmartRecruiters and quality checks to the existing discovery service. Keep a single worker and deduplication path. The standalone expansion runner is for diagnostics. #26 tests reproduce legacy behavior, so production policy has separate regressions. |
-| TK-06–07 | #22, #16, #29 | Upload, compare and rank gaps. Review evidence-based local edits, drafts and downloads. Upload the revised file to select it for approval. AI gap ranking is optional. No model writes unverified claims. |
+| TK-06–07 | #22, #16, #29 | Upload, compare and rank gaps. Review evidence-based local edits, drafts and downloads. Use the reviewed PDF and letter to fill an editable draft or upload your own revision. AI gap ranking is optional. No model writes unverified claims. |
 | TK-08, TK-10 | #23–25, #19, #32–33 | Keep the PostgreSQL tracker and existing settings. Reuse approval checks and analytics components without mounting a duplicate workspace or in-memory submission service. Add insights and exports. Manual submission and outcome confirmation remain distinct. |
 | TK-09 | #18, #30–31 | Share the communications base once. Use encrypted database tokens, read-only Gmail, dashboard notices and optional owner-only transports. Test stores stay out of the production flow. |
 | TK-11 | Codex | Session-protected API and three local read-only MCP tools. No remote MCP authentication or hosted service. |

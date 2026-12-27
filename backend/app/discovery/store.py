@@ -48,6 +48,7 @@ def merge(incoming):
                 details=item.model_dump(mode="json"),
                 last_seen_at=item.last_seen_at,
                 description=item.description,
+                apply_url=item.apply_url,
             )
             stmt = insert(Opportunity).values(
                 id=UUID(item.id),
@@ -56,7 +57,6 @@ def merge(incoming):
                 location=(item.location or "")[:250] or None,
                 country_code=item.country_code,
                 employment_type=(item.employment_type or "")[:50] or None,
-                apply_url=item.apply_url,
                 lifecycle=item.listing_status,
                 posted_at=item.posted_at,
                 first_seen_at=item.first_seen_at,

@@ -5,6 +5,7 @@ export type PolicyStatus = "verified" | "unverified" | "unsupported" | "manual_o
 export type ConnectorHealthStatus = "operational" | "degraded" | "unsupported" | "unconfigured";
 
 export interface ProvenanceEntry {
+  provider?: string | null;
   source_provider?: string | null;
   source_key?: string | null;
   external_id?: string | null;
@@ -83,6 +84,7 @@ export interface DiscoveryRunResult {
   sources_succeeded: number;
   sources_failed: number;
   raw_fetched: number;
+  rejection_counts?: Record<string,number>;
   internships_kept: number;
   india_eligible_kept: number;
   created_count: number;
@@ -139,5 +141,5 @@ export interface OpportunityFilters {
   source: string;
   status: string;
   india_only: boolean;
-  sort: "newest" | "company" | "title";
+  sort: "newest" | "company" | "title" | "preferred";
 }

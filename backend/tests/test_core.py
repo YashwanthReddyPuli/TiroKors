@@ -220,6 +220,11 @@ def test_resume_flow(database):
             description="Python and SQL",
         ),
     ).json()
+    comparison = client.get("opportunities/" + opp["id"] + "/resume-ranking")
+    assert comparison.status_code == 200
+    assert "Synthetic test resume" not in comparison.text
+    assert [(r["id"], r["score"]) for r in comparison.json()] == [(ids[0], 50), (ids[1], 0)]
+    assert all(r["ai"] == "off" for r in comparison.json())
     task = client.post("opportunities/" + opp["id"] + "/match", json={"resume_id": ids[0]}).json()[
         "task_id"
     ]

@@ -41,3 +41,9 @@ Existing owner session and write-header rules apply under /api/v1.
 ## Discovery role and mode filters
 
 GET /api/v1/discovery/role-presets returns presets and groups as maps of labels to role names. PATCH /api/v1/preferences accepts roles as a list of individual names or custom title phrases. Supply work_modes as a list of remote, hybrid and onsite. The UI maps online to remote. Selecting all three includes unspecified modes. A subset requires an explicit matching mode. GET /api/v1/opportunities accepts one role name or group:<family> and an optional work_mode including unknown. URL-encode punctuation such as +, # and &. Existing imports remain searchable without re-importing.
+
+## Listing review and resume comparison
+
+GET /api/v1/opportunities accepts sort=preferred. The preferred_skills field then contains the owner's matching terms. Listings include review_warnings. Application records expose reviewWarnings from the exact draft. Changing warning evidence that alters the warnings invalidates approval of the old draft.
+
+GET /api/v1/opportunities/{id}/resume-ranking returns local per-version score, ATS estimate, matched and missing terms, flags, ID and filename. The endpoint requires an owner session. It does not persist scores, disclose resume text or call external models. Preparing from the preview reuses the existing PDF download and resume upload endpoints. Saving and approving remain separate actions.

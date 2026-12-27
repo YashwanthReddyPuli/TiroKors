@@ -27,6 +27,7 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
   const [excludedKeywords, setExcludedKeywords] = useState("");
   const [requiredSkills, setRequiredSkills] = useState("");
   const [preferredSkills, setPreferredSkills] = useState("");
+  const [months, setMonths] = useState("");
   const [locations, setLocations] = useState("");
   const [stipendMinInr, setStipendMinInr] = useState("0");
   const [frequencyHours, setFrequencyHours] = useState("12");
@@ -46,6 +47,7 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
     setRequiredSkills(joinCommaList(prefs.required_skills));
     setPreferredSkills(joinCommaList(prefs.preferred_skills));
     setLocations(joinCommaList(prefs.locations));
+    setMonths((prefs.duration_months ?? []).join(", "));
     setStipendMinInr(String(prefs.stipend_min_inr ?? 0));
     setFrequencyHours(String(prefs.discovery_frequency_hours ?? 12));
     setAiProvider(prefs.ai_provider || "gemini");
@@ -91,6 +93,11 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
       setError("Select at least one role and one work mode.");
       return;
     }
+    const durations = [...new Set(splitCommaList(months).map(Number))];
+    if (durations.some(n => !Number.isInteger(n) || n < 1 || n > 60)) {
+      setError("Enter whole months between 1 and 60, separated by commas.");
+      return;
+    }
     const parsedStipend = Number(stipendMinInr);
     const parsedFreq = Number(frequencyHours);
     if (Number.isNaN(parsedStipend) || parsedStipend < 0) {
@@ -107,6 +114,7 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
       const updated = await patchPreferences({
         roles: chosen,
         work_modes: modes,
+        duration_months: durations,
         keywords: splitCommaList(keywords),
         excluded_keywords: splitCommaList(excludedKeywords),
         required_skills: splitCommaList(requiredSkills),
@@ -249,6 +257,11 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
               />
             </label>
 
+            <label className="field span-2">
+              <span>Duration in months</span>
+              <input type="text" value={months} onChange={e => setMonths(e.target.value)} placeholder="Any duration" />
+              <small className="quiet">For example, 3, 6. Leave blank to include listings without a duration.</small>
+            </label>
             <label className="field span-2">
               <span>Preferred locations</span>
               <input

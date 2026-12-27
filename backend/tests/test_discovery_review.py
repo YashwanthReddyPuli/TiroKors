@@ -105,3 +105,58 @@ def test_india_first_postings_and_bounded_details(failure):
         item = service.list_opportunities()[0]
         assert set(item.required_skills) >= {"RTOS", "C++"}
         assert item.stipend_min == 25000
+
+
+def test_duration_range_and_preferred_sort():
+    from app.discovery.quality.internship import evaluate_internship_eligibility
+    from app.discovery.schemas import ManualImportPayload
+    from app.discovery.screen import preference_rejection
+
+    svc = DiscoveryService(use_db=False, catalog=[])
+    svc._preferences["preferred_skills"] = ["Kubernetes", "Python"]
+    for title, skills in [("Cloud Intern", "K8s Python"), ("AI Intern", "Python")]:
+        svc.import_manual(
+            ManualImportPayload(title=title, description=skills, location="Pune", company="Example")
+        )
+    ranked = svc.list_opportunities(sort="preferred")
+    assert [r.title for r in ranked] == ["Cloud Intern", "AI Intern"]
+    assert not svc.list_opportunities()[0].preferred_skills
+    candidate = ranked[0]
+    candidate.internship_duration = evaluate_internship_eligibility(
+        "Cloud Intern (3-6 months)"
+    ).duration
+    assert candidate.internship_duration == "3-6 months"
+    assert not preference_rejection(candidate, {"duration_months": [5]})
+    assert preference_rejection(candidate, {"duration_months": [2]}) == "duration"
+
+
+def test_separate_posting_ids_and_updated_description():
+    from app.discovery.deduplication import deduplicate_opportunities
+    from app.discovery.normalizer import normalize_posting
+    from app.discovery.schemas import RawPosting
+
+    first = normalize_posting(
+        RawPosting(
+            title="QA Intern",
+            company="Example",
+            location="India",
+            source_provider="lever",
+            source_key="test",
+            source_name="Example",
+            external_id="1",
+            apply_url="https://example.invalid/1",
+            description="Python",
+        )
+    )
+    second = first.model_copy(
+        update={"external_id": "2", "apply_url": "https://example.invalid/2", "provenance": []}
+    )
+    both, created, _, _ = deduplicate_opportunities([], [first, second])
+    assert created == 2
+    first.listing_status = "saved"
+    changed = first.model_copy(
+        update={"description": "Pay a registration fee", "listing_status": "active"}
+    )
+    updated, created, _, _ = deduplicate_opportunities(both, [changed])
+    assert not created and len(updated) == 2
+    assert updated[0].review_warnings and updated[0].listing_status == "saved"
