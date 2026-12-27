@@ -1,107 +1,169 @@
-import { Tracker } from "./components/Tracker";
-import { ResumeFiles } from "./components/ResumeTools";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  checkHealth, login, logout, session,
+  BarChart3,
+  Bell,
+  Bookmark,
+  Briefcase,
+  Calendar,
+  Compass,
+  FileText,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Radio,
+  Search,
+  Settings,
+  Sun,
+} from "lucide-react";
+import {
+  checkHealth,
+  fetchAnalytics,
+  fetchApplications,
+  fetchNotifications,
   fetchOpportunities,
   fetchSources,
+  logout,
+  session,
   triggerDiscoveryRun,
   updateOpportunityLifecycle,
 } from "./api";
-import { DiscoverView } from "./components/DiscoverView";
 import { ManualImportModal } from "./components/ManualImportModal";
-import { SettingsView } from "./components/SettingsView";
+import { PrepareWorkflowModal } from "./components/PrepareWorkflowModal";
 import { SourceHealthDrawer } from "./components/SourceHealthDrawer";
+import { BrandMark } from "./components/ui/BrandMark";
+import { CommandPalette, type CommandItem } from "./components/ui/CommandPalette";
+import { ToastHost, type ToastMessage } from "./components/ui/ToastHost";
 import type {
+  AnalyticsSummaryResponse,
+  BackendApplicationRow,
   ConnectorHealth,
   DiscoveryRunResult,
   ListingStatus,
   NormalizedOpportunity,
+  NotificationsResponse,
   OpportunityFilters,
+  SectionId,
+  ThemePreference,
 } from "./types";
+import { AnalyticsView } from "./views/AnalyticsView";
+import { ApplicationsView } from "./views/ApplicationsView";
+import { DiscoverView } from "./views/DiscoverView";
+import { InterviewsView } from "./views/InterviewsView";
+import { LoginView } from "./views/LoginView";
+import { NotificationsView } from "./views/NotificationsView";
+import { OverviewView } from "./views/OverviewView";
+import { ResumesView } from "./views/ResumesView";
+import { SavedView } from "./views/SavedView";
+import { SettingsView } from "./views/SettingsView";
 
-type Section = "discover" | "applications" | "resumes" | "settings";
-type Health = "checking" | "online" | "offline";
-type Theme = "light" | "dark";
-
-const sections: { id: Section; label: string; icon: string }[] = [
-  { id: "discover", label: "Discover", icon: "⌕" },
-  { id: "applications", label: "Applications", icon: "▤" },
-  { id: "resumes", label: "Resumes", icon: "▧" },
-  { id: "settings", label: "Settings", icon: "⚙" },
+const PRIMARY_NAV: { id: SectionId; label: string; icon: typeof Compass }[] = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "discover", label: "Discover", icon: Compass },
+  { id: "saved", label: "Saved", icon: Bookmark },
+  { id: "applications", label: "Applications", icon: Briefcase },
+  { id: "interviews", label: "Interviews", icon: Calendar },
+  { id: "resumes", label: "Resumes", icon: FileText },
+  { id: "analytics", label: "Analytics", icon: BarChart3 },
 ];
 
-const statusLabel: Record<Health, string> = {
-  checking: "Checking API",
-  online: "API online",
-  offline: "API unavailable",
-};
+const SECONDARY_NAV: { id: SectionId; label: string; icon: typeof Bell }[] = [
+  { id: "notifications", label: "Notifications", icon: Bell },
+  { id: "settings", label: "Settings", icon: Settings },
+];
 
-function currentSection(): Section {
+const ALL_SECTIONS = [...PRIMARY_NAV, ...SECONDARY_NAV];
+
+function currentSection(): SectionId {
   const candidate = window.location.hash.slice(1).toLowerCase();
-  return sections.some((item) => item.id === candidate) ? (candidate as Section) : "discover";
+  return ALL_SECTIONS.some((item) => item.id === candidate)
+    ? (candidate as SectionId)
+    : "discover";
 }
 
-function initialTheme(): Theme {
+function initialThemePreference(): ThemePreference {
   try {
     const stored = window.localStorage.getItem("tirokors-theme");
-    if (stored === "dark" || stored === "light") return stored;
-    if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) return "dark";
+    if (stored === "dark" || stored === "light" || stored === "system") return stored;
   } catch {
-    // Ignore storage access issues.
+    // Ignore storage errors.
   }
-  return "light";
+  return "dark";
+}
+
+function resolveTheme(pref: ThemePreference): "dark" | "light" {
+  if (pref === "dark" || pref === "light") return pref;
+  return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+
+function initialSidebarCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem("tirokors-sidebar-collapsed") === "true";
+  } catch {
+    return false;
+  }
 }
 
 export default function App() {
-  const [state, setState] = useState<"checking" | "locked" | "open">("checking");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [authState, setAuthState] = useState<"checking" | "locked" | "open">("checking");
+
   useEffect(() => {
     const controller = new AbortController();
-    const lock = () => setState("locked");
+    const lock = () => setAuthState("locked");
     window.addEventListener("session-ended", lock);
-    session(controller.signal).then(() => {
-      if (!controller.signal.aborted) setState("open");
-    }).catch(() => { if (!controller.signal.aborted) lock(); });
+    session(controller.signal)
+      .then(() => {
+        if (!controller.signal.aborted) setAuthState("open");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) lock();
+      });
     return () => {
       controller.abort();
       window.removeEventListener("session-ended", lock);
     };
   }, []);
-  if (state === "checking") return <p role="status">Checking session…</p>;
-  if (state === "open") return <Dashboard onLogout={async () => {
-    try { await logout(); setState("locked"); }
-    catch { window.alert("Could not confirm sign out. Check your connection."); }
-  }} />;
-  return <main className="owner-gate">
-    <form onSubmit={async event => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const token = String(new FormData(form).get("token") ?? "").trim();
-      form.reset();
-      setBusy(true);
-      setError("");
-      try { await login(token); setState("open"); }
-      catch (e) { setError(e instanceof Error ? e.message : "Sign in failed"); }
-      finally { setBusy(false); }
-    }}>
-      <strong>TiroKors</strong>
-      <h1>Open your workspace</h1>
-      <label htmlFor="token">Owner token</label>
-      <input id="token" type="password" name="token" required autoComplete="off" />
-      <small>Use the OWNER_TOKEN configured in your local .env file.</small>
-      {error && <p role="alert">{error}</p>}
-      <button className="primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-    </form>
-  </main>;
+
+  if (authState === "checking") {
+    return (
+      <div className="session-checking" role="status">
+        Checking session...
+      </div>
+    );
+  }
+
+  if (authState === "locked") {
+    return <LoginView onSuccess={() => setAuthState("open")} />;
+  }
+
+  return (
+    <WorkspaceShell
+      onLogout={async () => {
+        try {
+          await logout();
+          setAuthState("locked");
+        } catch {
+          window.alert("Could not confirm sign out. Check your connection.");
+        }
+      }}
+    />
+  );
 }
 
-function Dashboard({onLogout}: {onLogout: () => void}) {
-  const [section, setSection] = useState<Section>(currentSection);
-  const [theme, setTheme] = useState<Theme>(initialTheme);
-  const [health, setHealth] = useState<Health>("checking");
-  const [checkCount, setCheckCount] = useState(0);
+function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
+  const [section, setSection] = useState<SectionId>(currentSection);
+  const [themePref, setThemePref] = useState<ThemePreference>(initialThemePreference);
+  const [resolvedTheme, setResolvedTheme] = useState<"dark" | "light">(() =>
+    resolveTheme(initialThemePreference()),
+  );
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(initialSidebarCollapsed);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const [apiOnline, setApiOnline] = useState(true);
+  const [healthTick, setHealthTick] = useState(0);
 
   const [filters, setFilters] = useState<OpportunityFilters>({
     q: "",
@@ -112,14 +174,16 @@ function Dashboard({onLogout}: {onLogout: () => void}) {
     status: "",
     india_only: true,
     sort: "newest",
+    stipend_min: "",
+    posted_window: "all",
   });
 
   const [opportunities, setOpportunities] = useState<NormalizedOpportunity[]>([]);
   const [totalOpportunities, setTotalOpportunities] = useState(0);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedOppId, setSelectedOppId] = useState<string | null>(null);
   const [oppsLoading, setOppsLoading] = useState(false);
   const [oppsError, setOppsError] = useState<string | null>(null);
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [updatingOppId, setUpdatingOppId] = useState<string | null>(null);
 
   const [sources, setSources] = useState<ConnectorHealth[]>([]);
   const [lastRun, setLastRun] = useState<DiscoveryRunResult | null>(null);
@@ -127,52 +191,125 @@ function Dashboard({onLogout}: {onLogout: () => void}) {
   const [runningDiscovery, setRunningDiscovery] = useState(false);
   const [lastRunBanner, setLastRunBanner] = useState<DiscoveryRunResult | null>(null);
 
+  const [applications, setApplications] = useState<BackendApplicationRow[] | null>(null);
+  const [analytics, setAnalytics] = useState<AnalyticsSummaryResponse | null>(null);
+  const [appsError, setAppsError] = useState("");
+  const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
+
+  const [notifications, setNotifications] = useState<NotificationsResponse | null>(null);
+  const [notificationsError, setNotificationsError] = useState("");
+
   const [importOpen, setImportOpen] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [resumesRefreshKey, setResumesRefreshKey] = useState(0);
+  const [prepareState, setPrepareState] = useState<{
+    opp: NormalizedOpportunity;
+    existing?: BackendApplicationRow;
+    resumeId?: string;
+  } | null>(null);
 
-  const heading = useRef<HTMLHeadingElement>(null);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  const pushToast = useCallback(
+    (text: string, tone: ToastMessage["tone"] = "info") => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setToasts((prev) => [...prev.slice(-3), { id, tone, text }]);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 4000);
+    },
+    [],
+  );
+
+  // Apply resolved theme and update meta theme-color without half-transitioned controls
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add("theme-switching");
+    const nextResolved = resolveTheme(themePref);
+    setResolvedTheme(nextResolved);
+    root.dataset.theme = nextResolved;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", nextResolved === "dark" ? "#101113" : "#FFFFFF");
+    void root.offsetHeight;
+    root.classList.remove("theme-switching");
+    try {
+      window.localStorage.setItem("tirokors-theme", themePref);
+    } catch {
+      // Ignore storage errors.
+    }
+
+    if (themePref === "system" && window.matchMedia) {
+      const mq = window.matchMedia("(prefers-color-scheme: light)");
+      const onChange = () => {
+        const updated = resolveTheme("system");
+        setResolvedTheme(updated);
+        document.documentElement.dataset.theme = updated;
+      };
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    }
+  }, [themePref]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
     try {
-      window.localStorage.setItem("tirokors-theme", theme);
+      window.localStorage.setItem("tirokors-sidebar-collapsed", String(sidebarCollapsed));
     } catch {
-      // Ignore storage access issues.
+      // Ignore storage errors.
     }
-  }, [theme]);
+  }, [sidebarCollapsed]);
+
+  const navigate = useCallback((next: SectionId) => {
+    if (window.location.hash.slice(1).toLowerCase() !== next) {
+      window.location.hash = next;
+    } else {
+      setSection(next);
+    }
+    setMobileNavOpen(false);
+  }, []);
 
   useEffect(() => {
     const onHashChange = () => {
       setSection(currentSection());
-      requestAnimationFrame(() => heading.current?.focus());
+      setMobileNavOpen(false);
+      requestAnimationFrame(() => headingRef.current?.focus());
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
+  // Global Ctrl+K / Cmd+K command palette shortcut
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCmdOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Quiet background health verification
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    const timeout = window.setTimeout(() => controller.abort(), 5000);
-    setHealth("checking");
-
+    const timer = window.setTimeout(() => controller.abort(), 5000);
     checkHealth(controller.signal)
       .then(() => {
-        if (active) setHealth("online");
+        if (active) setApiOnline(true);
       })
       .catch(() => {
-        if (active) setHealth("offline");
+        if (active) setApiOnline(false);
       })
-      .finally(() => {
-        window.clearTimeout(timeout);
-      });
-
+      .finally(() => window.clearTimeout(timer));
     return () => {
       active = false;
-      window.clearTimeout(timeout);
+      window.clearTimeout(timer);
       controller.abort();
     };
-  }, [checkCount]);
+  }, [healthTick]);
 
   const loadSources = useCallback(async (signal?: AbortSignal) => {
     setSourcesLoading(true);
@@ -180,10 +317,8 @@ function Dashboard({onLogout}: {onLogout: () => void}) {
       const data = await fetchSources(signal);
       setSources(data.items);
       setLastRun(data.last_run);
-    } catch (err) {
-      if (!(err instanceof DOMException && err.name === "AbortError")) {
-        // Keep existing sources if transient error.
-      }
+    } catch {
+      // Preserve last known sources cleanly.
     } finally {
       setSourcesLoading(false);
     }
@@ -194,248 +329,573 @@ function Dashboard({onLogout}: {onLogout: () => void}) {
       setOppsLoading(true);
       setOppsError(null);
       try {
-        const data = await fetchOpportunities(activeFilters, signal);
+        const effectiveFilters =
+          section === "saved" ? { ...activeFilters, status: "saved" } : activeFilters;
+        const data = await fetchOpportunities(effectiveFilters, signal);
         setOpportunities(data.items);
         setTotalOpportunities(data.total);
-        setSelectedId((prev) => {
+        setSelectedOppId((prev) => {
           if (prev && data.items.some((item) => item.id === prev)) return prev;
           return data.items[0]?.id ?? null;
         });
       } catch (err) {
         if (!(err instanceof DOMException && err.name === "AbortError")) {
-          setOppsError(
-            err instanceof Error ? err.message : "Failed to load opportunities.",
-          );
+          setOppsError(err instanceof Error ? err.message : "Failed to load opportunities.");
         }
       } finally {
         setOppsLoading(false);
       }
     },
-    [],
+    [section],
   );
 
-  useEffect(() => {
-    if (section !== "discover") return;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      void loadOpportunities(filters, controller.signal);
-    }, filters.q ? 180 : 0);
+  const refreshAppsAndAnalytics = useCallback(async () => {
+    try {
+      const [appsRes, analyticsRes] = await Promise.all([fetchApplications(), fetchAnalytics()]);
+      setApplications(appsRes);
+      setAnalytics(analyticsRes);
+      setAppsError("");
+    } catch (err) {
+      setAppsError(err instanceof Error ? err.message : "Could not load application records.");
+    }
+  }, []);
 
+  const refreshNotifications = useCallback(async () => {
+    try {
+      setNotifications(await fetchNotifications());
+      setNotificationsError("");
+    } catch (err) {
+      setNotificationsError(
+        err instanceof Error ? err.message : "Could not load notifications.",
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!["discover", "saved", "overview", "resumes"].includes(section)) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(
+      () => void loadOpportunities(filters, controller.signal),
+      filters.q ? 180 : 0,
+    );
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [section, filters, loadOpportunities, checkCount]);
+  }, [section, filters, loadOpportunities, healthTick]);
 
   useEffect(() => {
     const controller = new AbortController();
     void loadSources(controller.signal);
+    void refreshAppsAndAnalytics();
+    void refreshNotifications();
     return () => controller.abort();
-  }, [loadSources, checkCount]);
+  }, [loadSources, refreshAppsAndAnalytics, refreshNotifications, healthTick]);
 
-  const handleRunDiscovery = async () => {
+  async function handleRunDiscovery() {
     setRunningDiscovery(true);
     setOppsError(null);
     try {
       const result = await triggerDiscoveryRun();
       setLastRun(result);
       setLastRunBanner(result);
+      pushToast(
+        `Discovery finished: ${result.india_eligible_kept} India-eligible (${result.created_count} new).`,
+        "success",
+      );
       await Promise.all([loadOpportunities(filters), loadSources()]);
     } catch (err) {
-      setOppsError(err instanceof Error ? err.message : "Discovery run failed.");
+      const msg = err instanceof Error ? err.message : "Discovery run failed.";
+      setOppsError(msg);
+      pushToast(msg, "error");
     } finally {
       setRunningDiscovery(false);
     }
-  };
+  }
 
-  const handleUpdateLifecycle = async (
+  async function handleUpdateLifecycle(
     id: string,
     status: Extract<ListingStatus, "active" | "saved" | "dismissed">,
-  ) => {
-    setUpdatingId(id);
+  ) {
+    setUpdatingOppId(id);
     setOppsError(null);
     try {
       const updated = await updateOpportunityLifecycle(id, status);
-      setOpportunities((prev) =>
-        prev.map((item) => (item.id === updated.id ? updated : item)),
+      setOpportunities((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      pushToast(
+        status === "saved"
+          ? "Saved to shortlist."
+          : status === "dismissed"
+            ? "Listing dismissed."
+            : "Restored to active.",
+        "info",
       );
-      if (filters.status && filters.status !== updated.listing_status) {
+      if (section === "saved" || (filters.status && filters.status !== updated.listing_status)) {
         await loadOpportunities(filters);
       }
     } catch (err) {
-      setOppsError(
-        err instanceof Error ? err.message : "Failed to update listing status.",
-      );
+      setOppsError(err instanceof Error ? err.message : "Failed to update listing status.");
     } finally {
-      setUpdatingId(null);
+      setUpdatingOppId(null);
     }
-  };
+  }
 
-  const handleImported = async (created: NormalizedOpportunity) => {
+  async function handleImported(created: NormalizedOpportunity) {
     await loadOpportunities(filters);
-    if (created.id) setSelectedId(created.id);
+    if (created.id) setSelectedOppId(created.id);
+    pushToast(`Imported ${created.title} at ${created.company}.`, "success");
     void loadSources();
-  };
+  }
 
   const verifiedCount = sources.filter((s) => s.policy_status === "verified").length;
+  const savedCount = opportunities.filter((o) => o.listing_status === "saved").length;
+  const currentTitle = ALL_SECTIONS.find((s) => s.id === section)?.label ?? "Discover";
+
+  const commands: CommandItem[] = useMemo(
+    () => [
+      ...ALL_SECTIONS.map((s) => ({
+        id: `nav-${s.id}`,
+        label: s.label,
+        group: "Go to",
+        onSelect: () => navigate(s.id),
+      })),
+      {
+        id: "act-discovery",
+        label: "Run internship discovery",
+        group: "Action",
+        keywords: "scan search boards",
+        onSelect: () => void handleRunDiscovery(),
+      },
+      {
+        id: "act-import",
+        label: "Import manual internship",
+        group: "Action",
+        keywords: "add manual",
+        onSelect: () => setImportOpen(true),
+      },
+      {
+        id: "act-sources",
+        label: "Inspect source health",
+        group: "Action",
+        keywords: "connectors boards",
+        onSelect: () => {
+          setSourcesOpen(true);
+          void loadSources();
+        },
+      },
+      {
+        id: "act-theme",
+        label: `Switch to ${resolvedTheme === "dark" ? "light" : "dark"} theme`,
+        group: "Appearance",
+        onSelect: () => setThemePref(resolvedTheme === "dark" ? "light" : "dark"),
+      },
+      {
+        id: "act-logout",
+        label: "Sign out",
+        group: "Account",
+        onSelect: onLogout,
+      },
+    ],
+    [navigate, resolvedTheme, loadSources, onLogout],
+  );
 
   return (
-    <div className="app">
+    <div
+      className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${
+        mobileNavOpen ? "mobile-nav-open" : ""
+      }`}
+    >
       <a
         className="skip-link"
-        href="#main"
-        onClick={(event) => {
-          event.preventDefault();
-          heading.current?.focus();
+        href="#main-content"
+        onClick={(e) => {
+          e.preventDefault();
+          headingRef.current?.focus();
         }}
       >
         Skip to content
       </a>
 
-      <aside className="sidebar">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            T
-          </span>
-          <span>TiroKors</span>
+      <div
+        className="mobile-nav-backdrop"
+        onClick={() => setMobileNavOpen(false)}
+        aria-hidden="true"
+      />
+
+      <aside className="sidebar" aria-label="Primary navigation">
+        <div className="sidebar-top">
+          <div className="sidebar-brand-row">
+            <a href="#discover" className="brand-lockup" onClick={() => setMobileNavOpen(false)}>
+              <BrandMark size={18} />
+              <span className="brand-wordmark">TiroKors</span>
+            </a>
+            <button
+              type="button"
+              className="icon-btn sm"
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={() => setSidebarCollapsed((v) => !v)}
+            >
+              {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="cmd-trigger"
+            aria-label="Open command palette"
+            onClick={() => setCmdOpen(true)}
+          >
+            <span className="cmd-trigger-left">
+              <Search size={14} />
+              <span className="cmd-trigger-text">Search...</span>
+            </span>
+            <span className="kbd">Ctrl+K</span>
+          </button>
+
+          <nav className="sidebar-nav" aria-label="Workspace">
+            {PRIMARY_NAV.map((item) => {
+              const Icon = item.icon;
+              const isActive = section === item.id;
+              const badge =
+                item.id === "saved" && savedCount > 0
+                  ? savedCount
+                  : item.id === "applications" && applications?.length
+                    ? applications.length
+                    : undefined;
+              return (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  className={`nav-item ${isActive ? "active" : ""}`}
+                  aria-current={isActive ? "page" : undefined}
+                  title={sidebarCollapsed ? item.label : undefined}
+                >
+                  <span className="nav-item-main">
+                    <Icon size={16} strokeWidth={1.75} />
+                    <span className="nav-label">{item.label}</span>
+                  </span>
+                  {badge !== undefined && <span className="nav-badge">{badge}</span>}
+                </a>
+              );
+            })}
+          </nav>
         </div>
 
-        <nav aria-label="Workspace">
-          {sections.map((item) => (
-            <a
-              key={item.id}
-              href={"#" + item.id}
-              className={"nav-item" + (item.id === section ? " active" : "")}
-              aria-current={item.id === section ? "page" : undefined}
-            >
-              <span className="nav-icon" aria-hidden="true">
-                {item.icon}
-              </span>
-              <span>{item.label}</span>
-            </a>
-          ))}
-        </nav>
+        <div className="sidebar-bottom">
+          <nav className="sidebar-nav" aria-label="Workspace utilities">
+            {SECONDARY_NAV.map((item) => {
+              const Icon = item.icon;
+              const isActive = section === item.id;
+              const badge =
+                item.id === "notifications" && notifications?.items.length
+                  ? notifications.items.length
+                  : undefined;
+              return (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  className={`nav-item ${isActive ? "active" : ""}`}
+                  aria-current={isActive ? "page" : undefined}
+                  title={sidebarCollapsed ? item.label : undefined}
+                >
+                  <span className="nav-item-main">
+                    <Icon size={16} strokeWidth={1.75} />
+                    <span className="nav-label">{item.label}</span>
+                  </span>
+                  {badge !== undefined && <span className="nav-badge">{badge}</span>}
+                </a>
+              );
+            })}
+          </nav>
 
-        <div className="sidebar-footer">
-          <span className="quiet">India · CS & Quant Internships</span>
-          <span className="quiet version">Local workspace · v0.2.0</span>
+          <div className="sidebar-account-row">
+            <div className="sidebar-user-chip">
+              <span className="user-dot" aria-hidden="true">
+                O
+              </span>
+              <span className="sidebar-user-label">Owner</span>
+            </div>
+            <div className="sidebar-account-actions">
+              <button
+                type="button"
+                className="icon-btn sm"
+                aria-label={`Switch to ${resolvedTheme === "light" ? "dark" : "light"} mode`}
+                title={`Switch to ${resolvedTheme === "light" ? "dark" : "light"} mode`}
+                onClick={() => setThemePref(resolvedTheme === "light" ? "dark" : "light")}
+              >
+                {resolvedTheme === "light" ? <Moon size={15} /> : <Sun size={15} />}
+              </button>
+              <button
+                type="button"
+                className="icon-btn sm"
+                aria-label="Sign out"
+                title="Sign out"
+                onClick={onLogout}
+              >
+                <LogOut size={15} />
+              </button>
+            </div>
+          </div>
         </div>
       </aside>
 
-      <main id="main" className="main">
+      <div className="workspace-main">
         <header className="topbar">
           <div className="topbar-left">
-            <h1 id="page-title" ref={heading} tabIndex={-1} className="topbar-title">
-              {sections.find((s) => s.id === section)?.label}
+            <button
+              type="button"
+              className="icon-btn sm mobile-menu-btn"
+              aria-label="Open navigation menu"
+              onClick={() => setMobileNavOpen(true)}
+            >
+              <Menu size={16} />
+            </button>
+            <h1 id="page-title" ref={headingRef} tabIndex={-1} className="topbar-title">
+              {currentTitle}
             </h1>
-            {section === "discover" && (
-              <span className="scope">
+            {(section === "discover" || section === "saved") && (
+              <span className="topbar-meta">
                 {filters.india_only ? "India-eligible" : "All regions"}
               </span>
             )}
           </div>
 
           <div className="topbar-actions">
-            {section === "discover" && (
+            {(section === "discover" || section === "saved") && (
               <>
                 <button
                   type="button"
-                  className="secondary"
+                  className="btn btn-secondary btn-sm"
                   onClick={() => {
                     setSourcesOpen(true);
                     void loadSources();
                   }}
                 >
+                  <Radio size={13} />
                   Sources ({verifiedCount}/{sources.length})
                 </button>
                 <button
                   type="button"
-                  className="secondary"
+                  className="btn btn-secondary btn-sm"
                   onClick={() => setImportOpen(true)}
                 >
-                  + Import
+                  <Plus size={13} />
+                  Import
                 </button>
                 <button
                   type="button"
-                  className="primary"
-                  disabled={runningDiscovery || health === "offline"}
-                  onClick={handleRunDiscovery}
+                  className="btn btn-primary btn-sm"
+                  disabled={runningDiscovery || !apiOnline}
+                  onClick={() => void handleRunDiscovery()}
                 >
                   {runningDiscovery ? "Running..." : "Run discovery"}
                 </button>
               </>
             )}
 
-            <div className="connection">
-              <span className={"status " + health} role="status" aria-live="polite">
-                <span className="status-dot" />
-                {statusLabel[health]}
-              </span>
-              <button
-                type="button"
-                className="secondary"
-                disabled={health === "checking"}
-                onClick={() => setCheckCount((value) => value + 1)}
-              >
-                Check API
-              </button>
-            </div>
-
             <button
               type="button"
-              className="secondary"
-              aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
-              onClick={() => setTheme((prev) => (prev === "light" ? "dark" : "light"))}
+              className="icon-btn sm"
+              aria-label="Notifications"
+              title="Notifications"
+              onClick={() => navigate("notifications")}
             >
-              {theme === "light" ? "☾ Dark" : "☀ Light"}
+              <Bell size={15} />
             </button>
-            <button className="secondary" onClick={onLogout}>Sign out</button>
           </div>
         </header>
 
-        {health === "offline" && (
-          <div className="page-alert-wrap">
-            <div className="alert" role="alert">
-              Cannot reach the backend API. Check that local services are running, then click Check
-              API.
+        {!apiOnline && (
+          <div style={{ padding: "8px 20px", borderBottom: "1px solid var(--border)" }}>
+            <div className="inline-alert err" role="alert">
+              <span>Cannot reach the backend API. Check local services, then retry.</span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setHealthTick((t) => t + 1)}
+              >
+                Retry connection
+              </button>
             </div>
           </div>
         )}
 
-        {section === "discover" && (
-          <DiscoverView
-            opportunities={opportunities}
-            total={totalOpportunities}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            filters={filters}
-            onFiltersChange={setFilters}
-            sources={sources}
-            loading={oppsLoading}
-            error={oppsError}
-            updatingId={updatingId}
-            lastRunBanner={lastRunBanner}
-            onDismissBanner={() => setLastRunBanner(null)}
-            onUpdateLifecycle={handleUpdateLifecycle}
-            onOpenImport={() => setImportOpen(true)}
-            onRunDiscovery={handleRunDiscovery}
-            runningDiscovery={runningDiscovery}
-          />
-        )}
+        <main id="main-content" className="main-scroll">
+          {section === "overview" && (
+            <OverviewView
+              loading={oppsLoading}
+              opportunities={opportunities}
+              totalOpportunities={totalOpportunities}
+              applications={applications ?? []}
+              analytics={analytics}
+              onNavigate={navigate}
+              onOpenOpportunity={(id) => {
+                setSelectedOppId(id);
+                navigate("discover");
+              }}
+              onOpenApplication={(id) => {
+                setSelectedAppId(id);
+                navigate("applications");
+              }}
+              onRunDiscovery={() => void handleRunDiscovery()}
+              runningDiscovery={runningDiscovery}
+            />
+          )}
 
-        {section === "applications" && <Tracker />}
-        {section === "resumes" && <ResumeFiles />}
-        {section === "settings" && (
-          <section className="page" aria-label="Settings">
-            <SettingsView apiOnline={health === "online"} />
-          </section>
-        )}
-      </main>
+          {section === "discover" && (
+            <DiscoverView
+              mode="discover"
+              opportunities={opportunities}
+              total={totalOpportunities}
+              selectedId={selectedOppId}
+              onSelect={setSelectedOppId}
+              filters={filters}
+              onFiltersChange={setFilters}
+              sources={sources}
+              resumesRefreshKey={resumesRefreshKey}
+              loading={oppsLoading}
+              error={oppsError}
+              updatingId={updatingOppId}
+              lastRunBanner={lastRunBanner}
+              onDismissBanner={() => setLastRunBanner(null)}
+              onUpdateLifecycle={(id, status) => void handleUpdateLifecycle(id, status)}
+              onOpenImport={() => setImportOpen(true)}
+              onRunDiscovery={() => void handleRunDiscovery()}
+              runningDiscovery={runningDiscovery}
+              onPrepareApplication={(opp, resumeId) =>
+                setPrepareState({
+                  opp,
+                  existing: applications?.find((a) => a.opportunityId === opp.id),
+                  resumeId,
+                })
+              }
+            />
+          )}
+
+          {section === "saved" && (
+            <SavedView
+              opportunities={opportunities}
+              total={totalOpportunities}
+              selectedId={selectedOppId}
+              onSelect={setSelectedOppId}
+              filters={filters}
+              onFiltersChange={setFilters}
+              sources={sources}
+              resumesRefreshKey={resumesRefreshKey}
+              loading={oppsLoading}
+              error={oppsError}
+              updatingId={updatingOppId}
+              onUpdateLifecycle={(id, status) => void handleUpdateLifecycle(id, status)}
+              onOpenImport={() => setImportOpen(true)}
+              onRunDiscovery={() => void handleRunDiscovery()}
+              runningDiscovery={runningDiscovery}
+              onPrepareApplication={(opp, resumeId) =>
+                setPrepareState({
+                  opp,
+                  existing: applications?.find((a) => a.opportunityId === opp.id),
+                  resumeId,
+                })
+              }
+            />
+          )}
+
+          {section === "applications" && (
+            <ApplicationsView
+              applications={applications}
+              analytics={analytics}
+              selectedId={selectedAppId}
+              onSelect={setSelectedAppId}
+              onRefresh={refreshAppsAndAnalytics}
+              opportunities={opportunities}
+              error={appsError}
+              onEditDraft={(app, opp) =>
+                setPrepareState({
+                  opp: opp ?? {
+                    id: app.opportunityId,
+                    external_id: app.opportunityId,
+                    title: app.title,
+                    company: app.company,
+                    company_domain: null,
+                    location: app.location ?? null,
+                    country_code: "IN",
+                    work_mode: app.workMode ?? "unknown",
+                    employment_type: "Intern",
+                    internship_duration: null,
+                    stipend_min: app.stipendMin ?? null,
+                    stipend_max: app.stipendMax ?? null,
+                    currency: app.currency ?? "INR",
+                    stipend_period: app.stipendPeriod ?? "month",
+                    description: null,
+                    required_skills: [],
+                    preferred_skills: [],
+                    role_category: null,
+                    review_warnings: app.reviewWarnings,
+                    eligibility_status: "eligible",
+                    eligibility_reason: null,
+                    apply_url: app.applyUrl ?? null,
+                    source_url: app.applyUrl ?? null,
+                    source_name: "Application draft",
+                    source_provider: "manual",
+                    source_key: "manual",
+                    posted_at: null,
+                    deadline: null,
+                    first_seen_at: null,
+                    last_seen_at: null,
+                    listing_status: "active",
+                    provenance: [],
+                  },
+                  existing: app,
+                })
+              }
+            />
+          )}
+
+          {section === "interviews" && (
+            <InterviewsView
+              applications={applications}
+              notifications={notifications}
+              onOpenApplication={(id) => {
+                setSelectedAppId(id);
+                navigate("applications");
+              }}
+            />
+          )}
+
+          {section === "resumes" && <ResumesView opportunities={opportunities} />}
+
+          {section === "analytics" && (
+            <AnalyticsView
+              analytics={analytics}
+              applications={applications}
+              error={appsError}
+              onRetry={() => void refreshAppsAndAnalytics()}
+            />
+          )}
+
+          {section === "notifications" && (
+            <NotificationsView
+              notifications={notifications}
+              error={notificationsError}
+              onRefresh={() => void refreshNotifications()}
+            />
+          )}
+
+          {section === "settings" && (
+            <SettingsView
+              apiOnline={apiOnline}
+              themePreference={themePref}
+              onChangeTheme={setThemePref}
+              onToast={pushToast}
+            />
+          )}
+        </main>
+      </div>
 
       <ManualImportModal
         open={importOpen}
         onClose={() => setImportOpen(false)}
-        onImported={handleImported}
+        onImported={(opp) => void handleImported(opp)}
       />
 
       <SourceHealthDrawer
@@ -447,6 +907,33 @@ function Dashboard({onLogout}: {onLogout: () => void}) {
         onClose={() => setSourcesOpen(false)}
         onRefresh={() => void loadSources()}
         onRunDiscovery={() => void handleRunDiscovery()}
+      />
+
+      <PrepareWorkflowModal
+        open={Boolean(prepareState)}
+        opportunity={prepareState?.opp ?? null}
+        existingApplication={prepareState?.existing}
+        initialResumeId={prepareState?.resumeId}
+        onClose={() => {
+          setPrepareState(null);
+          setResumesRefreshKey((k) => k + 1);
+        }}
+        onSaved={(app) => {
+          setSelectedAppId(app.id);
+          setResumesRefreshKey((k) => k + 1);
+          void refreshAppsAndAnalytics();
+        }}
+      />
+
+      <CommandPalette
+        open={cmdOpen}
+        commands={commands}
+        onClose={() => setCmdOpen(false)}
+      />
+
+      <ToastHost
+        toasts={toasts}
+        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
       />
     </div>
   );
