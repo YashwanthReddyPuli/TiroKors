@@ -23,3 +23,5 @@ P0 all core workflow including configurable providers and honest unconnected int
 Read AGENTS.md and assigned ticket. Inspect repo; work only own branch/path. Implement original, functional code with tests and real evidence. Update issue with branch, commit, tests, blockers. Do not merge or publish without lead/owner approval. Do not access credentials or execute real applications.
 ## Integration status
 See the [integration audit](INTEGRATION.md) for the work included in draft PR #40, dependencies, duplicate implementations and remaining acceptance checks. TK-13 is on hold for owner approval.
+
+TK-14 in draft PR #42 builds on #41. Discovery uses India hiring evidence from #43, with 17 additional boards. Local resume ranking, tailored drafts and safety warnings are included. External provider checks and Windows validation remain open.

@@ -82,7 +82,7 @@ test.describe("Full Application Journey QA (Steps 1–23)", () => {
     // 9-11. Resume selection, local matching + ATS heuristic + skill gap
     await page.getByRole("link", { name: "Discover" }).click();
     await page.getByRole("option", { name: new RegExp(title) }).click();
-    const compareBtn = page.getByRole("button", { name: /Compare|Run match/i });
+    const compareBtn = page.getByRole("button", { name: "Compare skills", exact: true });
     await compareBtn.click();
     await expect(page.getByText(/skill coverage.*ATS estimate/)).toBeVisible();
 
