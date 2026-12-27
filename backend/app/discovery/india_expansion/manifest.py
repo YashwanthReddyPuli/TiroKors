@@ -488,6 +488,32 @@ for provider, board, employer, india_count in (
         )
     )
 
+# Public feeds with matching India CS internships in the dedicated candidate audit.
+for provider, board, employer, title in (
+    ("ashby", "interview-kickstart", "Interview Kickstart", "Intern - Agentic AI"),
+    ("lever", "drivetrain", "Drivetrain", "Engineering Intern – Gen AI for FP&A Platform"),
+    ("lever", "Wayground", "Wayground", "Software Engineer, Intern"),
+    ("greenhouse", "greenlandinvestmentmanagement", "Greenland Investment Management", "Software Development Engineer- Intern"),
+    ("greenhouse", "instawork", "Instawork", "Hardware Intern — Robotics & AI"),
+):
+    host = {
+        "greenhouse": "job-boards.greenhouse.io",
+        "ashby": "jobs.ashbyhq.com",
+        "lever": "jobs.lever.co",
+    }[provider]
+    INDIA_EXPANSION_MANIFEST.append(
+        ExpandedSourceMetadata(
+            company_name=employer,
+            official_careers_url=f"https://{host}/{board}",
+            source_type=provider,
+            verified_board_id=board,
+            verification_date="2026-12-27",
+            india_hiring_evidence=f"CI 52131967743: {title} in India",
+            supported_pagination="Public job board list",
+            known_limitations="Internship availability changes over time",
+        )
+    )
+
 
 def to_source_capabilities(
     manifest: list[ExpandedSourceMetadata] | None = None,

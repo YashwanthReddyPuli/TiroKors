@@ -163,6 +163,8 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     const role = page.getByLabel("Role category",{exact:true});
     const mode = page.getByLabel("Work mode",{exact:true});
     const job = page.getByRole("option",{name:new RegExp(title)});
+    await role.selectOption("group:CS only");
+    await expect(job).toBeVisible();
     await role.selectOption("IoT");
     await expect(job).toBeVisible();
     await mode.selectOption("onsite");

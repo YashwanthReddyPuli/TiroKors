@@ -209,6 +209,7 @@ export function DiscoverView({
           onChange={e => onFiltersChange({...filters, role: e.target.value})}
         >
           <option value="">All roles</option>
+          <option value="group:CS only">CS only</option>
           {Object.entries(groups).map(([family, group]) => (
             <optgroup key={family} label={family}>
               <option value={"group:" + family}>All {family}</option>

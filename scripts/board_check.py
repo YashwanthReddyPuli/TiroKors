@@ -3,16 +3,45 @@
 import asyncio
 import json
 
-from app.discovery.catalog import CS_ROLES, categories_for
-from app.discovery.quality.internship import evaluate_internship_eligibility
 from app.discovery.service import DiscoveryService, normalize_posting, screen
+from app.discovery.quality.internship import evaluate_internship_eligibility
 
 CANDIDATES = {
-    "ashby": ["Meraki-Labs", "interview-kickstart", "bolna", "span", "evaratus"],
-    "lever": ["drivetrain", "Wayground", "shyftlabs", "rosaiclabs"],
+    "ashby": [
+        "certifyos",
+        "prosus",
+        "sprinto-careers",
+        "plivo",
+        "atlan",
+        "relevanceai",
+        "glean",
+        "elevenlabsindia",
+    ],
+    "lever": [
+        "weekdayworks",
+        "paytmpayments",
+        "sliceit",
+        "porter",
+        "unacademy",
+        "pattern",
+        "aera",
+        "zeta",
+        "tekion",
+        "velotio",
+    ],
     "greenhouse": [
-        "singlestore", "formaaiinc3", "cloudsek", "greenlandinvestmentmanagement",
-        "zyngaearlycareers", "arcesiumllc", "instawork", "sertis", "appier",
+        "phonepeindia",
+        "gleanwork",
+        "razorpaysoftwareprivatelimited",
+        "hackerrank",
+        "cleartax",
+        "postman",
+        "whatfix",
+        "6sense",
+        "sprinklrinc",
+        "miro",
+        "gravitonresearchcapital",
+        "towerresearchcapital",
     ],
 }
 
@@ -32,7 +61,7 @@ async def audit():
                         continue
                     india += 1
                     if (
-                        screen.role(item, categories_for(CS_ROLES), [])
+                        screen.role(item, None, [])
                         and evaluate_internship_eligibility(
                             raw.title,
                             employment_type=raw.employment_type,
@@ -40,7 +69,7 @@ async def audit():
                             deadline=raw.deadline,
                         ).is_internship
                     ):
-                        matches.append([item.title[:100], item.location, item.external_id])
+                        matches.append(item.title[:100])
                 print("BOARD", provider, key, len(rows), india, json.dumps(matches[:8]), flush=True)
             except Exception as error:
                 print("UNVERIFIED", provider, key, type(error).__name__, flush=True)

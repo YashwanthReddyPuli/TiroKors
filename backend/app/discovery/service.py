@@ -152,6 +152,8 @@ class DiscoveryService:
             if role and role.startswith("group:")
             else (categories_for([role]) if role else {})
         )
+        if role == "group:CS only":
+            role_filter = categories_for(CS_ROLES)
         preferred = (
             self.get_preferences().get("preferred_skills", []) if sort == "preferred" else []
         )

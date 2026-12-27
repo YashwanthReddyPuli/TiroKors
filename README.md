@@ -1,11 +1,13 @@
 # TiroKors
 Open-source, self-hosted CS and quant internship dashboard for India. Discover, match, prepare, approve and track — with the human in control.
 
-Use the **integration/india-rc** branch for the [draft integration](docs/INTEGRATION.md). It includes the discovery dashboard, resume comparison, tailored downloads, application review, interview tracking, analytics exports, optional alerts and a local read-only MCP server. This branch is under review. Submission stays manual.
+Use the **feat/discovery-review** branch for the [draft integration](docs/INTEGRATION.md). It includes the discovery dashboard, resume comparison, tailored downloads, application review, interview tracking, analytics exports, optional alerts and a local read-only MCP server. This branch is under review. Submission stays manual.
 
-New profiles search 72 CS, data, product and quant role categories across nine groups. For existing profiles, select **Settings → All CS + Quant → Save preferences** to opt in. [Choose roles and work modes](docs/guides/03-discovery.md).
+New profiles search 62 CS categories. Existing profiles can select **Settings → CS only → Save preferences**. All 72 categories remain available for customization. [Choose roles and work modes](docs/guides/03-discovery.md).
 
 After signing in, use manual import or run discovery. Only enabled, verified boards in the source catalog are queried. Check Sources for failures and counts. A completed search may have zero matching internships. Set AUTO_DISCOVERY=1 to enable a search on initial startup and repeats at the saved interval. Scheduling defaults to off.
+
+[Optional AI, Gmail, Telegram and email checks](docs/guides/15-live-checks.md)
 
 ## Local Docker setup
 Prerequisites: Git, Docker with Compose v2. Copy `.env.example` to `.env` and set a unique long PostgreSQL password and matching URL-encoded DATABASE_URL. Never commit .env.

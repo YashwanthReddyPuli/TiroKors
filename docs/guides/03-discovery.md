@@ -30,7 +30,9 @@ For postings from unsupported portals:
 
 ## Choose what to discover
 
-New profiles start with **All CS + Quant**. Existing profiles keep their saved roles. To broaden an existing search, open **Settings**, choose **All CS + Quant**, save preferences, then run discovery again.
+New profiles start with **CS only**. This preset covers 62 categories including software, data, AI, cybersecurity, cloud, embedded systems and quant development. General product management, business analysis, design, technical writing, developer relations, pre-sales, support, quant research, finance and trading remain available separately.
+
+Existing profiles keep their preferences. Choose **Settings → CS only → Save preferences** for future searches. Use **Discover → Role category → CS only** to filter older listings without deleting anything. Choose **All CS + Quant** for all 72 roles.
 
 - Choose **AI & Data** or **Quant only** for a narrower preset. Each preset replaces the current role selection. Add any custom phrases afterwards.
 - Open **Customize roles** to select individual roles or whole groups. For example, clear roles, select the Cybersecurity group and add IoT and Firmware under Systems & Emerging Tech.
@@ -60,3 +62,5 @@ Open Sources and expand **Why listings were filtered** for counts. The [SmartRec
 ### Board coverage
 
 The December 27, 2026 expansion includes 17 of the 21 feeds in [TK-14 evidence](https://github.com/YashwanthReddyPuli/TiroKors/blob/6fec777dec6f8adce17a3aa9478c7ede866132f6/qa/india-source-evidence/evidence.json). Dropbox, Block, Braze and Prosus had no India postings in the sample and remain excluded. The 147 India postings were across all seniority levels. None passed the internship filter in that sample. Check Sources for current results.
+
+The [CS feed audit](https://github.com/YashwanthReddyPuli/TiroKors/actions/runs/52131967743) checked 18 additional boards on December 27, 2026. Five returned India internships in the CS preset. Interview Kickstart, Drivetrain, Wayground, Greenland Investment Management and Instawork bring the enabled total to 76. A returned listing does not guarantee applications are still open.

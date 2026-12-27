@@ -125,3 +125,15 @@ def test_similar_titles_are_distinct(title, role):
         ManualImportPayload(title=title, company="Synthetic Lab", location="Pune, India")
     )
     assert service.list_opportunities(role=role) == []
+
+
+def test_cs_only_filters_existing_inbox_without_deleting_other_roles():
+    service = DiscoveryService(use_db=False, catalog=[])
+    for title in ("Product Management Intern", "DevOps Intern", "Quant Trading Intern"):
+        service.import_manual(
+            ManualImportPayload(title=title, company="Synthetic Lab", location="Pune, India")
+        )
+    assert [item.title for item in service.list_opportunities(role="group:CS only")] == [
+        "DevOps Intern"
+    ]
+    assert len(service.list_opportunities()) == 3
