@@ -450,4 +450,10 @@ INVESTIGATED_PORTAL_CATALOG: list[SourceCapability] = [
 
 def get_full_source_catalog() -> list[SourceCapability]:
     """Return all registered company ATS boards and investigated portals."""
-    return [*COMPANY_ATS_CATALOG, *INVESTIGATED_PORTAL_CATALOG]
+    from app.discovery.india_expansion.manifest import to_source_capabilities
+
+    boards = {(s.provider, s.external_key.casefold()): s for s in COMPANY_ATS_CATALOG}
+    for board in to_source_capabilities():
+        if board.enabled and board.policy_status == "verified":
+            boards[(board.provider, board.external_key.casefold())] = board
+    return [*boards.values(), *INVESTIGATED_PORTAL_CATALOG]

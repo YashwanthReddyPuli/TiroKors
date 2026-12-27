@@ -119,6 +119,7 @@ class DiscoveryRunResult(BaseModel):
     run_id: str
     started_at: datetime
     finished_at: datetime
+    rejection_counts: dict[str, int] = Field(default_factory=dict)
     sources_checked: int
     sources_succeeded: int
     sources_failed: int

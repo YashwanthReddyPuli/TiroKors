@@ -5,12 +5,13 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from collections import Counter
 from datetime import UTC, datetime
 from typing import Protocol
 
 import httpx
 
-from app.discovery import store
+from app.discovery import screen, store
 from app.discovery.base import BaseConnector, ConnectorConfig, ConnectorError
 from app.discovery.connectors import (
     AshbyConnector,
@@ -19,9 +20,11 @@ from app.discovery.connectors import (
     ManualConnector,
 )
 from app.discovery.deduplication import deduplicate_opportunities
-from app.discovery.eligibility import evaluate_india_eligibility
-from app.discovery.filters import classify_role_category, is_internship_posting
+from app.discovery.filters import classify_role_category
+from app.discovery.india_expansion import SmartRecruitersAdapter
 from app.discovery.normalizer import normalize_posting
+from app.discovery.quality.internship import evaluate_internship_eligibility
+from app.discovery.quality.roles import CORE_ROLE_KEYWORDS
 from app.discovery.registry import get_full_source_catalog
 from app.discovery.schemas import (
     ConnectorHealth,
@@ -103,6 +106,7 @@ class DiscoveryService:
         self._transport = transport
         self.use_db = use_db
         self._connectors: dict[str, BaseConnector] = {
+            "smartrecruiters": SmartRecruitersAdapter(transport=transport),
             "greenhouse": GreenhouseConnector(config=self.config, transport=transport),
             "lever": LeverConnector(config=self.config, transport=transport),
             "ashby": AshbyConnector(config=self.config, transport=transport),
@@ -208,10 +212,7 @@ class DiscoveryService:
         raw = self._manual.build_raw_posting(payload)
         normalized = normalize_posting(raw)
         normalized.role_category = classify_role_category(normalized)
-        elig_status, elig_reason, country_code = evaluate_india_eligibility(normalized)
-        normalized.eligibility_status = elig_status
-        normalized.eligibility_reason = elig_reason
-        normalized.country_code = country_code
+        screen.locate(normalized)
         if not normalized.id:
             normalized.id = str(uuid.uuid4())
 
@@ -248,6 +249,10 @@ class DiscoveryService:
             from app.discovery.filters import DEFAULT_ROLE_CATEGORIES
 
             known = {name.lower(): list(terms) for name, terms in DEFAULT_ROLE_CATEGORIES.items()}
+            for name, terms in CORE_ROLE_KEYWORDS.items():
+                known[name.lower()] = list(terms)
+            known["machine learning"].extend(["ml", "mlops", "deep learning"])
+            known["artificial intelligence"].append("ai")
             custom_categories = {role: known.get(role.lower(), [role]) for role in prefs["roles"]}
             if "Artificial Intelligence" in custom_categories:
                 custom_categories["Artificial Intelligence"].extend(
@@ -270,6 +275,7 @@ class DiscoveryService:
         succeeded = 0
         failed = 0
         incoming: list[NormalizedOpportunity] = []
+        rejected = Counter()
 
         async def _fetch_one(cap: SourceCapability) -> list[NormalizedOpportunity]:
             nonlocal raw_fetched, internships_kept, india_eligible_kept, succeeded, failed
@@ -278,6 +284,8 @@ class DiscoveryService:
             async with semaphore:
                 try:
                     raw_list = await connector.fetch_postings(cap.external_key, cap.display_name)
+                    if cap.provider == "smartrecruiters":
+                        raw_list, _ = raw_list
                 except ConnectorError as exc:
                     failed += 1
                     health.status = "degraded"
@@ -310,28 +318,31 @@ class DiscoveryService:
             kept_for_source: list[NormalizedOpportunity] = []
 
             for raw in raw_list:
-                if not is_internship_posting(raw.title, raw.employment_type, raw.description):
-                    continue
-                internships_kept += 1
-                norm = normalize_posting(raw)
-                category = classify_role_category(
-                    norm,
-                    custom_categories=custom_categories,
-                    excluded_keywords=excluded_list,
-                )
-                if category is None:
-                    continue
-                norm.role_category = category
-                elig_status, elig_reason, country_code = evaluate_india_eligibility(norm)
-                norm.eligibility_status = elig_status
-                norm.eligibility_reason = elig_reason
-                norm.country_code = country_code
-                if elig_status != "eligible":
-                    continue
-                floor = prefs.get("stipend_min_inr", 0)
-                if floor and (
-                    norm.currency != "INR" or (norm.stipend_max or norm.stipend_min or 0) < floor
-                ):
+                try:
+                    info = evaluate_internship_eligibility(
+                        raw.title,
+                        employment_type=raw.employment_type,
+                        description=raw.description,
+                        deadline=raw.deadline,
+                    )
+                    if info.is_expired or not info.is_internship:
+                        rejected["expired" if info.is_expired else "non_internship"] += 1
+                        continue
+                    internships_kept += 1
+                    norm = normalize_posting(raw)
+                    norm.role_category = screen.role(norm, custom_categories, excluded_list)
+                    if not norm.role_category:
+                        rejected["role"] += 1
+                        continue
+                    screen.locate(norm)
+                    if norm.eligibility_status != "eligible":
+                        rejected[norm.eligibility_status] += 1
+                        continue
+                    if not screen.compensation(norm, prefs.get("stipend_min_inr", 0)):
+                        rejected["stipend"] += 1
+                        continue
+                except (ValueError, TypeError, OverflowError):
+                    rejected["malformed"] += 1
                     continue
                 india_eligible_kept += 1
                 norm.id = str(uuid.uuid4())
@@ -369,6 +380,7 @@ class DiscoveryService:
             updated_count=updated_count,
             deduplicated_count=deduplicated_count,
             errors=errors,
+            rejection_counts=dict(rejected),
         )
         self._last_run = summary
         return summary

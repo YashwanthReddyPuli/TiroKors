@@ -2,7 +2,7 @@ name: Discovery Browser QA
 
 on:
   pull_request:
-    branches: [test/discovery, feat/matching]
+    branches: [test/discovery, feat/matching, feat/applications]
 
 permissions:
   contents: read
@@ -55,6 +55,12 @@ jobs:
           npx playwright install chromium
           npx playwright test
 
+      - name: Verify application journey
+        working-directory: qa/application-journey
+        run: |
+          npm ci
+          npx playwright install chromium
+          npx playwright test
       - name: Tear down isolated Compose project and remove temporary env
         if: always()
         run: |

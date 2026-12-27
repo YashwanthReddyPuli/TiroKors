@@ -1,0 +1,8 @@
+backups/
+*.dump
+*.sql
+*.tar.gz
+*.zip
+*.sha256
+.env*
+!README.md

@@ -21,7 +21,9 @@ def canonicalize_url(url: str | None) -> str | None:
     if not parsed.scheme or not parsed.netloc:
         return None
     filtered_query = [
-        (k, v) for k, v in parse_qsl(parsed.query, keep_blank_values=False) if k.lower() not in _TRACKING_PARAMS
+        (k, v)
+        for k, v in parse_qsl(parsed.query, keep_blank_values=False)
+        if k.lower() not in _TRACKING_PARAMS
     ]
     clean_path = parsed.path.rstrip("/") or "/"
     return urlunparse(
@@ -58,6 +60,8 @@ def deduplicate_opportunities(
 
     Returns (merged_list, created_count, updated_count, deduplicated_count).
     """
+    from app.discovery.quality.dedupe import conservative_dedupe_key
+
     by_source_ext: dict[tuple[str, str, str], int] = {}
     by_url: dict[str, int] = {}
     by_fingerprint: dict[str, int] = {}
@@ -67,11 +71,12 @@ def deduplicate_opportunities(
     for idx, item in enumerate(merged):
         by_source_ext[(item.source_provider, item.source_key, item.external_id)] = idx
         for prov in item.provenance:
-            by_source_ext[(prov["provider"],prov["source_key"],prov["external_id"])] = idx
+            by_source_ext[(prov["provider"], prov["source_key"], prov["external_id"])] = idx
         canon_url = canonicalize_url(item.apply_url)
         if canon_url:
             by_url[canon_url] = idx
-        by_fingerprint[compute_dedupe_key(item)] = idx
+        if key := conservative_dedupe_key(item):
+            by_fingerprint[key] = idx
 
     created = 0
     updated = 0
@@ -80,7 +85,7 @@ def deduplicate_opportunities(
     for item in incoming:
         src_key = (item.source_provider, item.source_key, item.external_id)
         canon_url = canonicalize_url(item.apply_url)
-        fp = compute_dedupe_key(item)
+        fp = conservative_dedupe_key(item)
 
         match_idx = by_source_ext.get(src_key)
         if match_idx is None and canon_url:
@@ -117,7 +122,8 @@ def deduplicate_opportunities(
             by_source_ext[src_key] = new_idx
             if canon_url:
                 by_url[canon_url] = new_idx
-            by_fingerprint[fp] = new_idx
+            if fp:
+                by_fingerprint[fp] = new_idx
             created += 1
 
     return merged, created, updated, deduplicated
