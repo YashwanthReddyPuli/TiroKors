@@ -36,4 +36,4 @@ def test_database_offline_does_not_leak_details(monkeypatch):
 def test_status_is_honest():
     response = client.get("/api/v1/status")
     assert response.status_code == 200
-    assert response.json()["stage"] == "foundation"
+    assert response.json()["stage"] == "discovery"

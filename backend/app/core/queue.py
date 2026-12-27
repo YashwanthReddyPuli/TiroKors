@@ -50,12 +50,14 @@ def claim(db: Session, kinds: list[str]) -> Task | None:
     return row
 
 
-def transition(db: Session, task_id: UUID, attempt: int, action: str) -> bool:
+def transition(
+    db: Session, task_id: UUID, attempt: int, action: str, report: dict | None = None
+) -> bool:
     """A stale attempt cannot complete work reclaimed by another worker."""
     if action == "heartbeat":
         values = dict(lease_until=func.now() + LEASE)
     elif action == "success":
-        values = dict(status="completed", lease_until=None, error_summary=None)
+        values = dict(status="completed", report=report, lease_until=None, error_summary=None)
     elif action == "failure":
         values = dict(
             status="failed" if attempt >= LIMIT else "pending",
@@ -96,12 +98,13 @@ def run_once(handlers: dict, factory) -> bool:
         with factory.begin() as db:
             return transition(db, uid, attempt, "heartbeat")
 
+    report = None
     try:
-        handlers[kind](payload, heartbeat)
+        report = handlers[kind](payload, heartbeat)
     except Exception:
         action = "failure"
     else:
         action = "success"
     with factory.begin() as db:
-        transition(db, uid, attempt, action)
+        transition(db, uid, attempt, action, report)
     return True

@@ -21,5 +21,5 @@ Target v0.1.0 release candidate, not a guarantee. Codex lead; Antigravity indepe
 P0 all core workflow including configurable providers and honest unconnected integration states. P1 twelve direct automated portal connectors and platform-specific autofill/submit only if approved and verified. Never sacrifice privacy, data correctness or tests for deadline. If blocked, report RC with exact unsatisfied gates.
 ## Agent handoff prompt
 Read AGENTS.md and assigned ticket. Inspect repo; work only own branch/path. Implement original, functional code with tests and real evidence. Update issue with branch, commit, tests, blockers. Do not merge or publish without lead/owner approval. Do not access credentials or execute real applications.
-## Initial status
-Foundation work underway. Other tickets queued, not yet assigned to active external sessions.
+## Integration status
+TK-05 combines TK-02, TK-03 and TK-04 on test/discovery. Dashboard login, manual import, lifecycle changes and scheduled searches are wired. Review CI and live source evidence before release. TK-07 and TK-09 are separate PRs awaiting integration.

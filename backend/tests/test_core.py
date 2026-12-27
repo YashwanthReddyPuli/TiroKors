@@ -133,3 +133,52 @@ def test_handler_dispatch(database):
     assert not run_once({kind: handle}, factory)
     with factory.begin() as db:
         assert db.get(Task, uid).status == "completed"
+
+
+def test_private_inbox():
+    client = TestClient(app)
+    for method, path in [
+        ("GET", "opportunities"),
+        ("POST", "opportunities/import"),
+        ("PATCH", "opportunities/1/lifecycle"),
+        ("GET", "sources"),
+        ("POST", "discovery/runs"),
+    ]:
+        assert (
+            client.request(method, "/api/v1/" + path, headers={"X-TiroKors": "1"}).status_code
+            == 401
+        )
+
+
+def test_discovery_flow(database, monkeypatch):
+    from app.core.queue import run_once
+    from app.discovery import worker
+    from app.discovery.service import DiscoveryService
+
+    client = TestClient(app, base_url="http://testserver/api/v1/", headers={"X-TiroKors": "1"})
+    assert (
+        client.post("auth/login", headers={"Authorization": "Bearer " + database}).status_code
+        == 200
+    )
+    company = "Synthetic " + secrets.token_hex(8)
+    payload = dict(
+        title="Data Science Intern",
+        company=company,
+        location="Mumbai, India",
+        stipend_min=20000,
+        work_mode="hybrid",
+    )
+    uid = client.post("opportunities/import", json=payload).json()["id"]
+    assert (
+        client.patch(f"opportunities/{uid}/lifecycle", json={"status": "saved"}).status_code == 200
+    )
+    assert client.post("opportunities/import", json=payload).json()["id"] == uid
+    rows = client.get("opportunities", params={"q": company, "status": "saved"}).json()["items"]
+    assert len(rows) == 1 and rows[0]["stipend_min"] == 20000 and rows[0]["work_mode"] == "hybrid"
+    monkeypatch.setattr(worker, "DiscoveryService", lambda: DiscoveryService(catalog=[]))
+    task = client.post("discovery/runs").json()["task_id"]
+    assert client.post("discovery/runs").json()["task_id"] == task
+    assert run_once({"discovery": worker.discover}, get_session_factory())
+    result = client.get(f"tasks/{task}").json()
+    assert result["status"] == "completed" and result["summary"]["sources_checked"] == 0
+    assert client.get("sources").json()["last_run"] == result["summary"]

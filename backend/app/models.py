@@ -39,6 +39,7 @@ class Source(Base):
 
 class Opportunity(Base):
     __tablename__ = "opportunities"
+    details: Mapped[dict | None] = mapped_column(JSON)
     __table_args__ = (Index("ix_opportunities_lifecycle_first_seen", "lifecycle", "first_seen_at"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -97,6 +98,7 @@ class Task(Base):
     """Durable job metadata. The claim/lease worker will implement transitions."""
 
     __tablename__ = "tasks"
+    report: Mapped[dict | None] = mapped_column(JSON)
     __table_args__ = (Index("ix_tasks_due", "status", "run_after"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)

@@ -1,7 +1,9 @@
 # TiroKors
 Open-source, self-hosted AI/data internship command center for India. Discover, match, prepare, approve and track — with the human in control.
 
-**Status:** Backend core and owner session API. Real discovery, AI providers, resume tailoring, actual applications, Gmail/Telegram, and MCP are scheduled; not yet available.
+The integration branch includes owner login, a discovery inbox, manual import, saved preferences and a PostgreSQL worker. AI matching, documents, application submission, communications and MCP remain separate work.
+
+After signing in, use manual import or run discovery. Only enabled, verified boards in the source catalog are queried. Check Sources for failures and counts. A completed search may have zero matching internships. Set AUTO_DISCOVERY=1 to enable a search on initial startup and repeats at the saved interval. Scheduling defaults to off.
 
 ## Local Docker setup
 Prerequisites: Git, Docker with Compose v2. Copy `.env.example` to `.env` and set a unique long PostgreSQL password and matching URL-encoded DATABASE_URL. Never commit .env.

@@ -1,9 +1,11 @@
-"""TiroKors foundation API. No opportunity or personal data routes yet."""
+"""TiroKors discovery API."""
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 from app.api.v1.core import router as core_router
+from app.api.v1.discovery import router as discovery_router
 from app.api.v1.health import router as health_router
+from app.core.owner import require_owner
 from app.core.owner import router as owner_router
 
 app = FastAPI(
@@ -18,8 +20,10 @@ app.include_router(health_router, prefix="/api/v1")
 
 @app.get("/api/v1/status", tags=["health"])
 def status() -> dict[str, str]:
-    return {"service": "tirokors-api", "version": app.version, "stage": "foundation"}
+    return {"service": "tirokors-api", "version": app.version, "stage": "discovery"}
 
 
 app.include_router(owner_router, prefix="/api/v1")
 app.include_router(core_router, prefix="/api/v1")
+
+app.include_router(discovery_router, prefix="/api/v1", dependencies=[Depends(require_owner)])

@@ -53,9 +53,12 @@ jobs:
       - name: Build and start foundation
         run: |
           cp .env.example .env
+          export OWNER_TOKEN="$(openssl rand -hex 32)"
           docker compose up --build --wait --wait-timeout 180
           curl --fail --retry 5 http://127.0.0.1:8080/api/v1/health
           curl --fail http://127.0.0.1:8080/api/v1/ready
+          python scripts/smoke.py
+          docker compose exec -T worker python -c "import app.discovery.worker"
       - name: Collect service logs
         if: failure()
         run: docker compose logs --no-color
