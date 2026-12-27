@@ -1,0 +1,168 @@
+"""Location normalization, Indian city/state aliases, and strict India eligibility."""
+
+from __future__ import annotations
+
+import re
+
+from pydantic import BaseModel
+
+from app.discovery.schemas import EligibilityStatus, WorkMode
+
+CITY_ALIASES: dict[str, tuple[str, str]] = {
+    "bangalore": ("Bengaluru", "Karnataka"),
+    "bengaluru": ("Bengaluru", "Karnataka"),
+    "gurugram": ("Gurugram", "Haryana"),
+    "gurgaon": ("Gurugram", "Haryana"),
+    "bombay": ("Mumbai", "Maharashtra"),
+    "mumbai": ("Mumbai", "Maharashtra"),
+    "madras": ("Chennai", "Tamil Nadu"),
+    "chennai": ("Chennai", "Tamil Nadu"),
+    "calcutta": ("Kolkata", "West Bengal"),
+    "kolkata": ("Kolkata", "West Bengal"),
+    "trivandrum": ("Thiruvananthapuram", "Kerala"),
+    "thiruvananthapuram": ("Thiruvananthapuram", "Kerala"),
+    "hyderabad": ("Hyderabad", "Telangana"),
+    "pune": ("Pune", "Maharashtra"),
+    "delhi": ("Delhi", "Delhi"),
+    "new delhi": ("New Delhi", "Delhi"),
+    "ncr": ("Delhi NCR", "Delhi NCR"),
+    "noida": ("Noida", "Uttar Pradesh"),
+    "ahmedabad": ("Ahmedabad", "Gujarat"),
+    "kochi": ("Kochi", "Kerala"),
+    "jaipur": ("Jaipur", "Rajasthan"),
+    "indore": ("Indore", "Madhya Pradesh"),
+    "chandigarh": ("Chandigarh", "Chandigarh"),
+    "coimbatore": ("Coimbatore", "Tamil Nadu"),
+}
+
+_INDIA_STATES_RE = re.compile(
+    r"(?i)\b(karnataka|maharashtra|telangana|tamil\s+nadu|haryana|uttar\s+pradesh|west\s+bengal|gujarat|kerala|rajasthan)\b"
+)
+_INDIA_TEXT_RE = re.compile(
+    r"(?i)\b(india|anywhere\s+in\s+india|remote\s*[-–(/]?\s*india|india\s*[-–)/]?\s*remote)\b"
+)
+# Case-sensitive standalone ISO-2 'IN' or ISO-3 'IND' to avoid matching lowercase 'in'.
+_INDIA_CODE_RE = re.compile(r"(?:^|[,;/(\s])(IN|IND)(?:$|[,;/)\s])")
+
+_NON_INDIA_RE = re.compile(
+    r"(?i)\b("
+    r"united\s+states|u\.s\.a?\.?|usa|uk|united\s+kingdom|canada|germany|france|"
+    r"singapore|australia|netherlands|ireland|switzerland|japan|brazil|mexico|"
+    r"denmark|serbia|poland|spain|italy|sweden|norway|finland|"
+    r"san\s+francisco|new\s+york|seattle|austin|boston|london|berlin|paris|toronto|"
+    r"belgrade|aarhus|amsterdam|washington|detroit|huntsville|vancouver|bellevue|"
+    r"emea|north\s+america|latam|europe\s+only|us\s+only|uk\s+only|eu\s+only"
+    r")\b"
+)
+# Case-sensitive US state codes (e.g. ', CA', ', DC', ', MI', ', AL', ', NY', ', WA', ', TX')
+_US_STATE_CODE_RE = re.compile(r",\s*(?:CA|DC|MI|AL|NY|WA|TX|MA|IL|GA|NC|VA)\b")
+_BROAD_ELIGIBLE_RE = re.compile(r"(?i)\b(apac|asia[\s-]pacific|global|worldwide)\b")
+
+
+class NormalizedLocation(BaseModel):
+    raw_location: str | None = None
+    canonical_cities: list[str] = []
+    states: list[str] = []
+    country_code: str | None = None
+    work_mode: WorkMode = "unknown"
+    eligibility_status: EligibilityStatus = "needs_review"
+    eligibility_reason: str
+
+
+def normalize_location_and_eligibility(
+    location: str | None,
+    *,
+    title: str = "",
+    work_mode_hint: str | None = None,
+    is_remote_hint: bool | None = None,
+) -> NormalizedLocation:
+    raw = (location or "").strip() or None
+    combined = f"{raw or ''}\n{title}".strip()
+    combined_lower = combined.lower()
+
+    if "hybrid" in f"{work_mode_hint or ''} {raw or ''} {title}".lower():
+        work_mode: WorkMode = "hybrid"
+    elif is_remote_hint is True or any(
+        tok in f"{work_mode_hint or ''} {raw or ''} {title}".lower()
+        for tok in ("remote", "work from home", "wfh", "distributed")
+    ):
+        work_mode = "remote"
+    elif any(
+        tok in f"{work_mode_hint or ''} {raw or ''}".lower()
+        for tok in ("on-site", "onsite", "in-office", "in office")
+    ) or (raw is not None):
+        work_mode = "onsite"
+    else:
+        work_mode = "unknown"
+
+    cities: list[str] = []
+    states: list[str] = []
+    for alias, (canon_city, state) in CITY_ALIASES.items():
+        if re.search(rf"(?i)\b{re.escape(alias)}\b", combined_lower):
+            if canon_city not in cities:
+                cities.append(canon_city)
+            if state not in states:
+                states.append(state)
+
+    for st_match in _INDIA_STATES_RE.finditer(combined):
+        st_name = st_match.group(1).title()
+        if st_name not in states:
+            states.append(st_name)
+
+    has_india = bool(
+        cities
+        or states
+        or _INDIA_TEXT_RE.search(combined)
+        or _INDIA_CODE_RE.search(raw or "")
+    )
+    has_non_india = bool(_NON_INDIA_RE.search(raw or "") or _US_STATE_CODE_RE.search(raw or ""))
+
+    if has_india:
+        return NormalizedLocation(
+            raw_location=raw,
+            canonical_cities=cities,
+            states=states,
+            country_code="IN",
+            work_mode=work_mode,
+            eligibility_status="eligible",
+            eligibility_reason=f"Explicit India location/code matched ({raw or title}).",
+        )
+
+    if has_non_india:
+        if _BROAD_ELIGIBLE_RE.search(raw or "") and work_mode == "remote":
+            return NormalizedLocation(
+                raw_location=raw,
+                work_mode=work_mode,
+                eligibility_status="needs_review",
+                eligibility_reason=f"Broad region listed alongside non-India location ({raw}); requires review.",
+            )
+        return NormalizedLocation(
+            raw_location=raw,
+            work_mode=work_mode,
+            eligibility_status="ineligible",
+            eligibility_reason=f"Location targets outside India ({raw}).",
+        )
+
+    if work_mode == "remote":
+        if _BROAD_ELIGIBLE_RE.search(raw or ""):
+            return NormalizedLocation(
+                raw_location=raw,
+                work_mode=work_mode,
+                eligibility_status="eligible",
+                eligibility_reason=f"Remote role explicitly open to {raw}.",
+            )
+        return NormalizedLocation(
+            raw_location=raw,
+            work_mode=work_mode,
+            eligibility_status="needs_review",
+            eligibility_reason="Ambiguous remote listing without explicit India eligibility.",
+        )
+
+    return NormalizedLocation(
+        raw_location=raw,
+        work_mode=work_mode,
+        eligibility_status="needs_review",
+        eligibility_reason=(
+            "Location not specified by source." if not raw else f"Unrecognized location '{raw}'."
+        ),
+    )
