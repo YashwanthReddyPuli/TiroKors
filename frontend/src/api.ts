@@ -1,11 +1,19 @@
 import type {
+  AnalyticsGroup,
+  AnalyticsSummaryResponse,
+  ApplicationEventRow,
+  BackendApplicationRow,
   DiscoveryRunResult,
   ListingStatus,
   ManualImportPayload,
+  MatchReport,
+  MaterialPreview,
   NormalizedOpportunity,
+  NotificationsResponse,
   OpportunitiesResponse,
   OpportunityFilters,
   Preferences,
+  ResumeItem,
   SourcesResponse,
 } from "./types";
 
@@ -14,7 +22,9 @@ export async function requestJson<T>(url: string, init?: RequestInit): Promise<T
     cache: "no-store",
     ...init,
     headers: {
-      ...(init?.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
+      ...(init?.body && !(init.body instanceof FormData)
+        ? { "Content-Type": "application/json" }
+        : {}),
       ...(init?.method ? { "X-TiroKors": "1" } : {}),
       ...init?.headers,
     },
@@ -48,6 +58,17 @@ export async function checkHealth(signal?: AbortSignal): Promise<boolean> {
   }
   return true;
 }
+
+export const session = (signal: AbortSignal) =>
+  requestJson<{ authenticated: boolean }>("/api/v1/auth/session", { signal });
+
+export const login = (token: string) =>
+  requestJson<{ authenticated: boolean }>("/api/v1/auth/login", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token },
+  });
+
+export const logout = () => requestJson("/api/v1/auth/logout", { method: "POST" });
 
 export async function fetchOpportunities(
   filters: OpportunityFilters,
@@ -95,14 +116,14 @@ export async function fetchSources(signal?: AbortSignal): Promise<SourcesRespons
 }
 
 export async function triggerDiscoveryRun(): Promise<DiscoveryRunResult> {
-  const { task_id } = await requestJson<{task_id:string}>("/api/v1/discovery/runs", {
+  const { task_id } = await requestJson<{ task_id: string }>("/api/v1/discovery/runs", {
     method: "POST",
     body: JSON.stringify({}),
   });
-  for (let i=0; i<150; i++) {
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    const task = await requestJson<{status:string; summary:DiscoveryRunResult | null}>(
-      "/api/v1/tasks/" + encodeURIComponent(task_id)
+  for (let i = 0; i < 150; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const task = await requestJson<{ status: string; summary: DiscoveryRunResult | null }>(
+      "/api/v1/tasks/" + encodeURIComponent(task_id),
     );
     if (task.status === "completed" && task.summary) return task.summary;
     if (task.status === "failed") throw new Error("Discovery failed. Check the worker logs.");
@@ -121,12 +142,120 @@ export async function patchPreferences(patch: Partial<Preferences>): Promise<Pre
   });
 }
 
-export const session = (signal:AbortSignal) => requestJson("/api/v1/auth/session", {signal});
-export const login = (token:string) => requestJson("/api/v1/auth/login", {
-  method:"POST", headers:{ Authorization:"Bearer "+token },
-});
-export const logout = () => requestJson("/api/v1/auth/logout", {method:"POST"});
-
 export function fetchRolePresets(signal?: AbortSignal) {
-  return requestJson<{ presets: Record<string, string[]>; groups: Record<string, string[]> }>("/api/v1/discovery/role-presets", { signal });
+  return requestJson<{ presets: Record<string, string[]>; groups: Record<string, string[]> }>(
+    "/api/v1/discovery/role-presets",
+    { signal },
+  );
 }
+
+export const fetchResumes = (signal?: AbortSignal) =>
+  requestJson<ResumeItem[]>("/api/v1/resumes", { signal });
+
+export const uploadResume = (formData: FormData) =>
+  requestJson<ResumeItem>("/api/v1/resumes", { method: "POST", body: formData });
+
+export const deleteResume = (id: string) =>
+  requestJson(`/api/v1/resumes/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+export const rankResumesForOpportunity = (opportunityId: string) =>
+  requestJson<MatchReport[]>(
+    `/api/v1/opportunities/${encodeURIComponent(opportunityId)}/resume-ranking`,
+  );
+
+export async function runResumeMatch(
+  opportunityId: string,
+  resumeId: string,
+  ai: boolean,
+  provider: string | null,
+): Promise<MatchReport> {
+  const job = await requestJson<{ task_id: string }>(
+    `/api/v1/opportunities/${encodeURIComponent(opportunityId)}/match`,
+    {
+      method: "POST",
+      body: JSON.stringify({ resume_id: resumeId, ai, provider }),
+    },
+  );
+  for (let i = 0; i < 120; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const data = await requestJson<{ status: string; summary: MatchReport }>(
+      `/api/v1/tasks/${encodeURIComponent(job.task_id)}`,
+    );
+    if (data.status === "completed") return data.summary;
+    if (data.status === "failed") throw new Error("Match failed. Check the worker.");
+  }
+  throw new Error("Still waiting for the worker. Try again later.");
+}
+
+export const fetchMaterials = (opportunityId: string, resumeId: string) =>
+  requestJson<MaterialPreview>(
+    `/api/v1/opportunities/${encodeURIComponent(opportunityId)}/materials/${encodeURIComponent(resumeId)}`,
+  );
+
+export const fetchApplications = (signal?: AbortSignal) =>
+  requestJson<BackendApplicationRow[]>("/api/v1/applications", { signal });
+
+export const createOrUpdateDraft = (body: Record<string, unknown>) =>
+  requestJson<BackendApplicationRow>("/api/v1/applications", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+
+export const fetchApplicationHistory = (id: string, signal?: AbortSignal) =>
+  requestJson<ApplicationEventRow[]>(
+    `/api/v1/applications/${encodeURIComponent(id)}/history`,
+    { signal },
+  );
+
+export const approveApplication = (id: string, revision: number, payloadHash: string) =>
+  requestJson<BackendApplicationRow>(
+    `/api/v1/applications/${encodeURIComponent(id)}/approve`,
+    {
+      method: "POST",
+      body: JSON.stringify({ revision, payload_hash: payloadHash }),
+    },
+  );
+
+export const confirmApplication = (
+  id: string,
+  revision: number,
+  outcome: string,
+  note: string,
+  payloadHash?: string | null,
+) =>
+  requestJson<BackendApplicationRow>(
+    `/api/v1/applications/${encodeURIComponent(id)}/confirm`,
+    {
+      method: "POST",
+      body: JSON.stringify({ revision, outcome, note, payload_hash: payloadHash }),
+    },
+  );
+
+export const updateApplication = (id: string, body: Record<string, unknown>) =>
+  requestJson<BackendApplicationRow>(
+    `/api/v1/applications/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    },
+  );
+
+export const fetchAnalytics = (signal?: AbortSignal) =>
+  requestJson<AnalyticsSummaryResponse>("/api/v1/analytics", { signal });
+
+export const fetchNotifications = (signal?: AbortSignal) =>
+  requestJson<NotificationsResponse>("/api/v1/notifications", { signal });
+
+export const connectGmail = () =>
+  requestJson<{ url: string }>("/api/v1/gmail/connect", { method: "POST" });
+
+export const finishGmail = (state: string, code: string) =>
+  requestJson<{ connected: boolean }>("/api/v1/gmail/finish", {
+    method: "POST",
+    body: JSON.stringify({ state, code }),
+  });
+
+export const disconnectGmail = () =>
+  requestJson<{ connected: boolean }>("/api/v1/gmail/disconnect", { method: "POST" });
+
+export type { AnalyticsGroup };

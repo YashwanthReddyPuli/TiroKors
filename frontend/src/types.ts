@@ -4,6 +4,19 @@ export type ListingStatus = "active" | "saved" | "dismissed" | "expired" | "unkn
 export type PolicyStatus = "verified" | "unverified" | "unsupported" | "manual_only";
 export type ConnectorHealthStatus = "operational" | "degraded" | "unsupported" | "unconfigured";
 
+export type SectionId =
+  | "overview"
+  | "discover"
+  | "saved"
+  | "applications"
+  | "interviews"
+  | "resumes"
+  | "analytics"
+  | "notifications"
+  | "settings";
+
+export type ThemePreference = "system" | "dark" | "light";
+
 export interface ProvenanceEntry {
   provider?: string | null;
   source_provider?: string | null;
@@ -49,10 +62,8 @@ export interface NormalizedOpportunity {
 
 export interface OpportunitiesResponse {
   items: NormalizedOpportunity[];
-  total: intOrNumber;
+  total: number;
 }
-
-type intOrNumber = number;
 
 export interface ConnectorHealth {
   provider: string;
@@ -84,7 +95,7 @@ export interface DiscoveryRunResult {
   sources_succeeded: number;
   sources_failed: number;
   raw_fetched: number;
-  rejection_counts?: Record<string,number>;
+  rejection_counts?: Record<string, number>;
   internships_kept: number;
   india_eligible_kept: number;
   created_count: number;
@@ -142,4 +153,105 @@ export interface OpportunityFilters {
   status: string;
   india_only: boolean;
   sort: "newest" | "company" | "title" | "preferred";
+  stipend_min?: string;
+  posted_window?: "all" | "24h" | "7d" | "30d";
+}
+
+export interface ResumeItem {
+  id: string;
+  name: string;
+  skills: string[];
+  created_at: string;
+}
+
+export interface MatchReport {
+  score: number | null;
+  ats: number | null;
+  matched: string[];
+  missing: string[];
+  flags?: string[];
+  priority: string[];
+  ai: string;
+  id?: string;
+  name?: string;
+}
+
+export interface MaterialPreview {
+  text: string;
+  diff: string;
+  can_export: boolean;
+  cover: string;
+  recruiter: string;
+  quality: {
+    missing_sections: string[];
+    passed: boolean;
+  };
+}
+
+export type BackendApplicationRow = import("./workspace").ApplicationRecord & {
+  reviewWarnings?: string[];
+  revision: number;
+  transitions: string[];
+  resumeAvailable: boolean;
+};
+
+export interface ApplicationEventRow {
+  revision: number;
+  at: string;
+  status: string;
+  action: string;
+  note: string;
+}
+
+export interface AnalyticsGroup {
+  key: string;
+  total: number;
+  applied: number;
+  interviews: number;
+  offers: number;
+  interview_rate: number;
+}
+
+export interface AnalyticsSummaryResponse {
+  total: number;
+  due: string[];
+  upcoming: string[];
+  by_status: Record<string, number>;
+  summary: {
+    conversion_funnel: Record<string, number>;
+    applications_per_day: Record<string, number>;
+    average_response_time_hours: number | null;
+    rejection_rate: number;
+    applied_denominator: number;
+    interview_conversion_rate: number;
+    response_rate: number;
+    source_performance: AnalyticsGroup[];
+    role_performance: AnalyticsGroup[];
+    resume_version_performance: AnalyticsGroup[];
+  };
+}
+
+export type WorkerReport =
+  | { state: "waiting" }
+  | { state: "stale"; checked_at: string }
+  | {
+      state: "recent";
+      checked_at: string;
+      auto_discovery: boolean;
+      email: boolean;
+      telegram: boolean;
+      providers: Record<string, boolean>;
+    };
+
+export interface NotificationItem {
+  message: string;
+  at: string;
+  delivery: Record<string, string>;
+}
+
+export interface NotificationsResponse {
+  worker: WorkerReport;
+  configured: boolean;
+  connected: boolean;
+  items: NotificationItem[];
 }
