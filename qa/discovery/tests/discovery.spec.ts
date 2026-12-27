@@ -49,7 +49,7 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     const syntheticCompany = "TiroKors QA Fixture Lab";
 
     for (let attempt = 1; attempt <= 2; attempt += 1) {
-      await page.getByRole("button", { name: "+ Import" }).click();
+      await page.getByRole("button", { name: /^Import$/ }).click();
       await page.getByLabel("Role title *").fill(syntheticTitle);
       await page.getByLabel("Company *").fill(syntheticCompany);
       await page.getByLabel("Location").fill("Bengaluru, India");
@@ -102,18 +102,22 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
 
-    // Settings persistence
+    // Settings persistence (using redesigned Settings secondary sections)
     await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "Advanced" }).click();
     const worker = page.getByRole("region", {name:"Worker configuration"});
     await expect(worker).toContainText("Scheduled discovery");
     await expect(worker).toContainText("Missing bot token or chat ID");
     await expect(worker).toContainText("Missing SMTP settings or owner email");
+    await page.getByRole("button", { name: "AI provider" }).click();
     await page.getByLabel("AI provider", {exact:true}).selectOption("gemini");
     await expect(page.getByLabel("AI model", {exact:true})).toHaveAttribute("placeholder","gemini-3.5-flash-lite");
     await page.getByLabel("AI provider", {exact:true}).selectOption("ollama");
-    const stipendInput = page.getByLabel("Minimum stipend (INR / month)");
+    await page.getByRole("button", { name: "Roles and skills" }).click();
     await expect(page.getByRole("button",{name:"CS only", exact:true})).toHaveAttribute("aria-pressed","true");
     await page.getByRole("button",{name:"Quant only"}).click();
+    await page.getByRole("button", { name: "Discovery" }).click();
+    const stipendInput = page.getByLabel("Minimum stipend (INR / month)");
     await page.getByLabel("On-site",{exact:true}).uncheck();
     await page.getByLabel("Hybrid",{exact:true}).uncheck();
     await stipendInput.fill("25000");
@@ -121,14 +125,15 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     await expect(page.getByText("Preferences saved.")).toBeVisible();
     await page.reload();
     await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "Discovery" }).click();
     await expect(page.getByLabel("Minimum stipend (INR / month)")).toHaveValue("25000");
-
-    await expect(page.getByRole("button",{name:"Quant only"})).toHaveAttribute("aria-pressed","true");
     await expect(page.getByLabel("On-site",{exact:true})).not.toBeChecked();
     await expect(page.getByLabel("Remote / online",{exact:true})).toBeChecked();
-    await page.getByRole("button",{name:"CS only",exact:true}).click();
     await page.getByLabel("On-site",{exact:true}).check();
     await page.getByLabel("Hybrid",{exact:true}).check();
+    await page.getByRole("button", { name: "Roles and skills" }).click();
+    await expect(page.getByRole("button",{name:"Quant only"})).toHaveAttribute("aria-pressed","true");
+    await page.getByRole("button",{name:"CS only",exact:true}).click();
     await page.getByRole("button", {name:"Save preferences"}).click();
     await expect(page.getByText("Preferences saved.")).toBeVisible();
 
@@ -146,7 +151,8 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     );
     expect(overflow).toBeFalsy();
 
-    // Sign out and verify blocked access
+    // Sign out from mobile navigation drawer and verify blocked access
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page.getByRole("heading", { name: "Open your workspace" })).toBeVisible();
     const afterLogout = await page.request.get("/api/v1/opportunities");

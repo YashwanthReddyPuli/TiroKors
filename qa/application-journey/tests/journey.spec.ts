@@ -29,6 +29,7 @@ test.describe("Full Application Journey QA (Steps 1–23)", () => {
 
     // 3. Settings configuration
     await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "Discovery" }).click();
     await page.getByLabel("Minimum stipend (INR / month)").fill("30000");
     await page.getByRole("button", { name: "Save preferences" }).click();
     await expect(page.getByText("Preferences saved.")).toBeVisible();
@@ -40,7 +41,7 @@ test.describe("Full Application Journey QA (Steps 1–23)", () => {
     const destUrl = "https://boards.greenhouse.io/tirokors-synthetic/jobs/1";
 
     for (let i = 0; i < 2; i += 1) {
-      await page.getByRole("button", { name: "+ Import" }).click();
+      await page.getByRole("button", { name: /^Import$/ }).click();
       await page.getByLabel("Role title *").fill(title);
       await page.getByLabel("Company *").fill(company);
       await page.getByLabel("Location").fill("Bengaluru, India");
@@ -69,7 +70,7 @@ test.describe("Full Application Journey QA (Steps 1–23)", () => {
       buffer: pdfBuf,
     });
     await page.getByRole("button", { name: "Add resume" }).click();
-    await expect(page.getByText("synthetic_v1.pdf")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Resume library" }).getByText("synthetic_v1.pdf")).toBeVisible();
 
     await page.getByLabel("Choose resume").setInputFiles({
       name: "synthetic_v2.docx",
@@ -77,14 +78,14 @@ test.describe("Full Application Journey QA (Steps 1–23)", () => {
       buffer: docxBuf,
     });
     await page.getByRole("button", { name: "Add resume" }).click();
-    await expect(page.getByText("synthetic_v2.docx")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Resume library" }).getByText("synthetic_v2.docx")).toBeVisible();
 
     // 9-11. Resume selection, local matching + ATS heuristic + skill gap
     await page.getByRole("link", { name: "Discover" }).click();
     await page.getByRole("option", { name: new RegExp(title) }).click();
     const compareBtn = page.getByRole("button", { name: "Compare skills", exact: true });
     await compareBtn.click();
-    await expect(page.getByText(/skill coverage.*ATS estimate/)).toBeVisible();
+    await expect(page.getByText(/match.*ATS/)).toBeVisible();
 
     // 12-13. Draft creation + missing/invalid info check (non-HTTPS destination rejected via API)
     const oppsRes = await page.request.get("/api/v1/opportunities");
@@ -105,12 +106,16 @@ test.describe("Full Application Journey QA (Steps 1–23)", () => {
     });
     expect(badDraft.status()).toBe(422);
 
-    // Valid draft creation through UI
-    await page.getByText("Prepare application").click();
-    await page.locator("select[name=resume_id]").selectOption(resumeId);
+    // Valid draft creation through 5-step Prepare UI
+    await page.getByRole("button", { name: "Prepare application" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
     await page.getByLabel("Destination URL").fill(destUrl);
     await page.getByLabel("Cover letter (optional)").fill("Grounded synthetic cover letter v1.");
     await page.getByRole("button", { name: "Save for review" }).click();
+    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("link", { name: "Applications" }).click();
 
     await expect(page.locator("#page-title")).toHaveText("Applications");
 
@@ -216,7 +221,8 @@ test.describe("Full Application Journey QA (Steps 1–23)", () => {
     );
     expect(overflow).toBeFalsy();
 
-    // 23. Logout and blocked access
+    // 23. Logout via mobile drawer and blocked access
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page.getByRole("heading", { name: "Open your workspace" })).toBeVisible();
     const afterLogout = await page.request.get("/api/v1/applications");
