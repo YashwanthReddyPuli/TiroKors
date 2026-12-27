@@ -1,3 +1,4 @@
+import { Prepare } from "./Tracker";
 import { Materials } from "./IntegrationTools";
 import { useEffect, useState, type FormEvent } from "react";
 import { requestJson, fetchPreferences } from "../api";
@@ -70,8 +71,35 @@ export function ResumeFiles() {
   </section>;
 }
 
-export function ResumeMatch({id}: {id:string}) {
-  const {items, error, setError} = useResumes();
+export function ResumeMatch({id,url}: {id:string;url?:string|null}) {
+  const {items, setItems, error, setError} = useResumes();
+  const [seed, setSeed] = useState<{id:string;cover:string;key:number}>();
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  async function useTailored(path:string,cover:string) {
+    if (dirty && !window.confirm("Replace the unsaved application fields with these materials?")) return;
+    setSaving(true); setError("");
+    try {
+      const result = await fetch(path+"?format=pdf",{cache:"no-store",redirect:"error"});
+      if (!result.ok || !result.headers.get("content-type")?.startsWith("application/pdf"))
+        throw new Error("PDF creation failed. Check the preview.");
+      const pdf = await result.blob();
+      const name = "Tailored-"+id.slice(0,8)+".pdf";
+      const data = new FormData();
+      data.append("file",pdf,name);
+      const saved = await requestJson<Resume>(endpoint,{method:"POST",body:data});
+      if (!controller.active) return;
+      setItems(list=>list?.some(r=>r.id===saved.id) ? list : [...(list??[]),saved]);
+      setSeed(prev=>({id:saved.id,cover,key:(prev?.key??0)+1}));
+      setDirty(false);
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(pdf);
+      link.download = saved.name;
+      link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+    } catch (e) {setError(message(e));}
+    finally {setSaving(false);}
+  }
   const [choice, setChoice] = useState("");
   const [ai, setAi] = useState(false);
   const [provider, setProvider] = useState("");
@@ -104,14 +132,14 @@ export function ResumeMatch({id}: {id:string}) {
     {error && <p role="alert">{error}</p>}
     {items?.length === 0 && <a href="#resumes">Add a resume to compare skills</a>}
     {!!items?.length && <>
-      <select aria-label="Resume for comparison" disabled={busy} value={choice || items[0].id}
+      <select aria-label="Resume for comparison" disabled={busy || saving} value={choice || items[0].id}
         onChange={e => {setChoice(e.target.value); setReport(null);}}>
         {items.map(row => <option key={row.id} value={row.id}>{row.name} · {row.id.slice(0,6)}</option>)}
       </select>
       {provider && <label><input type="checkbox" disabled={busy} checked={ai}
         onChange={e => {setAi(e.target.checked);setReport(null);}} /> Send matched and missing skill names to {provider} for gap priorities</label>}
       <button className="primary" disabled={busy} onClick={compare}>{busy ? "Comparing…" : "Compare skills"}</button>
-      <Materials key={choice || items[0].id} oid={id} rid={choice || items[0].id} />
+      <Materials key={choice || items[0].id} oid={id} rid={choice || items[0].id} onUse={useTailored} saving={saving} />
       {report && <div role="status">
         {report.score === null ? <p>No recognized skills in this listing. No score available.</p> : <>
           <strong>{report.score}% skill coverage · ATS estimate {report.ats}/100</strong>
@@ -124,5 +152,9 @@ export function ResumeMatch({id}: {id:string}) {
         </>}
       </div>}
     </>}
+    {seed && <p role="status">Tailored PDF added to Resumes. Check your download and edit the draft before saving.</p>}
+    <fieldset disabled={saving} style={{border:0,padding:0,margin:0,minWidth:0}}>
+      <Prepare key={seed?.key??0} opportunity={id} url={url} seed={seed} onDirty={()=>setDirty(true)} />
+    </fieldset>
   </section>;
 }

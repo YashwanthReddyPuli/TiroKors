@@ -30,6 +30,7 @@ export interface NormalizedOpportunity {
   required_skills: string[];
   preferred_skills: string[];
   role_category: string | null;
+  review_warnings?: string[];
   eligibility_status: EligibilityStatus;
   eligibility_reason: string | null;
   apply_url: string | null;

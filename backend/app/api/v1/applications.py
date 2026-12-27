@@ -18,6 +18,7 @@ from app.analytics.insights import ExtendedApplicationRecord as ApplicationAnaly
 from app.approval.schemas import DocumentBundleRef, InternshipSnapshot
 from app.approval.service import evaluate_readiness
 from app.core.database import get_session_factory
+from app.discovery.risk import warnings
 from app.models import Application, ApplicationEvent, Opportunity, Resume
 
 router = APIRouter(tags=["applications"])
@@ -79,6 +80,7 @@ def view(row):
     return dict(
         id=row.id,
         opportunityId=row.opportunity_id,
+        reviewWarnings=p.get("warnings", []),
         revision=row.revision,
         title=p["title"],
         company=p["company"],
@@ -187,6 +189,7 @@ def prepare(body: Draft):
             resume=resume.name,
             digest=resume.digest,
             listing_url=opp.apply_url,
+            warnings=warnings(opp.title, opp.description, opp.apply_url, body.destination),
             destination=str(body.destination),
             letter=body.cover_letter,
         )
@@ -241,6 +244,11 @@ def approve(uid: UUID, body: Approval):
             (opp.title, opp.company, opp.apply_url)
             == (packet["title"], packet["company"], packet["listing_url"]),
             "Listing changed. Review and save the draft again.",
+        )
+        require(
+            packet.get("warnings", [])
+            == warnings(opp.title, opp.description, opp.apply_url, packet["destination"]),
+            "Listing warnings changed. Review and save the draft again.",
         )
         snapshot = InternshipSnapshot(
             opportunity_id=str(oid),

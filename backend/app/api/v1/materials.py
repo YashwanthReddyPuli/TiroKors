@@ -62,7 +62,7 @@ def materials(
             job_title=opp.title,
             company=opp.company,
             job_description=opp.description or "",
-            required_skills=extract_skills(opp.description),
+            required_skills=extract_skills(opp.title + " " + (opp.description or "")),
             provider=LocalDrafts(),
         )
     plan = tailor_and_reorder(resume, **args)

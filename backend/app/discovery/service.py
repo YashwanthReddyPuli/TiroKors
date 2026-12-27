@@ -296,6 +296,8 @@ class DiscoveryService:
             raw_fetched += len(raw_list)
             kept_for_source: list[NormalizedOpportunity] = []
 
+            detail_budget = 12
+            missing_details = 0
             for raw in raw_list:
                 try:
                     info = evaluate_internship_eligibility(
@@ -318,6 +320,33 @@ class DiscoveryService:
                     if norm.eligibility_status != "eligible":
                         rejected[norm.eligibility_status] += 1
                         continue
+                    if cap.provider == "smartrecruiters" and not raw.description:
+                        if detail_budget:
+                            detail_budget -= 1
+                            try:
+                                async with semaphore, asyncio.timeout(7):
+                                    raw.description = await connector.description(
+                                        cap.external_key, raw.external_id
+                                    )
+                            except (ConnectorError, TimeoutError):
+                                detail_budget = 0
+                        if not raw.description:
+                            missing_details += 1
+                        else:
+                            norm = normalize_posting(raw)
+                            norm.role_category = screen.role(norm, custom_categories, excluded_list)
+                            if not norm.role_category:
+                                rejected["role"] += 1
+                                continue
+                            screen.locate(norm)
+                            if not evaluate_internship_eligibility(
+                                raw.title,
+                                employment_type=raw.employment_type,
+                                description=norm.description,
+                                deadline=raw.deadline,
+                            ).is_internship:
+                                rejected["non_internship"] += 1
+                                continue
                     reason = screen.preference_rejection(norm, prefs)
                     if reason:
                         rejected[reason] += 1
@@ -332,9 +361,11 @@ class DiscoveryService:
                 norm.id = str(uuid.uuid4())
                 kept_for_source.append(norm)
 
-            health.status = "operational"
+            health.status = "degraded" if missing_details else "operational"
             health.last_success_at = datetime.now(UTC)
-            health.last_error = None
+            health.last_error = (
+                f"{missing_details} posting descriptions unavailable" if missing_details else None
+            )
             health.listings_count = len(kept_for_source)
             return kept_for_source
 

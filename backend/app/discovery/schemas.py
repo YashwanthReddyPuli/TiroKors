@@ -3,7 +3,9 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl, computed_field
+
+from app.discovery.risk import warnings
 
 WorkMode = Literal["remote", "hybrid", "onsite", "unknown"]
 EligibilityStatus = Literal["eligible", "ineligible", "needs_review"]
@@ -68,6 +70,11 @@ class NormalizedOpportunity(BaseModel):
     last_seen_at: datetime | None = None
     listing_status: ListingStatus = "active"
     provenance: list[dict[str, str | None]] = Field(default_factory=list)
+
+    @computed_field
+    @property
+    def review_warnings(self) -> list[str]:
+        return warnings(self.title, self.description, self.apply_url)
 
 
 class SourceCapability(BaseModel):

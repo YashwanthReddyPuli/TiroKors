@@ -1,5 +1,5 @@
 import { fetchRolePresets } from "../api";
-import { Prepare } from "./Tracker";
+import { ListingWarnings } from "./IntegrationTools";
 import { ResumeMatch } from "./ResumeTools";
 import { KeyboardEvent, useRef, useEffect, useState } from "react";
 import type {
@@ -353,6 +353,7 @@ export function DiscoverView({
                         </span>
                       )}
                       <span className="pill subtle">{opp.source_provider}</span>
+                      {!!opp.review_warnings?.length && <span className="pill">Check listing</span>}
                     </div>
                   </button>
                 );
@@ -381,6 +382,7 @@ export function DiscoverView({
                     </span>
                   </div>
                   <h2>{selected.title}</h2>
+                  <ListingWarnings items={selected.review_warnings} />
                   <p className="detail-company">
                     <strong>{selected.company}</strong>
                     {selected.location ? ` · ${selected.location}` : " · Location unspecified"}
@@ -435,8 +437,7 @@ export function DiscoverView({
                 </div>
               </header>
 
-              {selected.id && <Prepare key={"draft"+selected.id} opportunity={selected.id} url={selected.apply_url} />}
-              {selected.id && <ResumeMatch key={selected.id} id={selected.id} />}
+              {selected.id && <ResumeMatch key={selected.id} id={selected.id} url={selected.apply_url} />}
               {selected.eligibility_reason && (
                 <div className="eligibility-note">
                   <strong>Eligibility:</strong> {selected.eligibility_reason}

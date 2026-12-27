@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
+import { ListingWarnings } from "./IntegrationTools";
 import { requestJson } from "../api";
 import { AnalyticsPanel, ApplicationBoard, ApplicationReviewPanel, formatIstDateTime, type ApplicationRecord } from "../workspace";
 
 const base = "/api/v1/applications";
-type Row = ApplicationRecord & {revision:number; transitions:string[]; resumeAvailable:boolean};
+type Row = ApplicationRecord & {reviewWarnings?:string[];revision:number; transitions:string[]; resumeAvailable:boolean};
 type EventRow = {revision:number; at:string; status:string; action:string; note:string};
 type Group = {total:number;interview_rate:number;key:string; applied:number; interviews:number; offers:number};
 type Stats = {summary:{conversion_funnel:Record<string,number>;applications_per_day:Record<string,number>;average_response_time_hours:number|null;rejection_rate:number;applied_denominator:number; interview_conversion_rate:number; response_rate:number;
@@ -11,20 +12,28 @@ type Stats = {summary:{conversion_funnel:Record<string,number>;applications_per_
 const reason = (e:unknown) => e instanceof Error ? e.message : "Unable to save. Refresh and check the current record.";
 let focusId = "";
 
-export function Prepare({opportunity,url,row,saved}:{
+export function Prepare({opportunity,url,row,saved,seed,onDirty}:{
+  seed?:{id:string;cover:string}; onDirty?:()=>void;
   opportunity:string; url?:string|null; row?:Row; saved?:(r:Row)=>void
 }) {
   const [resumes,setResumes]=useState<{id:string;name:string}[]|null>(null);
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
-  return <details className="packet" onToggle={e=>{
-    if(e.currentTarget.open && !resumes) requestJson<{id:string;name:string}[]>("/api/v1/resumes")
-      .then(setResumes).catch(e=>setError(reason(e)));
+  const [opened,setOpened] = useState(!!seed);
+  useEffect(() => {
+    if (!opened || resumes) return;
+    const ctrl = new AbortController();
+    requestJson<{id:string;name:string}[]>("/api/v1/resumes", {signal:ctrl.signal})
+      .then(setResumes).catch(e=>{if(!ctrl.signal.aborted)setError(reason(e));});
+    return () => ctrl.abort();
+  }, [opened,resumes]);
+  return <details className="packet" open={opened} onToggle={e=>{
+    setOpened(e.currentTarget.open);
   }}>
     <summary>{row ? "Edit draft and reset approval" : "Prepare application"}</summary>
     {error && <p role="alert">{error}</p>}
     {resumes?.length===0 && <a href="#resumes">Upload a resume first</a>}
-    {!!resumes?.length && <form onSubmit={async e=>{
+    {!!resumes?.length && <form onChange={onDirty} onSubmit={async e=>{
       e.preventDefault();
       const values=Object.fromEntries(new FormData(e.currentTarget));
       setBusy(true);setError("");
@@ -36,12 +45,12 @@ export function Prepare({opportunity,url,row,saved}:{
         if(saved) saved(result); else window.location.hash="applications";
       } catch(err){setError(reason(err));} finally {setBusy(false);}
     }}>
-      <label>Resume<select name="resume_id" required defaultValue={row?.selectedResumeVersionId??""}>
+      <label>Resume<select name="resume_id" required defaultValue={row?.selectedResumeVersionId??seed?.id??""}>
         <option value="">Choose a version</option>
         {resumes.map(r=><option key={r.id} value={r.id}>{r.name} · {r.id.slice(0,6)}</option>)}
       </select></label>
       <label>Destination URL<input type="url" name="destination" required pattern="https://.*" placeholder="https://…" defaultValue={url??""}/></label>
-      <label>Cover letter (optional)<textarea name="cover_letter" rows={6} maxLength={12000} defaultValue={row?.draftPayload?.coverLetterBody??""}/></label>
+      <label>Cover letter (optional)<textarea name="cover_letter" rows={6} maxLength={12000} defaultValue={row?.draftPayload?.coverLetterBody??seed?.cover??""}/></label>
       <small>Verify the destination yourself. Saving does not send anything.</small>
       <button disabled={busy} className="primary">Save for review</button>
     </form>}
@@ -117,6 +126,7 @@ export function Tracker(){
     <ApplicationBoard applications={rows??[]} state={!rows?"loading":rows.length?"ready":"empty"}
       selectedApplicationId={row?.id} onSelectApplication={setId}/>
     {row && <div key={row.id+":"+row.revision} className="tracker-review">
+      <ListingWarnings items={row.reviewWarnings} />
       {!row.resumeAvailable && <p role="alert">The original resume was removed. Its filename and version ID remain in history.</p>}
       {["prepared","approved","failed"].includes(row.status) &&
         <Prepare opportunity={row.opportunityId} row={row} url={row.applyUrl} saved={saved}/>}

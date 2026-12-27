@@ -14,6 +14,7 @@ from app.documents.schemas import (
     StructuredResume,
     TailoredClaim,
 )
+from app.skill_terms import mentions
 
 
 class DeterministicTestProvider:
@@ -113,14 +114,12 @@ def compute_ats_heuristics(
     extraction_warnings: list[str] | None = None,
 ) -> ATSHeuristicReport:
     """Compute heuristic ATS keyword coverage and readability flags."""
-    lower_text = resume_text.lower()
     all_targets = list(dict.fromkeys([*required_skills, *(preferred_skills or [])]))
 
     matched: list[str] = []
     missing: list[str] = []
     for kw in all_targets:
-        pattern = re.compile(rf"(?<!\w){re.escape(kw.lower())}(?!\w)")
-        if pattern.search(lower_text):
+        if mentions(resume_text, kw):
             matched.append(kw)
         else:
             missing.append(kw)

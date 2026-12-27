@@ -7,6 +7,7 @@ import re
 from datetime import UTC, datetime
 
 from app.discovery.schemas import NormalizedOpportunity, RawPosting, WorkMode
+from app.skill_terms import ADDITIONAL_SKILLS, mentions
 
 _TAG_RE = re.compile(r"<[^>]+>")
 _BLOCK_BREAK_RE = re.compile(r"(?i)<(?:br\s*/?|/p|/div|/li|/h[1-6])>")
@@ -57,6 +58,7 @@ DEFAULT_SKILL_VOCAB: tuple[str, ...] = (
     "Git",
     "TypeScript",
     "React",
+    *ADDITIONAL_SKILLS,
 )
 
 
@@ -150,12 +152,7 @@ def extract_skills(text: str | None, vocab: tuple[str, ...] = DEFAULT_SKILL_VOCA
     """Extract mentioned technical skills using word-boundary matching."""
     if not text:
         return []
-    found: list[str] = []
-    for skill in vocab:
-        pattern = re.compile(rf"(?<!\w){re.escape(skill)}(?!\w)", re.IGNORECASE)
-        if pattern.search(text):
-            found.append(skill)
-    return found
+    return [skill for skill in vocab if mentions(text, skill)]
 
 
 def normalize_posting(raw: RawPosting, now: datetime | None = None) -> NormalizedOpportunity:

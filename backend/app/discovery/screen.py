@@ -5,6 +5,7 @@ import re
 from app.discovery.catalog import ALL_ROLES
 from app.discovery.quality.compensation import normalize_compensation
 from app.discovery.quality.location import normalize_location_and_eligibility
+from app.skill_terms import mentions
 
 
 def locate(item):
@@ -97,11 +98,12 @@ def preference_rejection(item, prefs):
     def contains(keyword):
         return re.search(r"(?<!\w)" + re.escape(keyword) + r"(?!\w)", full)
 
-    full = f"{item.title}\n{item.description or ''}".casefold()
+    original = f"{item.title}\n{item.description or ''}"
+    full = original.casefold()
     include = terms("keywords")
     if include and not any(map(contains, include)):
         return "keywords"
-    if not all(map(contains, terms("required_skills"))):
+    if not all(mentions(original, skill) for skill in terms("required_skills")):
         return "required_skills"
     modes = terms("work_modes")
     if modes and item.work_mode not in modes and len(set(modes)) < 3:

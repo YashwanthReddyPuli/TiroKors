@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 
 from app.discovery.base import ConnectorError
@@ -38,6 +39,24 @@ class SmartRecruitersAdapter(BaseExpansionAdapter):
 
     source_type = "smartrecruiters"
 
+    async def description(self, board: str, uid: str) -> str | None:
+        # Never follow a posting's ref or application URL.
+        if not all(re.fullmatch(r"[A-Za-z0-9_-]{1,128}", part) for part in (board, uid)):
+            raise ConnectorError("invalid_payload", "Invalid board or listing identifier")
+        detail = await self._get_json(
+            f"https://api.smartrecruiters.com/v1/companies/{board}/postings/{uid}"
+        )
+        ad = detail.get("jobAd") if isinstance(detail, dict) else None
+        sections = ad.get("sections") if isinstance(ad, dict) else None
+        if not isinstance(sections, dict):
+            return None
+        parts = []
+        for key in ("jobDescription", "qualifications", "additionalInformation"):
+            section = sections.get(key)
+            if isinstance(section, dict) and isinstance(section.get("text"), str):
+                parts.append(section["text"][:30000])
+        return "\n".join(parts) or None
+
     async def fetch_postings(
         self, board_id: str, company_name: str
     ) -> tuple[list[RawPosting], int]:
@@ -49,7 +68,7 @@ class SmartRecruitersAdapter(BaseExpansionAdapter):
         for _ in range(self.config.max_pages):
             url = (
                 f"https://api.smartrecruiters.com/v1/companies/{board_id}/postings"
-                f"?limit={limit}&offset={offset}"
+                f"?country=in&limit={limit}&offset={offset}"
             )
             payload = await self._get_json(url)
             if not isinstance(payload, dict) or not isinstance(payload.get("content"), list):

@@ -39,7 +39,7 @@ export function InboxPanel(){
 }
 
 type Preview={text:string;diff:string;can_export:boolean;cover:string;recruiter:string;quality:{missing_sections:string[];passed:boolean}};
-export function Materials({oid,rid}:{oid:string;rid:string}){
+export function Materials({oid,rid,onUse,saving}:{oid:string;rid:string;onUse:(url:string,cover:string)=>void;saving:boolean}){
   const [preview,set]=useState<Preview>();
   const [error,fail]=useState(false);
   const url="/api/v1/opportunities/"+oid+"/materials/"+rid;
@@ -47,13 +47,25 @@ export function Materials({oid,rid}:{oid:string;rid:string}){
     <summary>Review tailored resume and drafts</summary>
     {error && <p role="alert">Preview unavailable.</p>}
     {preview && <>
-      <p>Check extracted sections against your original before use. Downloads are separate from the resume selected for approval.</p>
+      <p>Check extracted sections against your original before use. The button below saves the tailored PDF to Resumes, downloads the same file and fills a draft for your review.</p>
       {!preview.quality.passed && <p>Review needed. Missing sections · {preview.quality.missing_sections.join(", ") || "Check length and placeholders"}</p>}
       <pre className="tk-ws-pre">{preview.text}</pre>
       {preview.diff && <details><summary>Changes</summary><pre className="tk-ws-pre">{preview.diff}</pre></details>}
       {preview.can_export && <p><a href={url+"?format=pdf"} download>Download PDF</a> · <a href={url+"?format=docx"} download>Download DOCX</a></p>}
       <strong>Cover letter draft</strong><pre className="tk-ws-pre">{preview.cover}</pre>
+      {preview.can_export && <button className="primary" disabled={saving} onClick={()=>onUse(url,preview.cover)}>
+        {saving?"Saving PDF…":"Use PDF and cover letter in draft"}
+      </button>}
       <strong>Recruiter draft</strong><pre className="tk-ws-pre">{preview.recruiter}</pre>
     </>}
   </details>;
+}
+
+export function ListingWarnings({items}:{items?: string[]}) {
+  if (!items?.length) return null;
+  return <aside className="alert" aria-label="Listing warnings">
+    <strong>Check before applying</strong>
+    <ul>{items.map(item => <li key={item}>{item}</li>)}</ul>
+    <small>These automated checks can miss risks or flag legitimate listings.</small>
+  </aside>;
 }

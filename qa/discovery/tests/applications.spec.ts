@@ -17,15 +17,22 @@ test("synthetic resume, approval and uncertain manual outcome", async ({page}) =
   await expect(page.getByText("QA.pdf",{exact:true})).toBeVisible();
   const listing=await page.request.post("/api/v1/opportunities/import",{
     headers:{"X-TiroKors":"1"}, data:{title:"Synthetic Python Internship",company:"QA Test",location:"Pune, India",
-      apply_url:"https://example.invalid/apply",description:"Python and SQL"}});
+      apply_url:"https://example.invalid/apply",description:"Python and SQL. Pay a registration fee."}});
   expect(listing.ok()).toBeTruthy();
   await page.getByRole("link",{name:"Discover"}).click();
   await page.getByRole("option",{name:/Synthetic Python Internship/}).click();
   await page.getByRole("button",{name:"Compare skills"}).click();
   await expect(page.getByText(/50% skill coverage/)).toBeVisible();
-  await page.getByText("Prepare application",{exact:true}).click();
-  await page.locator("select[name=resume_id]").selectOption({index:1});
+  await expect(page.getByLabel("Listing warnings")).toContainText("Do not pay");
+  await page.getByText("Review tailored resume and drafts").click();
+  const downloadEvent = page.waitForEvent("download");
+  await page.getByRole("button",{name:"Use PDF and cover letter in draft"}).click();
+  const file = await downloadEvent;
+  expect(file.suggestedFilename()).toMatch(/\.pdf$/);
+  await expect(page.locator("select[name=resume_id] option:checked")).toContainText(file.suggestedFilename());
+  await expect(page.locator("textarea[name=cover_letter]")).toHaveValue(/QA Test/);
   await page.getByRole("button",{name:"Save for review"}).click();
+  await expect(page.getByLabel("Listing warnings")).toContainText("Do not pay");
   const approve=page.getByRole("button",{name:"Approve exact payload"});
   await expect(approve).toBeDisabled();
   await page.getByRole("checkbox",{name:/I have reviewed/}).check();
