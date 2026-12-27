@@ -2,12 +2,34 @@ import { useEffect, useState } from "react";
 import { requestJson } from "../api";
 import { formatIstDateTime } from "../workspace";
 
-type Inbox = {configured:boolean;connected:boolean;items:{message:string;at:string;delivery:Record<string,string>}[]};
+type WorkerReport =
+  | {state:"waiting"}
+  | {state:"stale";checked_at:string}
+  | {state:"recent";checked_at:string;auto_discovery:boolean;email:boolean;telegram:boolean;providers:Record<string,boolean>};
+
+function WorkerPanel({worker,provider,model}:{worker:WorkerReport;provider:string;model:string}){
+  if(worker.state==="waiting") return <p>Waiting for the first worker check-in.</p>;
+  if(worker.state==="stale") return <p role="alert">Last worker check-in was {formatIstDateTime(worker.checked_at)}. Check the worker before relying on alerts or scheduled searches.</p>;
+  const ai = provider==="ollama" ? "Local Ollama selected" :
+    worker.providers[provider] ? provider+" key present" : provider+" key missing";
+  return <section aria-label="Worker configuration">
+    <p>Worker checked in {formatIstDateTime(worker.checked_at)}</p>
+    <ul>
+      <li>Scheduled discovery · {worker.auto_discovery?"On":"Off · run searches manually"}</li>
+      <li>Telegram · {worker.telegram?"Credentials present":"Missing bot token or chat ID"}</li>
+      <li>Email · {worker.email?"Credentials present":"Missing SMTP settings or owner email"}</li>
+      <li>AI · {ai}{model.trim()?"":" · enter a model name to use AI"}</li>
+    </ul>
+    <small>These checks only confirm settings are present. No test messages or AI requests are sent.</small>
+  </section>;
+}
+
+type Inbox = {worker:WorkerReport;configured:boolean;connected:boolean;items:{message:string;at:string;delivery:Record<string,string>}[]};
 const callback = location.pathname === "/gmail-return" ? new URLSearchParams(location.search) : null;
 if(callback) history.replaceState(null,"","/#settings");
 let finishing:Promise<unknown>|undefined;
 
-export function InboxPanel(){
+export function InboxPanel({provider,model}:{provider:string;model:string}){
   const [inbox,set]=useState<Inbox>();
   const [error,fail]=useState("");
   async function load(){
@@ -18,12 +40,14 @@ export function InboxPanel(){
         await finishing;
       }
       set(await requestJson<Inbox>("/api/v1/notifications"));
+      fail("");
     } catch {fail("Could not refresh. Check your connection and Gmail configuration.");}
   }
   useEffect(()=>{void load();const t=setInterval(load,60000);return ()=>clearInterval(t);},[]);
   return <section className="resume-tools"><h2>Notifications</h2>
     {error && <p role="alert">{error}</p>}
     {inbox && <>
+      <WorkerPanel worker={inbox.worker} provider={provider} model={model} />
       <p>Gmail · {inbox.connected?"Linked for read-only checks":inbox.configured?"Ready to connect":"Not configured"}</p>
       {inbox.configured && <button className="secondary" onClick={async()=>{
         try{

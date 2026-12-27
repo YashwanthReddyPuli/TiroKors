@@ -352,7 +352,7 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
         </form>
       </section>
 
-      <InboxPanel />
+      <InboxPanel provider={aiProvider} model={aiModel} />
     </div>
   );
 }

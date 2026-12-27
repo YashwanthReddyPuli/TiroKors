@@ -175,3 +175,16 @@ class Notice(Base):
     message: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     delivery: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class WorkerStatus(Base):
+    __tablename__ = "worker_status"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    auto_discovery: Mapped[bool]
+    telegram: Mapped[bool]
+    email: Mapped[bool]
+    gemini: Mapped[bool]
+    groq: Mapped[bool]
+    openai: Mapped[bool]

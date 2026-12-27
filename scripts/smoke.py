@@ -96,6 +96,9 @@ if __name__ == "__main__":
     )
     assert recorded["status"] == "failed" and not recorded["approvalState"]["approved"]
     assert len(call(path + "/history")) == 3
-    assert call("notifications")["items"]
+    inbox = call("notifications")
+    assert inbox["items"]
+    assert inbox["worker"]["state"] == "recent"
+    assert not inbox["worker"]["telegram"] and not inbox["worker"]["email"]
     assert call("analytics?format=json")
     assert not call("auth/logout", {})["authenticated"]

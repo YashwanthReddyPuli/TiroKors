@@ -369,3 +369,31 @@ def test_encrypted_storage_and_one_time_delivery(database, monkeypatch):
     for _ in range(2):
         asyncio.run(dispatch.deliver(datetime.now(UTC)))
     assert len(sent) == 1 and "Synthetic" not in sent[0]
+
+
+def test_worker_check_in_is_private_and_expires(database, monkeypatch):
+    from app.core.worker_status import check_in
+    from app.models import WorkerStatus
+
+    client = TestClient(app)
+    url = "/api/v1/notifications"
+    assert client.get(url).status_code == 401
+    client.post("/api/v1/auth/login", headers={"Authorization": "Bearer " + database})
+    marker = secrets.token_hex(20)
+    for name in ("GROQ_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
+        monkeypatch.setenv(name, marker)
+    monkeypatch.setenv("SMTP_PASSWORD", " ")
+    monkeypatch.setenv("AUTO_DISCOVERY", "1")
+    check_in()
+    response = client.get(url)
+    assert marker not in response.text
+    status = response.json()["worker"]
+    assert status["state"] == "recent" and status["auto_discovery"]
+    assert status["telegram"] and not status["email"] and status["providers"]["groq"]
+    monkeypatch.delenv("TELEGRAM_CHAT_ID")
+    check_in()
+    assert not client.get(url).json()["worker"]["telegram"]
+    with get_session_factory().begin() as db:
+        db.get(WorkerStatus, 1).checked_at = datetime.now(UTC) - timedelta(minutes=11)
+    stale = client.get(url).json()["worker"]
+    assert stale["state"] == "stale" and "providers" not in stale and "telegram" not in stale

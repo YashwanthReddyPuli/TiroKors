@@ -34,7 +34,7 @@ $AlembicRev = (& docker @ComposeArgs exec -T db psql -U $DbUser -d $DbName -tAc 
 if (-not $AlembicRev) { $AlembicRev = "unknown" }
 
 # Logical PostgreSQL backup (never prints password)
-& docker @ComposeArgs exec -T db pg_dump -U $DbUser -d $DbName --exclude-table-data=owner_sessions --exclude-table-data=mail_connection --format=custom --no-owner --no-acl > $DumpPath
+& docker @ComposeArgs exec -T db pg_dump -U $DbUser -d $DbName --exclude-table-data=owner_sessions --exclude-table-data=mail_connection --exclude-table-data=worker_status --format=custom --no-owner --no-acl > $DumpPath
 if ($LASTEXITCODE -ne 0) { throw "pg_dump failed with exit code $LASTEXITCODE" }
 
 $DocsArchive = $null

@@ -12,6 +12,7 @@ from sqlalchemy import select, text
 from app.api.v1.core import read_preferences
 from app.core.database import get_session_factory
 from app.core.queue import enqueue, run_once
+from app.core.worker_status import check_in
 from app.discovery.service import DiscoveryService
 from app.matching import match_resume
 from app.models import Task
@@ -61,9 +62,16 @@ def main():
     from app.communications.dispatch import tick
 
     next_tick = 0
+    next_check = 0
     check_due = 0
     while True:
         try:
+            if time.monotonic() >= next_check:
+                next_check = time.monotonic() + 60
+                try:
+                    check_in()
+                except Exception as exc:
+                    logging.warning("Worker check-in failed (%s)", type(exc).__name__)
             if os.getenv("AUTO_DISCOVERY") == "1" and time.monotonic() >= check_due:
                 request_run(read_preferences().discovery_frequency_hours)
                 check_due = time.monotonic() + 60

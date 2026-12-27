@@ -16,6 +16,7 @@ from app.communications.gmail.sync import GmailSyncAdapter, GmailSyncState
 from app.communications.schemas import ApplicationRef
 from app.core.database import get_session_factory
 from app.core.owner import COOKIE, digest
+from app.core.worker_status import snapshot
 from app.models import Application, MailConnection, Notice
 
 router = APIRouter(tags=["notifications"])
@@ -182,6 +183,7 @@ def inbox():
     with get_session_factory()() as db:
         return dict(
             configured=configured(),
+            worker=snapshot(db),
             connected=db.get(MailConnection, 1) is not None,
             items=[
                 dict(message=n.message, at=n.created_at, delivery=n.delivery)

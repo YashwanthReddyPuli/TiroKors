@@ -104,6 +104,10 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
 
     // Settings persistence
     await page.getByRole("link", { name: "Settings" }).click();
+    const worker = page.getByRole("region", {name:"Worker configuration"});
+    await expect(worker).toContainText("Scheduled discovery");
+    await expect(worker).toContainText("Missing bot token or chat ID");
+    await expect(worker).toContainText("Missing SMTP settings or owner email");
     const stipendInput = page.getByLabel("Minimum stipend (INR / month)");
     await expect(page.getByRole("button",{name:"All CS + Quant", exact:true})).toHaveAttribute("aria-pressed","true");
     await page.getByRole("button",{name:"Quant only"}).click();

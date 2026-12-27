@@ -28,7 +28,7 @@ if [ -n "${ENV_FILE}" ]; then
 fi
 
 ALEMBIC_REV="$(docker "${COMPOSE_ARGS[@]}" exec -T db psql -U "${DB_USER}" -d "${DB_NAME}" -tAc "SELECT version_num FROM alembic_version LIMIT 1" | tr -d '[:space:]' || echo "unknown")"
-docker "${COMPOSE_ARGS[@]}" exec -T db pg_dump -U "${DB_USER}" -d "${DB_NAME}" --exclude-table-data=owner_sessions --exclude-table-data=mail_connection --format=custom --no-owner --no-acl > "${BACKUP_DIR}/postgres.dump"
+docker "${COMPOSE_ARGS[@]}" exec -T db pg_dump -U "${DB_USER}" -d "${DB_NAME}" --exclude-table-data=owner_sessions --exclude-table-data=mail_connection --exclude-table-data=worker_status --format=custom --no-owner --no-acl > "${BACKUP_DIR}/postgres.dump"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 python3 - "$SCRIPT_DIR" "$BACKUP_DIR" "$COMPOSE_PROJECT" "$ALEMBIC_REV" <<'PY'
