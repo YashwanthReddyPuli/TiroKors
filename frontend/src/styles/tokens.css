@@ -29,37 +29,37 @@
 
   /* Layout dimensions */
   --sidebar-width: 224px;
-  --sidebar-collapsed: 56px;
+  --sidebar-collapsed: 68px;
   --topbar-height: 48px;
 }
 
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #101113;
-  --sidebar: #131416;
-  --surface: #191A1D;
-  --surface-elevated: #202125;
-  --surface-hover: #25272C;
-  --surface-selected: rgba(114, 153, 245, 0.11);
+  --bg: #101522;
+  --sidebar: #0b101c;
+  --surface: #171e30;
+  --surface-elevated: #20283c;
+  --surface-hover: #252e45;
+  --surface-selected: #312b51;
 
-  --border: #2B2D31;
-  --border-subtle: #212327;
-  --border-strong: #393C42;
+  --border: #30394e;
+  --border-subtle: #293145;
+  --border-strong: #485372;
 
-  --text-primary: #F1F2F4;
-  --text-secondary: #A1A5AE;
-  --text-muted: #858B96;
+  --text-primary: #f1f3ff;
+  --text-secondary: #bfc8df;
+  --text-muted: #abb4cc;
 
-  --accent: #7299F5;
-  --accent-hover: #89AAFA;
-  --accent-fg: #0C1220;
-  --accent-soft: rgba(114, 153, 245, 0.12);
-  --accent-border: rgba(114, 153, 245, 0.34);
+  --accent: #b4a1ff;
+  --accent-hover: #c9baff;
+  --accent-fg: #191230;
+  --accent-soft: rgba(180, 161, 255, 0.12);
+  --accent-border: rgba(180, 161, 255, 0.34);
 
-  --ok-fg: #66C290;
-  --ok-bg: rgba(102, 194, 144, 0.10);
-  --ok-border: rgba(102, 194, 144, 0.25);
+  --ok-fg: #53dfbc;
+  --ok-bg: rgba(83, 223, 188, 0.10);
+  --ok-border: rgba(83, 223, 188, 0.25);
 
   --warn-fg: #DFA950;
   --warn-bg: rgba(223, 169, 80, 0.10);
@@ -86,22 +86,22 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: #FFFFFF;
-  --sidebar: #F8F9FA;
+  --sidebar: #f5f8fc;
   --surface: #FFFFFF;
-  --surface-elevated: #F5F6F8;
-  --surface-hover: #ECEEF2;
-  --surface-selected: rgba(49, 95, 211, 0.07);
+  --surface-elevated: #f3f6fb;
+  --surface-hover: #edf2fa;
+  --surface-selected: #eaf1ff;
 
-  --border: #E5E7EB;
-  --border-subtle: #F0F1F4;
-  --border-strong: #D1D5DB;
+  --border: #e1e8f2;
+  --border-subtle: #edf1f6;
+  --border-strong: #c8d3e3;
 
-  --text-primary: #17181A;
-  --text-secondary: #626872;
-  --text-muted: #6E747E;
+  --text-primary: #14223c;
+  --text-secondary: #4e6179;
+  --text-muted: #586981;
 
-  --accent: #315FD3;
-  --accent-hover: #274EB2;
+  --accent: #245ce3;
+  --accent-hover: #1948c2;
   --accent-fg: #FFFFFF;
   --accent-soft: rgba(49, 95, 211, 0.08);
   --accent-border: rgba(49, 95, 211, 0.28);

@@ -37,7 +37,11 @@ export function AnalyticsView({
       }))
     : [];
   const maxFunnel = Math.max(1, ...funnelEntries.map((f) => f.count));
-  const maxDay = Math.max(1, ...activityEntries.slice(-14).map((d) => d.count));
+  const recentDays = activityEntries.slice(-14);
+  const maxDay = Math.max(1, ...recentDays.map((d) => d.count));
+  const points = recentDays.map(({count}, index) =>
+    [index + 0.5, 104 - (count / maxDay) * 104].join(",")
+  ).join(" ");
 
   return (
     <div className="page-wrap">
@@ -203,14 +207,25 @@ export function AnalyticsView({
                   </tbody>
                 </table>
               ) : (
-                <div className="daily-chart" aria-label="Most recent 14 submission dates">
-                  {activityEntries.slice(-14).map(({date,count}) => (
-                    <div key={date} title={date+" · "+count} className="chart-column">
-                      <span>{count}</span>
-                      <i style={{height: (count / maxDay * 102)+"px"}} />
-                      <time dateTime={date}>{new Date(date+"T00:00:00Z").toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short"})}</time>
-                    </div>
-                  ))}
+                <div className="daily-chart" role="group" aria-label="Most recent 14 submission dates">
+                  <div className="trend" style={{ minWidth: recentDays.length * 54 }}>
+                    <svg viewBox={`0 0 ${recentDays.length} 104`} preserveAspectRatio="none" aria-hidden="true">
+                      {[0, 52, 104].map(y => (
+                        <line key={y} x1="0" x2={recentDays.length} y1={y} y2={y}
+                          stroke="var(--border)" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
+                      ))}
+                      <polygon points={`0.5,104 ${points} ${recentDays.length - 0.5},104`}
+                        fill="currentColor" opacity=".1" />
+                      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2"
+                        strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                    </svg>
+                    {recentDays.map(({date,count}) => (
+                      <div key={date} className="trend-day" title={date+" · "+count}>
+                        <b style={{bottom: 33 + count / maxDay * 104}}>{count}</b>
+                        <time dateTime={date}>{new Date(date+"T00:00:00Z").toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short"})}</time>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </section>

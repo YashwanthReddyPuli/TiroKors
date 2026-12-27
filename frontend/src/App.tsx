@@ -115,9 +115,14 @@ function resolveTheme(pref: ThemePreference): "dark" | "light" {
 // Apply the saved palette before rendering the session check and sign-in screen.
 document.documentElement.dataset.theme = resolveTheme(initialThemePreference());
 
-function initialSidebarCollapsed(): boolean {
+function sidebarKey(theme: "light" | "dark") {
+  return theme === "dark" ? "tirokors-sidebar-collapsed-dark" : "tirokors-sidebar-collapsed";
+}
+
+function initialSidebarCollapsed(theme: "light" | "dark"): boolean {
   try {
-    return window.localStorage.getItem("tirokors-sidebar-collapsed") === "true";
+    const saved = window.localStorage.getItem(sidebarKey(theme));
+    return saved === null ? theme === "dark" : saved === "true";
   } catch {
     return false;
   }
@@ -175,7 +180,11 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
   const [resolvedTheme, setResolvedTheme] = useState<"dark" | "light">(() =>
     resolveTheme(initialThemePreference()),
   );
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(initialSidebarCollapsed);
+  const [sidebarByTheme, setSidebarByTheme] = useState(() => ({
+    light: initialSidebarCollapsed("light"),
+    dark: initialSidebarCollapsed("dark"),
+  }));
+  const sidebarCollapsed = sidebarByTheme[resolvedTheme];
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const [apiOnline, setApiOnline] = useState(true);
@@ -237,7 +246,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
     setResolvedTheme(nextResolved);
     root.dataset.theme = nextResolved;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", nextResolved === "dark" ? "#101113" : "#FFFFFF");
+    if (meta) meta.setAttribute("content", nextResolved === "dark" ? "#101522" : "#FFFFFF");
     void root.offsetHeight;
     root.classList.remove("theme-switching");
     try {
@@ -252,6 +261,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
         const updated = resolveTheme("system");
         setResolvedTheme(updated);
         document.documentElement.dataset.theme = updated;
+        meta?.setAttribute("content", updated === "dark" ? "#101522" : "#FFFFFF");
       };
       mq.addEventListener("change", onChange);
       return () => mq.removeEventListener("change", onChange);
@@ -260,11 +270,11 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem("tirokors-sidebar-collapsed", String(sidebarCollapsed));
+      window.localStorage.setItem(sidebarKey(resolvedTheme), String(sidebarCollapsed));
     } catch {
       // Ignore storage errors.
     }
-  }, [sidebarCollapsed]);
+  }, [sidebarCollapsed, resolvedTheme]);
 
   const navigate = useCallback((next: SectionId) => {
     if (window.location.hash.slice(1).toLowerCase() !== next) {
@@ -509,7 +519,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
 
   return (
     <div
-      className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${
+      className={`app-shell ${sidebarCollapsed && !mobileNavOpen ? "sidebar-collapsed" : ""} ${
         mobileNavOpen ? "mobile-nav-open" : ""
       }`}
     >
@@ -533,7 +543,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
       <aside className="sidebar" aria-label="Primary navigation">
         <div className="sidebar-top">
           <div className="sidebar-brand-row">
-            <a href="#discover" className="brand-lockup" onClick={() => setMobileNavOpen(false)}>
+            <a href="#discover" aria-label="TiroKors home" className="brand-lockup" onClick={() => setMobileNavOpen(false)}>
               <BrandMark size={26} />
               <span className="brand-wordmark">TiroKors</span>
             </a>
@@ -542,7 +552,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
               className="icon-btn sm"
               aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              onClick={() => setSidebarCollapsed((v) => !v)}
+              onClick={() => setSidebarByTheme((v) => ({ ...v, [resolvedTheme]: !v[resolvedTheme] }))}
             >
               {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
             </button>

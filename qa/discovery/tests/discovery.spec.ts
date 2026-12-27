@@ -104,19 +104,34 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
 
     // Settings persistence (using redesigned Settings secondary sections)
     await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "Appearance" }).click();
+    for (const theme of ["Dark", "Light"]) {
+      const choice = page.getByRole("button", { name: theme, exact: true });
+      await choice.click();
+      await expect(choice).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
+    }
     await page.getByRole("button", { name: "Advanced" }).click();
     const worker = page.getByRole("region", {name:"Worker configuration"});
     await expect(worker).toContainText("Scheduled discovery");
     await expect(worker).toContainText("Missing bot token or chat ID");
     await expect(worker).toContainText("Missing SMTP settings or owner email");
     await page.getByRole("button", { name: "AI provider" }).click();
-    await page.getByLabel("AI provider", {exact:true}).selectOption("gemini");
+    await page.getByRole("button", { name: "Gemini", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Gemini", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByLabel("AI model", {exact:true})).toHaveAttribute("placeholder","gemini-3.5-flash-lite");
-    await page.getByLabel("AI provider", {exact:true}).selectOption("ollama");
+    await page.getByRole("button", { name: "Ollama", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Ollama", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "Roles and skills" }).click();
     await expect(page.getByRole("button",{name:"CS only", exact:true})).toHaveAttribute("aria-pressed","true");
     await page.getByRole("button",{name:"Quant only"}).click();
     await page.getByRole("button", { name: "Discovery" }).click();
+    const locations = page.getByLabel("Preferred locations", { exact: true });
+    await locations.fill("QA City, QA Town");
+    await locations.press("Enter");
+    for (const city of ["QA City", "QA Town"]) {
+      await page.getByRole("button", { name: `Remove ${city} from Preferred locations` }).click();
+    }
     const stipendInput = page.getByLabel("Minimum stipend (INR / month)");
     await page.getByLabel("On-site",{exact:true}).uncheck();
     await page.getByLabel("Hybrid",{exact:true}).uncheck();

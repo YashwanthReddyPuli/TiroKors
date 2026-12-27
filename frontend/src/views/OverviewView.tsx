@@ -5,6 +5,8 @@ import {
   FileCheck2,
   Search,
   Bookmark,
+  Compass,
+  BriefcaseBusiness,
 } from "lucide-react";
 import { CompanyAvatar } from "../components/ui/CompanyAvatar";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -95,6 +97,12 @@ export function OverviewView({
     .filter((o) => o.deadline && Date.parse(o.deadline) >= now)
     .sort((a, b) => Date.parse(a.deadline!) - Date.parse(b.deadline!))
     .slice(0, 4);
+  const statIcons = {
+    discover: Compass,
+    saved: Bookmark,
+    applications: BriefcaseBusiness,
+    interviews: CalendarDays,
+  };
   const stats = [
     ["Discover", totalOpportunities, "discover"],
     [
@@ -125,16 +133,22 @@ export function OverviewView({
         </button>
       </header>
       <section className="kpi-strip" aria-label="Workspace summary">
-        {stats.map(([label, count, page]) => (
-          <button
-            className="kpi-cell"
-            key={label}
-            onClick={() => onNavigate(page)}
-          >
-            <span className="kpi-label">{label}</span>
-            <strong className="kpi-value">{count}</strong>
-          </button>
-        ))}
+        {stats.map(([label, count, page]) => {
+          const Icon = statIcons[page];
+          return (
+            <button
+              className="kpi-cell"
+              key={label}
+              onClick={() => onNavigate(page)}
+            >
+              <span className="kpi-label">
+                <Icon size={15} />
+                {label}
+              </span>
+              <strong className="kpi-value">{count}</strong>
+            </button>
+          );
+        })}
       </section>
       <div className="daily-grid">
         <div>

@@ -1,6 +1,20 @@
 import { FormEvent, useEffect, useState } from "react";
 import {
   Bell,
+  Check,
+  ChevronDown,
+  Sun,
+  Moon,
+  Monitor,
+  Clock,
+  Send,
+  Laptop,
+  Building2,
+  Layers,
+  Sparkles,
+  Brain,
+  Server,
+  Zap,
   Compass,
   Cpu,
   Download,
@@ -20,12 +34,27 @@ import {
   finishGmail,
   patchPreferences,
 } from "../api";
+import { PreferenceList } from "../components/PreferenceList";
 import { PageSkeleton } from "../components/ui/Skeleton";
-import type { NotificationsResponse, Preferences, ThemePreference } from "../types";
+import type {
+  NotificationsResponse,
+  Preferences,
+  ThemePreference,
+} from "../types";
 import { joinCommaList, splitCommaList } from "../utils";
 import { formatIstDateTime } from "../workspace";
 
-const workModes = { remote: "Remote / online", hybrid: "Hybrid", onsite: "On-site" };
+const providers = [
+  ["gemini", "Gemini", Sparkles],
+  ["openai", "OpenAI", Brain],
+  ["groq", "Groq", Zap],
+  ["ollama", "Ollama", Server],
+] as const;
+const workModes = {
+  remote: "Remote / online",
+  hybrid: "Hybrid",
+  onsite: "On-site",
+};
 
 type SettingsTab =
   | "general"
@@ -38,7 +67,11 @@ type SettingsTab =
   | "privacy"
   | "advanced";
 
-const SETTINGS_NAV: { id: SettingsTab; label: string; icon: typeof Settings }[] = [
+const SETTINGS_NAV: {
+  id: SettingsTab;
+  label: string;
+  icon: typeof Settings;
+}[] = [
   { id: "general", label: "General", icon: Settings },
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "discovery", label: "Discovery", icon: Compass },
@@ -51,7 +84,9 @@ const SETTINGS_NAV: { id: SettingsTab; label: string; icon: typeof Settings }[] 
 ];
 
 const callbackParams =
-  window.location.pathname === "/gmail-return" ? new URLSearchParams(window.location.search) : null;
+  window.location.pathname === "/gmail-return"
+    ? new URLSearchParams(window.location.search)
+    : null;
 if (callbackParams) {
   window.history.replaceState(null, "", "/#settings");
 }
@@ -70,7 +105,9 @@ export function SettingsView({
   onChangeTheme,
   onToast,
 }: SettingsViewProps) {
-  const [tab, setTab] = useState<SettingsTab>(() => (callbackParams ? "gmail" : "general"));
+  const [tab, setTab] = useState<SettingsTab>(() =>
+    callbackParams ? "gmail" : "general",
+  );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +144,9 @@ export function SettingsView({
     const selected = prefs.roles.length ? prefs.roles : all;
     setRoles(selected.filter((r) => all.includes(r)));
     setCustom(joinCommaList(selected.filter((r) => !all.includes(r))));
-    setModes(prefs.work_modes?.length ? prefs.work_modes : Object.keys(workModes));
+    setModes(
+      prefs.work_modes?.length ? prefs.work_modes : Object.keys(workModes),
+    );
     setKeywords(joinCommaList(prefs.keywords));
     setExcludedKeywords(joinCommaList(prefs.excluded_keywords));
     setRequiredSkills(joinCommaList(prefs.required_skills));
@@ -136,7 +175,9 @@ export function SettingsView({
       setInbox(await fetchNotifications());
       setGmailError("");
     } catch {
-      setGmailError("Could not refresh integration status. Check your connection and Gmail setup.");
+      setGmailError(
+        "Could not refresh integration status. Check your connection and Gmail setup.",
+      );
     }
   }
 
@@ -145,7 +186,10 @@ export function SettingsView({
     let active = true;
     setLoading(true);
     setError(null);
-    Promise.all([fetchPreferences(controller.signal), fetchRolePresets(controller.signal)])
+    Promise.all([
+      fetchPreferences(controller.signal),
+      fetchRolePresets(controller.signal),
+    ])
       .then(([prefs, choices]) => {
         if (active) {
           setPresets(choices.presets);
@@ -154,8 +198,13 @@ export function SettingsView({
         }
       })
       .catch((err) => {
-        if (active && !(err instanceof DOMException && err.name === "AbortError")) {
-          setError(err instanceof Error ? err.message : "Could not load preferences.");
+        if (
+          active &&
+          !(err instanceof DOMException && err.name === "AbortError")
+        ) {
+          setError(
+            err instanceof Error ? err.message : "Could not load preferences.",
+          );
         }
       })
       .finally(() => {
@@ -217,7 +266,9 @@ export function SettingsView({
       hydrate(updated);
       setSavedNotice("Preferences saved.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save preferences.");
+      setError(
+        err instanceof Error ? err.message : "Failed to save preferences.",
+      );
     } finally {
       setSaving(false);
     }
@@ -227,7 +278,7 @@ export function SettingsView({
   const roleSearchLower = roleSearch.trim().toLowerCase();
 
   return (
-    <div className="page-wrap">
+    <div className="page-wrap preferences">
       <div className="page-header" style={{ alignItems: "center" }}>
         <h2 className="page-heading">Preferences</h2>
         <button
@@ -262,7 +313,9 @@ export function SettingsView({
             onChange={(event) => setTab(event.target.value as SettingsTab)}
           >
             {SETTINGS_NAV.map((item) => (
-              <option key={item.id} value={item.id}>{item.label}</option>
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
             ))}
           </select>
           <nav className="settings-nav" aria-label="Settings sections">
@@ -286,10 +339,12 @@ export function SettingsView({
           <form className="settings-content" onSubmit={handleSubmit}>
             {tab === "general" && (
               <section className="surface-panel" aria-label="General settings">
-                <h3 style={{ fontSize: 15, fontWeight: 600 }}>General workspace</h3>
+                <h3>General workspace</h3>
                 <div className="grid-2">
                   <label className="field">
-                    <span className="field-label">Discovery frequency (hours)</span>
+                    <span className="field-label">
+                      Discovery frequency (hours)
+                    </span>
                     <input
                       type="number"
                       min={1}
@@ -300,8 +355,17 @@ export function SettingsView({
                     />
                   </label>
                   <div className="field">
-                    <span className="field-label">Default geographic scope</span>
-                    <div className="input" style={{ display: "flex", alignItems: "center", color: "var(--text-secondary)" }}>
+                    <span className="field-label">
+                      Default geographic scope
+                    </span>
+                    <div
+                      className="input"
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        color: "var(--text-secondary)",
+                      }}
+                    >
                       India & India-eligible remote
                     </div>
                   </div>
@@ -313,21 +377,52 @@ export function SettingsView({
             )}
 
             {tab === "appearance" && (
-              <section className="surface-panel" aria-label="Appearance settings">
-                <h3 style={{ fontSize: 15, fontWeight: 600 }}>Theme</h3>
-                <p style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-                  Follows system preference by default or locks to your chosen theme. Stored only as a UI preference.
+              <section
+                className="surface-panel"
+                aria-label="Appearance settings"
+              >
+                <h3>Appearance</h3>
+                <p className="setting-copy">
+                  Choose a theme for this device. System follows your device
+                  settings.
                 </p>
-                <div className="segmented" role="group" aria-label="Theme selection">
-                  {(["system", "dark", "light"] as const).map((t) => (
+                <div
+                  className="theme-options"
+                  role="group"
+                  aria-label="Theme selection"
+                >
+                  {(
+                    [
+                      ["light", Sun],
+                      ["dark", Moon],
+                      ["system", Monitor],
+                    ] as const
+                  ).map(([theme, Icon]) => (
                     <button
-                      key={t}
+                      key={theme}
                       type="button"
-                      className={`seg-btn ${themePreference === t ? "active" : ""}`}
-                      aria-pressed={themePreference === t}
-                      onClick={() => onChangeTheme(t)}
+                      aria-pressed={themePreference === theme}
+                      onClick={() => onChangeTheme(theme)}
                     >
-                      {t[0].toUpperCase() + t.slice(1)}
+                      <span
+                        className={`theme-sample ${theme}`}
+                        aria-hidden="true"
+                      >
+                        <span className="sample-rail" />
+                        <span className="sample-chart">
+                          {[35, 62, 46, 78, 54, 95, 66].map((height) => (
+                            <span
+                              key={height}
+                              style={{ height: height + "%" }}
+                            />
+                          ))}
+                        </span>
+                      </span>
+                      <span className="theme-name">
+                        <Icon size={16} />
+                        {theme[0].toUpperCase() + theme.slice(1)}
+                        {themePreference === theme && <Check size={16} />}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -335,33 +430,56 @@ export function SettingsView({
             )}
 
             {tab === "discovery" && (
-              <section className="surface-panel" aria-label="Discovery preferences">
-                <h3 style={{ fontSize: 15, fontWeight: 600 }}>Discovery preferences</h3>
+              <section
+                className="surface-panel"
+                aria-label="Discovery preferences"
+              >
+                <h3>Discovery preferences</h3>
 
                 <div className="field">
-                  <span className="field-label">Work modes for new searches</span>
-                  <div style={{ display: "flex", gap: 16, flexWrap: "wrap", paddingTop: 4 }} role="group" aria-label="Work modes for new searches">
+                  <span className="field-label">
+                    Work modes for new searches
+                  </span>
+                  <div
+                    className="work-options"
+                    role="group"
+                    aria-label="Work modes for new searches"
+                  >
                     {Object.entries(workModes).map(([mode, label]) => (
                       <label key={mode} className="checkbox-row">
                         <input
                           type="checkbox"
                           checked={modes.includes(mode)}
                           onChange={(e) =>
-                            setModes(e.target.checked ? [...modes, mode] : modes.filter((m) => m !== mode))
+                            setModes(
+                              e.target.checked
+                                ? [...modes, mode]
+                                : modes.filter((m) => m !== mode),
+                            )
                           }
                         />
+                        {mode === "remote" ? (
+                          <Laptop size={16} />
+                        ) : mode === "onsite" ? (
+                          <Building2 size={16} />
+                        ) : (
+                          <Layers size={16} />
+                        )}
                         <span>{label}</span>
                       </label>
                     ))}
                   </div>
                   <span className="field-hint">
-                    Select all three to include listings with an unspecified work mode.
+                    Select all three to include listings with an unspecified
+                    work mode.
                   </span>
                 </div>
 
                 <div className="grid-2">
                   <label className="field">
-                    <span className="field-label">Minimum stipend (INR / month)</span>
+                    <span className="field-label">
+                      Minimum stipend (INR / month)
+                    </span>
                     <input
                       type="number"
                       min={0}
@@ -382,49 +500,48 @@ export function SettingsView({
                   </label>
                 </div>
 
-                <label className="field">
-                  <span className="field-label">Preferred locations</span>
-                  <input
-                    type="text"
-                    className="input"
-                    value={locations}
-                    onChange={(e) => setLocations(e.target.value)}
-                    placeholder="India, Bengaluru, Hyderabad, Remote (India)"
-                  />
-                </label>
+                <PreferenceList
+                  label="Preferred locations"
+                  value={locations}
+                  onChange={setLocations}
+                  placeholder="India, Bengaluru, Hyderabad, Remote (India)"
+                />
 
                 <div className="grid-2">
-                  <label className="field">
-                    <span className="field-label">Include keywords</span>
-                    <input
-                      type="text"
-                      className="input"
-                      value={keywords}
-                      onChange={(e) => setKeywords(e.target.value)}
-                      placeholder="intern, internship, python"
-                    />
-                  </label>
-                  <label className="field">
-                    <span className="field-label">Excluded keywords</span>
-                    <input
-                      type="text"
-                      className="input"
-                      value={excludedKeywords}
-                      onChange={(e) => setExcludedKeywords(e.target.value)}
-                      placeholder="senior, staff, principal"
-                    />
-                  </label>
+                  <PreferenceList
+                    label="Include keywords"
+                    value={keywords}
+                    onChange={setKeywords}
+                    placeholder="intern, internship, python"
+                  />
+                  <PreferenceList
+                    label="Excluded keywords"
+                    value={excludedKeywords}
+                    onChange={setExcludedKeywords}
+                    placeholder="senior, staff, principal"
+                  />
                 </div>
               </section>
             )}
 
             {tab === "roles" && (
               <section className="surface-panel" aria-label="Roles and skills">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 8,
+                    flexWrap: "wrap",
+                  }}
+                >
                   <div>
-                    <h3 style={{ fontSize: 15, fontWeight: 600 }}>Target roles & skills</h3>
-                    <span style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>
-                      {chosen.length} role{chosen.length === 1 ? "" : "s"} selected
+                    <h3>Target roles & skills</h3>
+                    <span
+                      style={{ fontSize: 12.5, color: "var(--text-secondary)" }}
+                    >
+                      {chosen.length} role{chosen.length === 1 ? "" : "s"}{" "}
+                      selected
                     </span>
                   </div>
                   <button
@@ -439,9 +556,15 @@ export function SettingsView({
                   </button>
                 </div>
 
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label="Role presets">
+                <div
+                  style={{ display: "flex", gap: 6, flexWrap: "wrap" }}
+                  role="group"
+                  aria-label="Role presets"
+                >
                   {Object.entries(presets).map(([name, group]) => {
-                    const active = chosen.length === group.length && group.every((r) => chosen.includes(r));
+                    const active =
+                      chosen.length === group.length &&
+                      group.every((r) => chosen.includes(r));
                     return (
                       <button
                         type="button"
@@ -468,54 +591,67 @@ export function SettingsView({
                   onChange={(e) => setRoleSearch(e.target.value)}
                 />
 
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div
+                  style={{ display: "flex", flexDirection: "column", gap: 8 }}
+                >
                   {Object.entries(families).map(([family, group]) => {
                     const visibleGroup = roleSearchLower
-                      ? group.filter((r) => r.toLowerCase().includes(roleSearchLower))
+                      ? group.filter((r) =>
+                          r.toLowerCase().includes(roleSearchLower),
+                        )
                       : group;
                     if (visibleGroup.length === 0) return null;
-                    const selectedInGroup = group.filter((r) => roles.includes(r)).length;
+                    const selectedInGroup = group.filter((r) =>
+                      roles.includes(r),
+                    ).length;
                     return (
                       <details
+                        className="role-family"
                         key={family}
                         open={Boolean(roleSearchLower)}
-                        style={{
-                          border: "1px solid var(--border)",
-                          borderRadius: "var(--r-sm)",
-                          padding: "8px 12px",
-                          background: "var(--sidebar)",
-                        }}
                       >
-                        <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 500, display: "flex", justifyContent: "space-between" }}>
+                        <summary>
+                          {family}
                           <span>
-                            {family} · {selectedInGroup}/{group.length}
+                            {selectedInGroup} / {group.length}
                           </span>
+                          <ChevronDown size={16} />
                         </summary>
                         <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
-                            onClick={() => setRoles([...new Set([...roles, ...group])])}
+                            onClick={() =>
+                              setRoles([...new Set([...roles, ...group])])
+                            }
                           >
                             Select group
                           </button>
                           <button
                             type="button"
                             className="btn btn-ghost btn-sm"
-                            onClick={() => setRoles(roles.filter((r) => !group.includes(r)))}
+                            onClick={() =>
+                              setRoles(roles.filter((r) => !group.includes(r)))
+                            }
                           >
                             Clear group
                           </button>
                         </div>
                         <div className="role-grid">
                           {visibleGroup.map((role) => (
-                            <label className="checkbox-row" key={role} style={{ fontSize: 12.5 }}>
+                            <label
+                              className="checkbox-row"
+                              key={role}
+                              style={{ fontSize: 12.5 }}
+                            >
                               <input
                                 type="checkbox"
                                 checked={roles.includes(role)}
                                 onChange={(e) =>
                                   setRoles(
-                                    e.target.checked ? [...roles, role] : roles.filter((r) => r !== role),
+                                    e.target.checked
+                                      ? [...roles, role]
+                                      : roles.filter((r) => r !== role),
                                   )
                                 }
                               />
@@ -528,61 +664,59 @@ export function SettingsView({
                   })}
                 </div>
 
-                <label className="field">
-                  <span className="field-label">Custom title phrases (comma-separated)</span>
-                  <input
-                    className="input"
-                    value={custom}
-                    onChange={(e) => setCustom(e.target.value)}
-                    placeholder="Compiler tooling, XR developer"
-                  />
-                </label>
+                <PreferenceList
+                  label="Custom title phrases"
+                  value={custom}
+                  onChange={setCustom}
+                  placeholder="Compiler tooling, XR developer"
+                />
 
                 <div className="grid-2">
-                  <label className="field">
-                    <span className="field-label">Required skills</span>
-                    <input
-                      className="input"
-                      value={requiredSkills}
-                      onChange={(e) => setRequiredSkills(e.target.value)}
-                      placeholder="Python, SQL"
-                    />
-                  </label>
-                  <label className="field">
-                    <span className="field-label">Preferred skills</span>
-                    <input
-                      className="input"
-                      value={preferredSkills}
-                      onChange={(e) => setPreferredSkills(e.target.value)}
-                      placeholder="PyTorch, FastAPI, LangGraph"
-                    />
-                  </label>
+                  <PreferenceList
+                    label="Required skills"
+                    value={requiredSkills}
+                    onChange={setRequiredSkills}
+                    placeholder="Python, SQL"
+                  />
+                  <PreferenceList
+                    label="Preferred skills"
+                    value={preferredSkills}
+                    onChange={setPreferredSkills}
+                    placeholder="PyTorch, FastAPI, LangGraph"
+                  />
                 </div>
               </section>
             )}
 
             {tab === "ai" && (
-              <section className="surface-panel" aria-label="AI provider settings">
-                <h3 style={{ fontSize: 15, fontWeight: 600 }}>AI gap prioritization</h3>
-                <p style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-                  Used only when you opt in during resume comparison to rank missing skills. Never alters scores or invents skills.
+              <section
+                className="surface-panel"
+                aria-label="AI provider settings"
+              >
+                <h3>AI provider</h3>
+                <p className="setting-copy">
+                  When you opt in, the provider ranks missing skills. Your match
+                  score stays local.
                 </p>
-
-                <div className="grid-2">
-                  <label className="field">
-                    <span className="field-label">AI provider</span>
-                    <select
-                      className="select"
-                      aria-label="AI provider"
-                      value={aiProvider}
-                      onChange={(e) => setAiProvider(e.target.value)}
+                <div
+                  className="provider-options"
+                  role="group"
+                  aria-label="AI provider"
+                >
+                  {providers.map(([key, name, Icon]) => (
+                    <button
+                      type="button"
+                      key={key}
+                      aria-pressed={aiProvider === key}
+                      onClick={() => setAiProvider(key)}
                     >
-                      <option value="gemini">Gemini</option>
-                      <option value="openai">OpenAI</option>
-                      <option value="groq">Groq</option>
-                      <option value="ollama">Local / Ollama</option>
-                    </select>
-                  </label>
+                      <Icon size={18} />
+                      {name}
+                      {aiProvider === key && <Check size={15} />}
+                    </button>
+                  ))}
+                </div>
+                <div>
                   <label className="field">
                     <span className="field-label">AI model</span>
                     <input
@@ -591,7 +725,11 @@ export function SettingsView({
                       aria-label="AI model"
                       value={aiModel}
                       onChange={(e) => setAiModel(e.target.value)}
-                      placeholder={aiProvider === "gemini" ? "gemini-3.5-flash-lite" : "Enter model name"}
+                      placeholder={
+                        aiProvider === "gemini"
+                          ? "gemini-3.5-flash-lite"
+                          : "Enter model name"
+                      }
                     />
                   </label>
                 </div>
@@ -599,7 +737,6 @@ export function SettingsView({
                 {worker && worker.state === "recent" && (
                   <div className="inline-alert">
                     <span>
-                      Configuration status:{" "}
                       <strong>
                         {aiProvider === "ollama"
                           ? "Local Ollama endpoint selected"
@@ -607,7 +744,8 @@ export function SettingsView({
                             ? `${aiProvider} API key configured in environment`
                             : `${aiProvider} API key not configured`}
                       </strong>
-                      . Key presence does not guarantee live quota or network reachability.
+                      . Key presence does not guarantee live quota or network
+                      reachability.
                     </span>
                   </div>
                 )}
@@ -616,9 +754,10 @@ export function SettingsView({
 
             {tab === "gmail" && (
               <section className="surface-panel" aria-label="Gmail integration">
-                <h3 style={{ fontSize: 15, fontWeight: 600 }}>Read-only Gmail integration</h3>
+                <h3>Gmail</h3>
                 <p style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-                  Review interview suggestions from recent emails. Gmail access is read-only.
+                  Read-only access lets TiroKors suggest interviews from recent
+                  emails.
                 </p>
                 {gmailError && (
                   <div className="inline-alert err" role="alert">
@@ -626,16 +765,30 @@ export function SettingsView({
                   </div>
                 )}
                 {inbox && (
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 12,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div
+                      style={{ display: "flex", alignItems: "center", gap: 8 }}
+                    >
                       <span
                         className={`status-dot ${
-                          inbox.connected ? "ok" : inbox.configured ? "accent" : ""
+                          inbox.connected
+                            ? "ok"
+                            : inbox.configured
+                              ? "accent"
+                              : ""
                         }`}
                       />
                       <span style={{ fontSize: 13.5, fontWeight: 500 }}>
                         {inbox.connected
-                          ? "Connected (read-only OAuth linked)"
+                          ? "Connected (read-only)"
                           : inbox.configured
                             ? "OAuth client configured · ready to connect"
                             : "Not configured in local .env"}
@@ -655,7 +808,9 @@ export function SettingsView({
                               window.location.assign(res.url);
                             }
                           } catch {
-                            setGmailError("Gmail connection change could not be confirmed.");
+                            setGmailError(
+                              "Gmail connection change could not be confirmed.",
+                            );
                           }
                         }}
                       >
@@ -668,33 +823,52 @@ export function SettingsView({
             )}
 
             {tab === "notifications" && (
-              <section className="surface-panel" aria-label="Notification preferences">
-                <h3 style={{ fontSize: 15, fontWeight: 600 }}>Alerts & digest preferences</h3>
-                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  <label className="checkbox-row">
-                    <input
-                      type="checkbox"
-                      checked={notifyDigest}
-                      onChange={(e) => setNotifyDigest(e.target.checked)}
-                    />
-                    <span>Daily digest summary (9:00 AM IST)</span>
-                  </label>
-                  <label className="checkbox-row">
-                    <input
-                      type="checkbox"
-                      checked={notifyEmail}
-                      onChange={(e) => setNotifyEmail(e.target.checked)}
-                    />
-                    <span>Email alerts (requires local SMTP and OWNER_EMAIL)</span>
-                  </label>
-                  <label className="checkbox-row">
-                    <input
-                      type="checkbox"
-                      checked={notifyTelegram}
-                      onChange={(e) => setNotifyTelegram(e.target.checked)}
-                    />
-                    <span>Telegram alerts (requires bot token and private chat ID)</span>
-                  </label>
+              <section
+                className="surface-panel"
+                aria-label="Notification preferences"
+              >
+                <h3>Notifications</h3>
+                <div className="delivery-options">
+                  {(
+                    [
+                      [
+                        "Daily digest",
+                        "9 AM IST",
+                        Clock,
+                        notifyDigest,
+                        setNotifyDigest,
+                      ],
+                      [
+                        "Email alerts",
+                        "Requires SMTP and an owner email",
+                        Mail,
+                        notifyEmail,
+                        setNotifyEmail,
+                      ],
+                      [
+                        "Telegram alerts",
+                        "Requires a bot token and private chat ID",
+                        Send,
+                        notifyTelegram,
+                        setNotifyTelegram,
+                      ],
+                    ] as const
+                  ).map(([name, hint, Icon, enabled, update]) => (
+                    <label key={name}>
+                      <Icon size={18} />
+                      <span>
+                        {name}
+                        <small>{hint}</small>
+                      </span>
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        aria-label={name}
+                        checked={enabled}
+                        onChange={(event) => update(event.target.checked)}
+                      />
+                    </label>
+                  ))}
                 </div>
                 <span className="field-hint">
                   Quiet hours run daily from 10:00 PM to 7:00 AM IST.
@@ -704,15 +878,25 @@ export function SettingsView({
 
             {tab === "privacy" && (
               <section className="surface-panel" aria-label="Data and privacy">
-                <h3 style={{ fontSize: 15, fontWeight: 600 }}>Data export & local privacy</h3>
+                <h3>Data export & local privacy</h3>
                 <p style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-                  Your owner token, resumes, Gmail OAuth tokens, and application records stay on your local machine. No credentials or personal documents are stored in browser localStorage.
+                  Your owner token, resumes, Gmail OAuth tokens, and application
+                  records stay on your local machine. No credentials or personal
+                  documents are stored in browser localStorage.
                 </p>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <a className="btn btn-secondary" href="/api/v1/analytics?format=csv" download>
+                  <a
+                    className="btn btn-secondary"
+                    href="/api/v1/analytics?format=csv"
+                    download
+                  >
                     <Download size={14} /> Export analytics (CSV)
                   </a>
-                  <a className="btn btn-secondary" href="/api/v1/analytics?format=json" download>
+                  <a
+                    className="btn btn-secondary"
+                    href="/api/v1/analytics?format=json"
+                    download
+                  >
                     <Download size={14} /> Export analytics (JSON)
                   </a>
                 </div>
@@ -720,8 +904,11 @@ export function SettingsView({
             )}
 
             {tab === "advanced" && (
-              <section className="surface-panel" aria-label="Worker configuration">
-                <h3 style={{ fontSize: 15, fontWeight: 600 }}>Worker & environment diagnostics</h3>
+              <section
+                className="surface-panel"
+                aria-label="Worker configuration"
+              >
+                <h3>Worker & environment diagnostics</h3>
                 {!worker ? (
                   <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
                     Diagnostics unavailable.
@@ -732,22 +919,46 @@ export function SettingsView({
                   </p>
                 ) : worker.state === "stale" ? (
                   <div className="inline-alert warn" role="alert">
-                    Last worker check-in was {formatIstDateTime(worker.checked_at)} IST. Verify the worker container before relying on background alerts.
+                    Last worker check-in was{" "}
+                    {formatIstDateTime(worker.checked_at)} IST. Verify the
+                    worker container before relying on background alerts.
                   </div>
                 ) : (
                   <>
-                    <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-                      Last check-in: <strong className="tabular">{formatIstDateTime(worker.checked_at)} IST</strong>
+                    <div
+                      style={{ fontSize: 13, color: "var(--text-secondary)" }}
+                    >
+                      Last check-in:{" "}
+                      <strong className="tabular">
+                        {formatIstDateTime(worker.checked_at)} IST
+                      </strong>
                     </div>
-                    <ul style={{ paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
+                    <ul
+                      style={{
+                        paddingLeft: 18,
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 6,
+                        fontSize: 13,
+                      }}
+                    >
                       <li>
-                        Scheduled discovery · {worker.auto_discovery ? "On" : "Off · run searches manually"}
+                        Scheduled discovery ·{" "}
+                        {worker.auto_discovery
+                          ? "On"
+                          : "Off · run searches manually"}
                       </li>
                       <li>
-                        Telegram · {worker.telegram ? "Credentials present" : "Missing bot token or chat ID"}
+                        Telegram ·{" "}
+                        {worker.telegram
+                          ? "Credentials present"
+                          : "Missing bot token or chat ID"}
                       </li>
                       <li>
-                        Email · {worker.email ? "Credentials present" : "Missing SMTP settings or owner email, or invalid port"}
+                        Email ·{" "}
+                        {worker.email
+                          ? "Credentials present"
+                          : "Missing SMTP settings or owner email, or invalid port"}
                       </li>
                       <li>
                         AI ·{" "}
@@ -759,7 +970,8 @@ export function SettingsView({
                       </li>
                     </ul>
                     <span className="field-hint">
-                      These checks only confirm settings are present in the worker environment. No external test requests are sent.
+                      These checks only confirm settings are present in the
+                      worker environment. No external test requests are sent.
                     </span>
                   </>
                 )}
