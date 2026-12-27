@@ -1,0 +1,35 @@
+name: Windows bootstrap
+on:
+  pull_request:
+    branches: [integration/india-rc]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Windows PowerShell configuration and repeat use
+        shell: powershell
+        run: |
+          ./scripts/local.ps1 -Action Prepare
+          $first = (Get-FileHash .env).Hash
+          ./scripts/local.ps1 -Action Prepare
+          if ($first -ne (Get-FileHash .env).Hash) { throw 'Existing configuration changed' }
+          $lines = Get-Content .env
+          $pass = ($lines -match '^POSTGRES_PASSWORD=')[0].Split('=')[1]
+          if ($pass.Length -ne 64 -or $lines -notcontains "DATABASE_URL=postgresql+psycopg://tirokors:$pass@db:5432/tirokors") { throw 'DB mismatch' }
+          Set-Content .env 'foreign configuration'
+          $blocked = $false
+          try { ./scripts/local.ps1 -Action Prepare } catch { $blocked = $true }
+          if (-not $blocked -or (Get-Content .env) -ne 'foreign configuration') { throw 'Existing config guard failed' }
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start, verify login, discover once and stop
+        shell: pwsh
+        run: |
+          ./scripts/local.ps1 -Discover -NoBrowser
+          ./scripts/local.ps1 -Action Status
+          ./scripts/local.ps1 -Action Stop
