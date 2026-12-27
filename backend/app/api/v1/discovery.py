@@ -27,6 +27,7 @@ def get_discovery_service() -> DiscoveryService:
 class DiscoveryRunRequest(BaseModel):
     providers: list[str] | None = None
     include_unverified: bool = False
+    preferences: dict[str, object] | None = None
 
 
 class LifecycleUpdateRequest(BaseModel):
@@ -100,14 +101,5 @@ async def trigger_discovery_run(
     return await service.run_discovery(
         providers=req.providers,
         include_unverified=req.include_unverified,
+        preferences=req.preferences,
     )
-
-
-@router.get("/preferences")
-def get_preferences() -> dict[str, object]:
-    return get_discovery_service().get_preferences()
-
-
-@router.patch("/preferences")
-def patch_preferences(patch: dict[str, object]) -> dict[str, object]:
-    return get_discovery_service().update_preferences(patch)

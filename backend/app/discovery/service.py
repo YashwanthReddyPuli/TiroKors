@@ -6,6 +6,7 @@ import asyncio
 import logging
 import uuid
 from datetime import UTC, datetime
+from typing import Protocol
 
 import httpx
 from sqlalchemy import select
@@ -71,6 +72,16 @@ DEFAULT_PREFERENCES: dict[str, object] = {
     "ai_model": "gemini-2.5-flash",
     "notifications": {"telegram": False, "email": False, "digest": True},
 }
+
+
+class DiscoveryPersistenceAdapter(Protocol):
+    """Adapter contract for persisting discovery listings, provenance, and lifecycle changes."""
+
+    def load_opportunities(self) -> list[NormalizedOpportunity]: ...
+
+    def persist_opportunities(self, items: list[NormalizedOpportunity]) -> None: ...
+
+    def update_lifecycle(self, opp_id: str, lifecycle: ListingStatus) -> None: ...
 
 
 class DiscoveryService:
@@ -237,12 +248,19 @@ class DiscoveryService:
         self,
         providers: list[str] | None = None,
         include_unverified: bool = False,
+        preferences: dict[str, object] | None = None,
     ) -> DiscoveryRunResult:
         """Execute discovery across enabled, permitted ATS sources with bounded concurrency."""
         started_at = datetime.now(UTC)
-        prefs = self.get_preferences()
+        prefs = preferences if preferences is not None else self.get_preferences()
         excluded = prefs.get("excluded_keywords")
         excluded_list = [str(x) for x in excluded] if isinstance(excluded, list) else None
+        custom_cats_raw = prefs.get("custom_categories")
+        custom_categories = (
+            {str(k): [str(kw) for kw in v] for k, v in custom_cats_raw.items() if isinstance(v, list)}
+            if isinstance(custom_cats_raw, dict)
+            else None
+        )
 
         targets = [
             s
@@ -305,7 +323,11 @@ class DiscoveryService:
                     continue
                 internships_kept += 1
                 norm = normalize_posting(raw)
-                category = classify_role_category(norm, excluded_keywords=excluded_list)
+                category = classify_role_category(
+                    norm,
+                    custom_categories=custom_categories,
+                    excluded_keywords=excluded_list,
+                )
                 if category is None:
                     continue
                 norm.role_category = category

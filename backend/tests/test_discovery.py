@@ -370,11 +370,45 @@ def test_api_endpoints_import_filter_lifecycle_and_preferences(monkeypatch):
     assert sources.status_code == 200
     assert len(sources.json()["items"]) >= 25
 
-    # Preferences
-    prefs = client.get("/api/v1/preferences")
-    assert prefs.status_code == 200
-    assert "Artificial Intelligence" in prefs.json()["roles"]
 
-    updated = client.patch("/api/v1/preferences", json={"stipend_min_inr": 25000})
-    assert updated.status_code == 200
-    assert updated.json()["stipend_min_inr"] == 25000
+def test_run_discovery_with_injected_preferences():
+    async def _run() -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={
+                    "jobs": [
+                        {
+                            "id": 201,
+                            "title": "Machine Learning Intern",
+                            "location": {"name": "Bengaluru, India"},
+                            "absolute_url": "https://boards.greenhouse.io/demo/jobs/201",
+                            "content": "<p>Requires Rust and PyTorch.</p>",
+                        }
+                    ]
+                },
+            )
+
+        transport = httpx.MockTransport(handler)
+        cfg = ConnectorConfig(max_retries=0)
+        catalog = [
+            SourceCapability(
+                provider="greenhouse",
+                external_key="demo",
+                display_name="DemoGH",
+                policy_status="verified",
+                integration_method="GH API",
+                availability="Public",
+                usage_restrictions="None",
+                rate_limit_note="1/s",
+                data_quality="High",
+                enabled=True,
+            )
+        ]
+        service = DiscoveryService(catalog=catalog, config=cfg, transport=transport, use_db=False)
+        res = await service.run_discovery(preferences={"excluded_keywords": ["rust"]})
+        assert res.internships_kept == 1
+        assert res.india_eligible_kept == 0
+        assert service.list_opportunities() == []
+
+    asyncio.run(_run())
