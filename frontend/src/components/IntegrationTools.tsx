@@ -1,0 +1,59 @@
+import { useEffect, useState } from "react";
+import { requestJson } from "../api";
+import { formatIstDateTime } from "../workspace";
+
+type Inbox = {configured:boolean;connected:boolean;items:{message:string;at:string;delivery:Record<string,string>}[]};
+const callback = location.pathname === "/gmail-return" ? new URLSearchParams(location.search) : null;
+if(callback) history.replaceState(null,"","/#settings");
+let finishing:Promise<unknown>|undefined;
+
+export function InboxPanel(){
+  const [inbox,set]=useState<Inbox>();
+  const [error,fail]=useState("");
+  async function load(){
+    try {
+      if(callback && callback.has("code") && !finishing){
+        finishing=requestJson("/api/v1/gmail/finish",{method:"POST",body:JSON.stringify({state:callback.get("state"),code:callback.get("code")})});
+        callback.delete("code");callback.delete("state");
+        await finishing;
+      }
+      set(await requestJson<Inbox>("/api/v1/notifications"));
+    } catch {fail("Could not refresh. Check your connection and Gmail configuration.");}
+  }
+  useEffect(()=>{void load();const t=setInterval(load,60000);return ()=>clearInterval(t);},[]);
+  return <section className="resume-tools"><h2>Notifications</h2>
+    {error && <p role="alert">{error}</p>}
+    {inbox && <>
+      <p>Gmail · {inbox.connected?"Linked for read-only checks":inbox.configured?"Ready to connect":"Not configured"}</p>
+      {inbox.configured && <button className="secondary" onClick={async()=>{
+        try{
+          if(inbox.connected){await requestJson("/api/v1/gmail/disconnect",{method:"POST"});await load();}
+          else {const res=await requestJson<{url:string}>("/api/v1/gmail/connect",{method:"POST"}); location.assign(res.url);}
+        }catch{fail("Gmail connection change could not be confirmed.");}
+      }}>{inbox.connected?"Disconnect Gmail":"Connect Gmail"}</button>}
+      <small>Mail suggestions require verification. External alerts require server credentials and opt-in below. Quiet hours run from 10 PM to 7 AM IST. Digest delivery starts at 9 AM IST.</small>
+      <details><summary>Recent updates ({inbox.items.length})</summary>
+        {inbox.items.map((n,i)=><p key={i}>{formatIstDateTime(n.at)} · {n.message} {Object.entries(n.delivery).map(([k,v])=>k+" "+v).join(" · ")}</p>)}
+      </details></>}
+  </section>;
+}
+
+type Preview={text:string;diff:string;can_export:boolean;cover:string;recruiter:string;quality:{missing_sections:string[];passed:boolean}};
+export function Materials({oid,rid}:{oid:string;rid:string}){
+  const [preview,set]=useState<Preview>();
+  const [error,fail]=useState(false);
+  const url="/api/v1/opportunities/"+oid+"/materials/"+rid;
+  return <details onToggle={e=>{if(e.currentTarget.open && !preview) requestJson<Preview>(url).then(set).catch(()=>fail(true));}}>
+    <summary>Review tailored resume and drafts</summary>
+    {error && <p role="alert">Preview unavailable.</p>}
+    {preview && <>
+      <p>Check extracted sections against your original before use. Downloads are separate from the resume selected for approval.</p>
+      {!preview.quality.passed && <p>Review needed. Missing sections · {preview.quality.missing_sections.join(", ") || "Check length and placeholders"}</p>}
+      <pre className="tk-ws-pre">{preview.text}</pre>
+      {preview.diff && <details><summary>Changes</summary><pre className="tk-ws-pre">{preview.diff}</pre></details>}
+      {preview.can_export && <p><a href={url+"?format=pdf"} download>Download PDF</a> · <a href={url+"?format=docx"} download>Download DOCX</a></p>}
+      <strong>Cover letter draft</strong><pre className="tk-ws-pre">{preview.cover}</pre>
+      <strong>Recruiter draft</strong><pre className="tk-ws-pre">{preview.recruiter}</pre>
+    </>}
+  </details>;
+}

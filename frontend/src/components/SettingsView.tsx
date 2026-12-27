@@ -1,3 +1,4 @@
+import { InboxPanel } from "./IntegrationTools";
 import { FormEvent, useEffect, useState } from "react";
 import { fetchPreferences, patchPreferences } from "../api";
 import type { Preferences } from "../types";
@@ -274,33 +275,7 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
         </form>
       </section>
 
-      <aside className="integrations-stack" aria-label="External integrations">
-        <section className="panel integration-card">
-          <header className="panel-header">
-            <h2>Gmail integration</h2>
-            <span className="pill health-unconfigured">Not configured</span>
-          </header>
-          <div className="integration-body">
-            <p className="quiet">
-              Read-only Gmail ingestion for job alert emails and application status updates is not
-              connected yet. OAuth credentials must be configured on the backend before enabling.
-            </p>
-          </div>
-        </section>
-
-        <section className="panel integration-card">
-          <header className="panel-header">
-            <h2>Telegram bot</h2>
-            <span className="pill health-unconfigured">Not configured</span>
-          </header>
-          <div className="integration-body">
-            <p className="quiet">
-              Telegram digest and approval notifications are inactive because no bot token or chat
-              ID is configured in this environment.
-            </p>
-          </div>
-        </section>
-      </aside>
+      <InboxPanel />
     </div>
   );
 }

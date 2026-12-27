@@ -160,3 +160,18 @@ class ApplicationEvent(Base):
     status: Mapped[str] = mapped_column(String(24))
     digest: Mapped[str] = mapped_column(String(64))
     note: Mapped[str] = mapped_column(Text)
+
+
+class MailConnection(Base):
+    __tablename__ = "mail_connection"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    encrypted: Mapped[str] = mapped_column(Text)
+    cursor: Mapped[str | None] = mapped_column(String(120))
+
+
+class Notice(Base):
+    __tablename__ = "notices"
+    key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    message: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    delivery: Mapped[dict] = mapped_column(JSON, default=dict)

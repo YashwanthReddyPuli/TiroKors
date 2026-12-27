@@ -91,6 +91,7 @@ export function Tracker(){
   return <section className="page tracker" aria-label="Applications">
     {error && <div role="alert">{error} <button className="secondary" onClick={()=>{setError("");setReload(n=>n+1);}}>Refresh</button></div>}
     {stats && <div className="tracker-stats">
+      <a href="/api/v1/analytics?format=csv" download>Export CSV</a><a href="/api/v1/analytics?format=json" download>Export JSON</a>
       <strong>{stats.total} tracked</strong><span>{stats.summary.applied_denominator} applied</span>
       <span>{stats.upcoming.length} interviews ahead</span><span>{stats.by_status.offer??0} offers</span>
       <span>{stats.due.length} follow-ups due</span>

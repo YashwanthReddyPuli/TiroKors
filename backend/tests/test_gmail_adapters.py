@@ -114,6 +114,8 @@ def test_gmail_sync_pagination_incremental_cursor_recovery_and_dedupe():
 
         def handler(request: httpx.Request) -> httpx.Response:
             url = str(request.url)
+            if url.endswith("/profile"):
+                return httpx.Response(200,json={"historyId":"12345"})
             if "/messages?" in url:
                 if "pageToken=p2" in url:
                     return httpx.Response(200, json={"messages": [{"id": "m2"}]})
@@ -156,6 +158,7 @@ def test_gmail_sync_pagination_incremental_cursor_recovery_and_dedupe():
         # Initial bounded paginated sync
         state = GmailSyncState(account_id="acct-main")
         res1 = await sync.sync_account(state, max_initial_messages=10)
+        assert res1.new_history_id == "12345"
         assert res1.pages_fetched == 2
         assert [m.message_id for m in res1.messages] == ["m1", "m2"]
 

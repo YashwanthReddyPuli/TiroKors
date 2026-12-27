@@ -24,7 +24,7 @@ if [ -n "${ENV_FILE}" ]; then
   COMPOSE_ARGS+=(--env-file "${ENV_FILE}")
 fi
 
-EXISTING="$(docker "${COMPOSE_ARGS[@]}" exec -T db psql -U "${DB_USER}" -d "${DB_NAME}" -tAc "SELECT COALESCE((SELECT count(*) FROM opportunities), 0) + COALESCE((SELECT count(*) FROM applications), 0)" | tr -d '[:space:]')"
+EXISTING="$(docker "${COMPOSE_ARGS[@]}" exec -T db psql -U "${DB_USER}" -d "${DB_NAME}" -tAc "SELECT count(*) FROM pg_tables WHERE schemaname='public'" | tr -d '[:space:]')"
 if [ "${EXISTING:-0}" -gt 0 ] && [ "${ALLOW_OVERWRITE}" != "1" ]; then
   echo "Refusing to overwrite non-empty database (${EXISTING} rows). Set ALLOW_OVERWRITE=1 CONFIRM_TOKEN=RESTORE-${TARGET_PROJECT}." >&2
   exit 1
@@ -34,5 +34,5 @@ if [ "${ALLOW_OVERWRITE}" = "1" ] && [ "${CONFIRM_TOKEN}" != "RESTORE-${TARGET_P
   exit 1
 fi
 
-docker "${COMPOSE_ARGS[@]}" exec -T db pg_restore -U "${DB_USER}" -d "${DB_NAME}" --clean --if-exists --no-owner --no-acl < "${BACKUP_DIR}/postgres.dump"
+docker "${COMPOSE_ARGS[@]}" exec -T db pg_restore -U "${DB_USER}" -d "${DB_NAME}" --single-transaction --clean --if-exists --no-owner --no-acl < "${BACKUP_DIR}/postgres.dump"
 docker "${COMPOSE_ARGS[@]}" exec -T db psql -U "${DB_USER}" -d "${DB_NAME}" -c "SELECT 'opportunities' AS tbl, count(*) FROM opportunities UNION ALL SELECT 'resumes', count(*) FROM resumes UNION ALL SELECT 'applications', count(*) FROM applications;"

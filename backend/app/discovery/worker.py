@@ -42,6 +42,15 @@ def discover(payload, heartbeat):
             return await service.run_discovery(preferences=prefs)
 
     result = asyncio.run(execute())
+    if result.created_count:
+        from app.communications.live import notice
+
+        with get_session_factory().begin() as db:
+            notice(
+                db,
+                "search:" + result.run_id,
+                f"{result.created_count} new internship listings in Discover.",
+            )
     return {
         "summary": result.model_dump(mode="json"),
         "sources": [s.model_dump(mode="json") for s in service.list_sources()],
@@ -49,12 +58,18 @@ def discover(payload, heartbeat):
 
 
 def main():
+    from app.communications.dispatch import tick
+
+    next_tick = 0
     check_due = 0
     while True:
         try:
             if os.getenv("AUTO_DISCOVERY") == "1" and time.monotonic() >= check_due:
                 request_run(read_preferences().discovery_frequency_hours)
                 check_due = time.monotonic() + 60
+            if time.monotonic() >= next_tick:
+                next_tick = time.monotonic() + 300
+                asyncio.run(tick())
             run_once({"discovery": discover, "match": match_resume}, get_session_factory())
         except Exception as exc:
             logging.error("Worker unavailable (%s)", type(exc).__name__)

@@ -1,3 +1,4 @@
+import { Materials } from "./IntegrationTools";
 import { useEffect, useState, type FormEvent } from "react";
 import { requestJson, fetchPreferences } from "../api";
 
@@ -110,6 +111,7 @@ export function ResumeMatch({id}: {id:string}) {
       {provider && <label><input type="checkbox" disabled={busy} checked={ai}
         onChange={e => {setAi(e.target.checked);setReport(null);}} /> Send matched and missing skill names to {provider} for gap priorities</label>}
       <button className="primary" disabled={busy} onClick={compare}>{busy ? "Comparing…" : "Compare skills"}</button>
+      <Materials key={choice || items[0].id} oid={id} rid={choice || items[0].id} />
       {report && <div role="status">
         {report.score === null ? <p>No recognized skills in this listing. No score available.</p> : <>
           <strong>{report.score}% skill coverage · ATS estimate {report.ats}/100</strong>

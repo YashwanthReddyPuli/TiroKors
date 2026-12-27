@@ -47,7 +47,7 @@ if __name__ == "__main__":
             "backend",
             "python",
             "-c",
-            "import sys; from reportlab.pdfgen import canvas; c=canvas.Canvas(sys.stdout.buffer); c.drawString(40,700,'Synthetic training project using Python'); c.save()",
+            "import sys; from reportlab.pdfgen import canvas; c=canvas.Canvas(sys.stdout.buffer); c.drawString(40,740,'Synthetic Candidate'); c.drawString(40,720,'Projects'); c.drawString(40,700,'Synthetic training project using Python'); c.save()",
         ]
     )
     upload = (
@@ -67,6 +67,13 @@ if __name__ == "__main__":
         time.sleep(1)
     assert task["status"] == "completed"
     assert task["summary"]["score"] == 50 and task["summary"]["missing"] == ["SQL"]
+    path = f"opportunities/{saved['id']}/materials/{row['id']}"
+    assert call(path)["can_export"]
+    for fmt, signature in [("docx", b"PK"), ("pdf", b"%PDF")]:
+        with client.open(
+            "http://127.0.0.1:8080/api/v1/" + path + "?format=" + fmt, timeout=15
+        ) as res:
+            assert res.read().startswith(signature)
     draft = call(
         "applications",
         {
@@ -89,4 +96,6 @@ if __name__ == "__main__":
     )
     assert recorded["status"] == "failed" and not recorded["approvalState"]["approved"]
     assert len(call(path + "/history")) == 3
+    assert call("notifications")["items"]
+    assert call("analytics?format=json")
     assert not call("auth/logout", {})["authenticated"]

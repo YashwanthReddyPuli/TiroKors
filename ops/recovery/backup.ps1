@@ -1,3 +1,4 @@
+#Requires -Version 7.4
 # Safe PostgreSQL & document backup script for an explicit Docker Compose project.
 param(
     [Parameter(Mandatory = $true)][string]$ComposeProject,
@@ -33,7 +34,7 @@ $AlembicRev = (& docker @ComposeArgs exec -T db psql -U $DbUser -d $DbName -tAc 
 if (-not $AlembicRev) { $AlembicRev = "unknown" }
 
 # Logical PostgreSQL backup (never prints password)
-& docker @ComposeArgs exec -T db pg_dump -U $DbUser -d $DbName --format=custom --no-owner --no-acl | Set-Content -Path $DumpPath -AsByteStream
+& docker @ComposeArgs exec -T db pg_dump -U $DbUser -d $DbName --exclude-table-data=owner_sessions --exclude-table-data=mail_connection --format=custom --no-owner --no-acl > $DumpPath
 if ($LASTEXITCODE -ne 0) { throw "pg_dump failed with exit code $LASTEXITCODE" }
 
 $DocsArchive = $null

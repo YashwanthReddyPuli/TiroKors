@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 # Usage: ./backup.sh <compose_project> <output_root> [env_file] [db_user] [db_name] [--dry-run]
 COMPOSE_PROJECT="${1:?Usage: backup.sh <compose_project> <output_root>}"
@@ -27,22 +28,22 @@ if [ -n "${ENV_FILE}" ]; then
 fi
 
 ALEMBIC_REV="$(docker "${COMPOSE_ARGS[@]}" exec -T db psql -U "${DB_USER}" -d "${DB_NAME}" -tAc "SELECT version_num FROM alembic_version LIMIT 1" | tr -d '[:space:]' || echo "unknown")"
-docker "${COMPOSE_ARGS[@]}" exec -T db pg_dump -U "${DB_USER}" -d "${DB_NAME}" --format=custom --no-owner --no-acl > "${BACKUP_DIR}/postgres.dump"
+docker "${COMPOSE_ARGS[@]}" exec -T db pg_dump -U "${DB_USER}" -d "${DB_NAME}" --exclude-table-data=owner_sessions --exclude-table-data=mail_connection --format=custom --no-owner --no-acl > "${BACKUP_DIR}/postgres.dump"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-python3 - <<PY
+python3 - "$SCRIPT_DIR" "$BACKUP_DIR" "$COMPOSE_PROJECT" "$ALEMBIC_REV" <<'PY'
 import json
 import sys
 from pathlib import Path
-sys.path.insert(0, "${SCRIPT_DIR}")
+sys.path.insert(0, sys.argv[1])
 from verify_manifest import build_manifest
 
 m = build_manifest(
-    backup_dir=Path("${BACKUP_DIR}"),
-    project_name="${COMPOSE_PROJECT}",
-    alembic_revision="${ALEMBIC_REV}",
+    backup_dir=Path(sys.argv[2]),
+    project_name=sys.argv[3],
+    alembic_revision=sys.argv[4],
     db_dump_file="postgres.dump",
 )
-Path("${BACKUP_DIR}/manifest.json").write_text(json.dumps(m, indent=2), encoding="utf-8")
+(Path(sys.argv[2]) / "manifest.json").write_text(json.dumps(m, indent=2), encoding="utf-8")
 PY
 echo "Backup completed at ${BACKUP_DIR}"

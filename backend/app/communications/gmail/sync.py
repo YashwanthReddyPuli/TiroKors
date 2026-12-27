@@ -55,7 +55,9 @@ class GmailSyncAdapter:
             bundle = await self.oauth.refresh_access_token(account_id)
         return {"Authorization": f"Bearer {bundle.access_token.get_secret_value()}"}
 
-    async def _get_json(self, client: httpx.AsyncClient, url: str, headers: dict[str, str]) -> httpx.Response:
+    async def _get_json(
+        self, client: httpx.AsyncClient, url: str, headers: dict[str, str]
+    ) -> httpx.Response:
         for attempt in range(self.max_retries + 1):
             resp = await client.get(url, headers=headers)
             if resp.status_code == 429 and attempt < self.max_retries:
@@ -71,9 +73,12 @@ class GmailSyncAdapter:
     async def _fetch_message(
         self, client: httpx.AsyncClient, msg_id: str, headers: dict[str, str]
     ) -> GmailMessage | None:
-        resp = await self._get_json(client, f"{GMAIL_API_BASE}/messages/{msg_id}?format=full", headers)
-        if resp.status_code != 200:
+        resp = await self._get_json(
+            client, f"{GMAIL_API_BASE}/messages/{msg_id}?format=full", headers
+        )
+        if resp.status_code == 404:
             return None
+        resp.raise_for_status()
         data = resp.json()
         payload = data.get("payload", {})
         hdrs = {
@@ -132,7 +137,9 @@ class GmailSyncAdapter:
                     resp.raise_for_status()
                     pages += 1
                     body = resp.json()
-                    if body.get("historyId"):
+                    if body.get("nextPageToken") and body.get("history"):
+                        latest_history_id = str(body["history"][-1]["id"])
+                    elif body.get("historyId"):
                         latest_history_id = str(body["historyId"])
                     for hist in body.get("history", []):
                         for added in hist.get("messagesAdded", []):
@@ -144,6 +151,9 @@ class GmailSyncAdapter:
                         break
 
             if not state.history_id:
+                profile = await self._get_json(client, f"{GMAIL_API_BASE}/profile", headers)
+                profile.raise_for_status()
+                latest_history_id = str(profile.json()["historyId"])
                 page_token = None
                 for _ in range(max_pages):
                     remaining = max_initial_messages - len(candidate_ids)
@@ -162,8 +172,6 @@ class GmailSyncAdapter:
                     page_token = body.get("nextPageToken")
                     if not page_token:
                         break
-                if candidate_ids and not latest_history_id:
-                    latest_history_id = f"sync-{len(state.seen_message_ids) + len(candidate_ids)}"
 
             messages: list[GmailMessage] = []
             duplicates_skipped = 0

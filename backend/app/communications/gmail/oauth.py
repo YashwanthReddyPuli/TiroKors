@@ -153,7 +153,7 @@ class GmailOAuthAdapter:
 
     async def exchange_code(self, *, state: str, code: str) -> OAuthTokenBundle:
         pending = self._pending.pop(state, None)
-        if pending is None:
+        if pending is None or datetime.now(UTC) - pending.created_at > timedelta(minutes=10):
             raise GmailOAuthError("Invalid or expired OAuth state parameter.")
 
         data = {
@@ -231,8 +231,11 @@ class GmailOAuthAdapter:
         if existing is None:
             return
         async with httpx.AsyncClient(timeout=10.0, transport=self._transport) as client:
-            await client.post(
+            resp = await client.post(
                 GOOGLE_REVOKE_URL,
-                params={"token": existing.access_token.get_secret_value()},
+                data={
+                    "token": (existing.refresh_token or existing.access_token).get_secret_value()
+                },
             )
+            resp.raise_for_status()
         self.store.delete_tokens(account_id)

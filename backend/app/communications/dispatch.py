@@ -1,0 +1,127 @@
+"""Opt-in owner delivery. Reserve before network I/O to avoid automatic replay."""
+
+import asyncio
+import os
+import smtplib
+import ssl
+from datetime import UTC, datetime, timedelta
+
+from pydantic import SecretStr
+from sqlalchemy import select
+
+from app.api.v1.core import read_preferences
+from app.communications.live import notice, sync
+from app.communications.notifications.adapters import SMTPEmailAdapter, TelegramBotAdapter
+from app.communications.notifications.scheduler import IST, is_in_quiet_hours
+from app.communications.notifications.schemas import ChannelPreferences, NotificationEvent
+from app.core.database import get_session_factory
+from app.models import Application, Notice
+
+
+def smtp():
+    conn = smtplib.SMTP_SSL(
+        os.environ["SMTP_HOST"],
+        int(os.getenv("SMTP_PORT", "465")),
+        timeout=10,
+        context=ssl.create_default_context(),
+    )
+    conn.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+    return conn
+
+
+def adapters():
+    return {
+        "telegram": TelegramBotAdapter(
+            bot_token=SecretStr(os.getenv("TELEGRAM_BOT_TOKEN", "")),
+            chat_id=os.getenv("TELEGRAM_CHAT_ID"),
+            enabled=True,
+            max_retries=0,
+        ),
+        "email": SMTPEmailAdapter(
+            host=os.getenv("SMTP_HOST"),
+            sender=os.getenv("SMTP_USER"),
+            recipient=os.getenv("OWNER_EMAIL"),
+            client_factory=smtp if os.getenv("SMTP_PASSWORD") else None,
+            enabled=True,
+            max_retries=0,
+        ),
+    }
+
+
+def reminders(now):
+    with get_session_factory().begin() as db:
+        for row in db.scalars(
+            select(Application).where(Application.status.in_(["interview", "applied"]))
+        ):
+            if row.follow_up_at and row.follow_up_at <= now:
+                notice(
+                    db,
+                    f"due:{row.id}:{row.follow_up_at.isoformat()}",
+                    f"Follow-up due · {row.packet['company']}",
+                )
+            if (
+                row.status == "interview"
+                and row.interview_at
+                and now < row.interview_at <= now + timedelta(days=1)
+            ):
+                notice(
+                    db,
+                    f"interview:{row.id}:{row.interview_at.isoformat()}",
+                    f"Interview within 24 hours · {row.packet['company']}",
+                )
+
+
+async def deliver(now):
+    prefs = read_preferences().notifications
+    local = now.astimezone(IST)
+    if is_in_quiet_hours(
+        now, ChannelPreferences(quiet_hours_start_hour=22, quiet_hours_end_hour=7)
+    ):
+        return
+    if prefs.digest and local.hour != 9:
+        return
+    for channel, adapter in adapters().items():
+        if not getattr(prefs, channel) or not adapter.connected:
+            continue
+        with get_session_factory().begin() as db:
+            rows = [
+                r
+                for r in db.scalars(
+                    select(Notice)
+                    .where(Notice.created_at >= now - timedelta(days=1))
+                    .with_for_update(skip_locked=True)
+                )
+                if channel not in r.delivery
+            ]
+            if not rows:
+                continue
+            keys = [r.key for r in rows]
+            for r in rows:
+                r.delivery = {**r.delivery, channel: "outcome_unknown"}
+        event = NotificationEvent(
+            event_type="application_status_change",
+            idempotency_key=keys[0],
+            title="TiroKors",
+            body=f"{len(keys)} new updates. Open your local dashboard to review.",
+            created_at=now,
+        )
+        receipt = await adapter.send_event(event)
+        with get_session_factory().begin() as db:
+            for r in db.scalars(select(Notice).where(Notice.key.in_(keys)).with_for_update()):
+                r.delivery = {**r.delivery, channel: receipt.status}
+
+
+async def tick():
+    now = datetime.now(UTC)
+    reminders(now)
+    try:
+        async with asyncio.timeout(45):
+            await sync()
+    except Exception:
+        with get_session_factory().begin() as db:
+            notice(
+                db,
+                "sync-error:" + now.date().isoformat(),
+                "Gmail sync failed. Check the connection in Settings.",
+            )
+    await deliver(now)

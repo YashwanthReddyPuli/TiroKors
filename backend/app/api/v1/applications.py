@@ -7,11 +7,14 @@ from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl
 from sqlalchemy import select
 
-from app.analytics import ApplicationAnalyticsRecord, compute_application_analytics
+from app.analytics import compute_application_analytics
+from app.analytics.exports import export_applications_csv, export_report_json
+from app.analytics.insights import DiscoveryAnalyticsRecord, compute_extended_insights
+from app.analytics.insights import ExtendedApplicationRecord as ApplicationAnalyticsRecord
 from app.approval.schemas import DocumentBundleRef, InternshipSnapshot
 from app.approval.service import evaluate_readiness
 from app.core.database import get_session_factory
@@ -114,6 +117,13 @@ def record(db, row, action, note=""):
     row.updated_at = datetime.now(UTC)
     row.revision += 1
     db.flush()
+    from app.communications.live import notice
+
+    notice(
+        db,
+        f"app:{row.id}:{row.revision}",
+        f"{row.packet['company']} · {row.status.replace('_', ' ')}",
+    )
     db.add(
         ApplicationEvent(
             application_id=row.id,
@@ -299,7 +309,7 @@ def update(uid: UUID, body: Change):
 
 
 @router.get("/analytics")
-def analytics():
+def analytics(format: Literal["summary", "csv", "json"] = "summary"):
     with get_session_factory()() as db:
         # Read each first milestone once. Later withdrawals retain actual application history.
         first = {}
@@ -333,6 +343,42 @@ def analytics():
                 )
             )
 
+        if format != "summary":
+            if format == "csv":
+                body = export_applications_csv(records)
+            else:
+                from app.models import Task
+
+                scores = {
+                    task.payload["opportunity_id"]: task.report["summary"]["score"]
+                    for task in db.scalars(
+                        select(Task)
+                        .where(Task.kind == "match", Task.status == "completed")
+                        .order_by(Task.created_at)
+                    )
+                    if task.report
+                }
+                listings = [
+                    DiscoveryAnalyticsRecord(
+                        opportunity_id=str(o.id),
+                        first_seen_at=o.first_seen_at,
+                        source_provider=o.details["source_provider"],
+                        role_category=o.details.get("role_category"),
+                        eligibility_status=o.details["eligibility_status"],
+                        match_score=scores.get(str(o.id)),
+                    )
+                    for o in db.scalars(select(Opportunity))
+                    if o.details
+                ]
+                body = export_report_json(compute_extended_insights(records, listings=listings))
+            return Response(
+                body,
+                media_type="text/csv" if format == "csv" else "application/json",
+                headers={
+                    "Cache-Control": "no-store",
+                    "Content-Disposition": f'attachment; filename="analytics.{format}"',
+                },
+            )
         now = datetime.now(UTC)
         return dict(
             summary=compute_application_analytics(records, now),

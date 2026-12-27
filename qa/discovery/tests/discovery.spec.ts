@@ -158,6 +158,10 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     const summary = sourcesJson.last_run;
     console.log("LIVE_DISCOVERY_SUMMARY:", JSON.stringify(summary));
 
+    const inbox = await (await page.request.get("/api/v1/opportunities")).json();
+    for (const row of inbox.items) {
+      if(row.source_provider !== "manual") console.log("PUBLIC_BOARD_MATCH",JSON.stringify([row.title,row.company,row.location,row.role_category]).slice(0,300));
+    }
     const enabledAtsSources = (sourcesJson.items || []).filter(
       (s: { enabled: boolean; provider: string }) => s.enabled && s.provider !== "manual",
     );

@@ -80,7 +80,11 @@ def verify_manifest(
     if not isinstance(artifacts, dict) or not artifacts:
         raise ValueError("Manifest contains no artifacts.")
 
+    if "postgres.dump" not in artifacts:
+        raise ValueError("Missing postgres.dump checksum")
     for rel, meta in artifacts.items():
+        if rel not in ("postgres.dump","documents.zip") or (backup_dir/rel).is_symlink():
+            raise ValueError("Unexpected artifact")
         if is_excluded_secret_filename(str(rel)):
             raise ValueError(f"Disallowed secret-like artifact in manifest: {rel}")
         target = backup_dir / str(rel)

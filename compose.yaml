@@ -25,6 +25,9 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: ${DATABASE_URL:?Configure DATABASE_URL in .env}
+      GMAIL_CLIENT_ID: ${GMAIL_CLIENT_ID:-}
+      GMAIL_CLIENT_SECRET: ${GMAIL_CLIENT_SECRET:-}
+      GMAIL_ENCRYPTION_KEY: ${GMAIL_ENCRYPTION_KEY:-}
       OWNER_TOKEN: ${OWNER_TOKEN:-}
     depends_on:
       migrate:
@@ -40,6 +43,15 @@ services:
     command: ["python", "-m", "app.discovery.worker"]
     environment:
       DATABASE_URL: ${DATABASE_URL:?Configure DATABASE_URL in .env}
+      GMAIL_CLIENT_ID: ${GMAIL_CLIENT_ID:-}
+      GMAIL_CLIENT_SECRET: ${GMAIL_CLIENT_SECRET:-}
+      GMAIL_ENCRYPTION_KEY: ${GMAIL_ENCRYPTION_KEY:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      OWNER_EMAIL: ${OWNER_EMAIL:-}
       AUTO_DISCOVERY: ${AUTO_DISCOVERY:-0}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
@@ -50,6 +62,16 @@ services:
       migrate:
         condition: service_completed_successfully
     restart: unless-stopped
+  mcp:
+    profiles: ["agents"]
+    build: ./backend
+    command: ["python", "-m", "app.mcp_server"]
+    stdin_open: true
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Configure DATABASE_URL in .env}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
   frontend:
     build: ./frontend
     ports:
