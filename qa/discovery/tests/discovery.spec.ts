@@ -144,6 +144,14 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { name: "Source health" })).toBeHidden();
 
+    // The wrapped toolbar must keep the entire popover clear of the sidebar.
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const filters = page.getByRole("button", { name: /More filters/ });
+    await filters.click();
+    const dialog = page.getByRole("dialog", { name: "More filters" });
+    await expect(dialog).toBeInViewport({ ratio: 0.99 });
+    await filters.click();
+
     // Mobile viewport check (no horizontal overflow)
     await page.setViewportSize({ width: 390, height: 844 });
     const overflow = await page.evaluate(

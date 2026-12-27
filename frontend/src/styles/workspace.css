@@ -335,13 +335,27 @@ button.kpi-cell:focus-visible {
   border-bottom: none;
 }
 /* Browse roles */
+.filter-popover-wrap {
+  margin-inline-start: auto;
+}
+.filter-popover {
+  max-height: 54dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .discover-toolbar {
+  container-type: inline-size;
   padding: 13px 24px;
   gap: 10px;
 }
 .toolbar-search {
   max-width: none;
   flex: 1 1 200px;
+}
+@container (max-width: 935px) {
+  .toolbar-search {
+    flex-basis: 100%;
+  }
 }
 .discover-split {
   grid-template-columns: clamp(352px, 31vw, 490px) minmax(0, 1fr);
