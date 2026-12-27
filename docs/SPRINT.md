@@ -25,3 +25,5 @@ Read AGENTS.md and assigned ticket. Inspect repo; work only own branch/path. Imp
 See the [integration audit](INTEGRATION.md) for the work included in draft PR #40, dependencies, duplicate implementations and remaining acceptance checks. TK-13 is on hold for owner approval.
 
 TK-14 in draft PR #42 builds on #41. Discovery uses India hiring evidence from #43, with 17 additional boards. Local resume ranking, tailored drafts and safety warnings are included. External provider checks and Windows validation remain open.
+
+TK-15 in #42 adapts the offline tests from [AGY’s audit](https://github.com/YashwanthReddyPuli/TiroKors/pull/44) into backend CI. Explicit foreign locations leave the review bucket. A work arrangement or time zone alone remains ambiguous. Repeat imports preserve distinct posting IDs. The live audit script stays separate from offline CI.

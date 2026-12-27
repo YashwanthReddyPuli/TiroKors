@@ -74,6 +74,8 @@ _NON_INDIA_RE = re.compile(
     r"united\s+states|u\.s\.a?\.?|usa|uk|united\s+kingdom|canada|germany|france|"
     r"us|pakistan|sindh|philippines|manila|bangladesh|indonesia|malaysia|uae|dubai|"
     r"singapore|australia|netherlands|ireland|switzerland|japan|brazil|mexico|"
+    r"qatar|doha|south\s+korea|seoul|romania|bucharest|dublin|honolulu|denver|"
+    r"portugal|lisbon|lisboa|porto|coimbra|braga|"
     r"denmark|serbia|poland|spain|italy|sweden|norway|finland|"
     r"san\s+francisco|new\s+york|seattle|austin|boston|london|berlin|paris|toronto|"
     r"belgrade|aarhus|amsterdam|washington|detroit|huntsville|vancouver|bellevue|"
@@ -81,7 +83,7 @@ _NON_INDIA_RE = re.compile(
     r")\b"
 )
 # Case-sensitive US state codes (e.g. ', CA', ', DC', ', MI', ', AL', ', NY', ', WA', ', TX')
-_US_STATE_CODE_RE = re.compile(r",\s*(?:CA|DC|MI|AL|NY|WA|TX|MA|IL|GA|NC|VA)\b")
+_US_STATE_CODE_RE = re.compile(r",\s*(?:CA|DC|MI|AL|NY|WA|TX|MA|IL|GA|NC|VA|CO|HI)\b")
 _BROAD_ELIGIBLE_RE = re.compile(r"(?i)\b(apac|asia[\s-]pacific|global|worldwide)\b")
 
 
