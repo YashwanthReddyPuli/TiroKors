@@ -1,3 +1,4 @@
+import { ResumeMatch } from "./ResumeTools";
 import { KeyboardEvent, useRef } from "react";
 import type {
   ConnectorHealth,
@@ -402,6 +403,7 @@ export function DiscoverView({
                 </div>
               </header>
 
+              {selected.id && <ResumeMatch key={selected.id} id={selected.id} />}
               {selected.eligibility_reason && (
                 <div className="eligibility-note">
                   <strong>Eligibility:</strong> {selected.eligibility_reason}

@@ -13,6 +13,7 @@ from app.api.v1.core import read_preferences
 from app.core.database import get_session_factory
 from app.core.queue import enqueue, run_once
 from app.discovery.service import DiscoveryService
+from app.matching import match_resume
 from app.models import Task
 
 
@@ -54,7 +55,7 @@ def main():
             if os.getenv("AUTO_DISCOVERY") == "1" and time.monotonic() >= check_due:
                 request_run(read_preferences().discovery_frequency_hours)
                 check_due = time.monotonic() + 60
-            run_once({"discovery": discover}, get_session_factory())
+            run_once({"discovery": discover, "match": match_resume}, get_session_factory())
         except Exception as exc:
             logging.error("Worker unavailable (%s)", type(exc).__name__)
         time.sleep(3)

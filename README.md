@@ -1,7 +1,7 @@
 # TiroKors
 Open-source, self-hosted AI/data internship command center for India. Discover, match, prepare, approve and track — with the human in control.
 
-The integration branch includes owner login, a discovery inbox, manual import, saved preferences and a PostgreSQL worker. AI matching, documents, application submission, communications and MCP remain separate work.
+The integration branch includes owner login, a discovery inbox, manual import, saved preferences and a PostgreSQL worker. Resume matching is available on feat/matching. Document tailoring UI, application submission, communications and MCP remain separate work.
 
 After signing in, use manual import or run discovery. Only enabled, verified boards in the source catalog are queried. Check Sources for failures and counts. A completed search may have zero matching internships. Set AUTO_DISCOVERY=1 to enable a search on initial startup and repeats at the saved interval. Scheduling defaults to off.
 
@@ -16,3 +16,11 @@ Open http://127.0.0.1:8080 (local only). API health is proxied at /api/v1/health
 See [agent instructions](AGENTS.md), [architecture](docs/architecture.md), [contracts](docs/CONTRACTS.md) and [72-hour sprint](docs/SPRINT.md). Agents work in isolated branches; no unattended application submission, fake results or unauthorized integration.
 ## License
 MIT — see LICENSE.
+
+## Resume matching
+
+Open Resumes to upload a readable PDF or DOCX (up to 10 MB). Each distinct file creates a snapshot. PostgreSQL stores extracted text, filename and digest without the original binary. Protect your database volume and backups. Remove deletes a snapshot and its match jobs from the active database.
+
+Select a listing in Discover, pick a resume and compare. Skill coverage counts recognized terms in the listing title and description found in the resume. The separate ATS estimate weights keyword coverage at 80 points and basic readability at up to 20. Neither estimates acceptance. No recognized skills means no score.
+
+Optional gap ranking requires a provider and model ID under Settings. Set the matching worker secret in .env (GEMINI_API_KEY, GROQ_API_KEY or OPENAI_API_KEY) and recreate the worker. Ollama uses host.docker.internal on port 11434 and requires a reachable local model. Keep the host service private. Each comparison defaults to local scoring. Opting in sends the selected model ID and recognized matched and missing skill names to the chosen endpoint. Provider errors leave the local score intact.

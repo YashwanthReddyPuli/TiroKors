@@ -1,3 +1,4 @@
+import { ResumeFiles } from "./components/ResumeTools";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   checkHealth, login, logout, session,
@@ -443,27 +444,7 @@ function Dashboard({onLogout}: {onLogout: () => void}) {
           </section>
         )}
 
-        {section === "resumes" && (
-          <section className="page" aria-label="Resumes">
-            <section className="panel">
-              <header className="panel-header">
-                <h2>Resumes & role matching</h2>
-                <span className="tag">Awaiting TK-06 / TK-08</span>
-              </header>
-              <div className="empty">
-                <span className="empty-mark" aria-hidden="true">
-                  ▧
-                </span>
-                <h3>Resume management is not connected yet</h3>
-                <p>
-                  Base resume upload, role-specific tailoring, and match scoring will appear here
-                  once the resume & matching backend endpoints (TK-06 / TK-08) are implemented.
-                </p>
-              </div>
-            </section>
-          </section>
-        )}
-
+        {section === "resumes" && <ResumeFiles />}
         {section === "settings" && (
           <section className="page" aria-label="Settings">
             <SettingsView apiOnline={health === "online"} />

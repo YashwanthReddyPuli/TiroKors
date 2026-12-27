@@ -5,6 +5,7 @@ from fastapi import Depends, FastAPI
 from app.api.v1.core import router as core_router
 from app.api.v1.discovery import router as discovery_router
 from app.api.v1.health import router as health_router
+from app.api.v1.resumes import router as resume_router
 from app.core.owner import require_owner
 from app.core.owner import router as owner_router
 
@@ -27,3 +28,4 @@ app.include_router(owner_router, prefix="/api/v1")
 app.include_router(core_router, prefix="/api/v1")
 
 app.include_router(discovery_router, prefix="/api/v1", dependencies=[Depends(require_owner)])
+app.include_router(resume_router, prefix="/api/v1", dependencies=[Depends(require_owner)])

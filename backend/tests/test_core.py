@@ -182,3 +182,50 @@ def test_discovery_flow(database, monkeypatch):
     result = client.get(f"tasks/{task}").json()
     assert result["status"] == "completed" and result["summary"]["sources_checked"] == 0
     assert client.get("sources").json()["last_run"] == result["summary"]
+
+
+def test_resume_flow(database):
+    from io import BytesIO
+
+    from docx import Document
+
+    from app.core.queue import run_once
+    from app.matching import match_resume
+
+    client = TestClient(app, base_url="http://testserver/api/v1/", headers={"X-TiroKors": "1"})
+    assert (
+        client.post("auth/login", headers={"Authorization": "Bearer " + database}).status_code
+        == 200
+    )
+    assert client.post("resumes", files={"file": ("bad.pdf", b"bad")}).status_code == 422
+    ids = []
+    for skill in ["Python", "PyTorch"]:
+        doc = Document()
+        doc.add_paragraph("Synthetic test resume with " + skill + " project")
+        buf = BytesIO()
+        doc.save(buf)
+        files = {"file": ("sample.docx", buf.getvalue())}
+        row = client.post("resumes", files=files).json()
+        assert row["skills"] == [skill]
+        ids.append(row["id"])
+        assert client.post("resumes", files=files).json()["id"] == row["id"]
+    assert len(set(ids)) == 2
+    assert "Synthetic test resume" not in client.get("resumes").text
+    opp = client.post(
+        "opportunities/import",
+        json=dict(
+            title="Data Science Intern",
+            company="Synthetic " + secrets.token_hex(8),
+            location="India",
+            description="Python and SQL",
+        ),
+    ).json()
+    task = client.post("opportunities/" + opp["id"] + "/match", json={"resume_id": ids[0]}).json()[
+        "task_id"
+    ]
+    assert run_once({"match": match_resume}, get_session_factory())
+    result = client.get("tasks/" + task).json()["summary"]
+    assert result["matched"] == ["Python"] and result["missing"] == ["SQL"]
+    assert client.delete("resumes/" + ids[0]).status_code == 200
+    assert client.get("tasks/" + task).status_code == 404
+    assert ids[1] in client.get("resumes").text

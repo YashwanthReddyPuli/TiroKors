@@ -84,5 +84,7 @@ def task_status(task_id: UUID):
             "attempts": task.attempts,
             "run_after": task.run_after,
             "error": task.error_summary,
-            "summary": (task.report or {}).get("summary") if task.kind == "discovery" else None,
+            "summary": (task.report or {}).get("summary")
+            if task.kind in ("discovery", "match")
+            else None,
         }
