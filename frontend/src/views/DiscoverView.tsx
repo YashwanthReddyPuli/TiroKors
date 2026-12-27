@@ -388,7 +388,7 @@ export function DiscoverView({
             placeholder={
               mode === "saved"
                 ? "Search saved roles…"
-                : "Search roles, companies, locations…"
+                : "Search by role, company or city…"
             }
             value={filters.q}
             onChange={(e) => onFiltersChange({ ...filters, q: e.target.value })}
@@ -458,7 +458,7 @@ export function DiscoverView({
             onClick={() => setMoreFiltersOpen((v) => !v)}
           >
             <SlidersHorizontal size={14} />
-            More filters
+            <span className="more-filters-label">More filters</span>
             {advancedCount > 0 && <span className="badge badge-accent">{advancedCount}</span>}
           </button>
 
@@ -584,7 +584,7 @@ export function DiscoverView({
                 ? "Loading listings..."
                 : `${visibleOpportunities.length}${visibleOpportunities.length !== total ? ` of ${total}` : ""} ${total === 1 ? "listing" : "listings"}`}
             </span>
-            <span>↑ ↓ Navigate · S Save</span>
+            <span className="listing-shortcuts">↑ ↓ Navigate · S Save</span>
           </div>
 
           {loading && visibleOpportunities.length === 0 ? (

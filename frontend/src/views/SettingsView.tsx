@@ -255,6 +255,16 @@ export function SettingsView({
         <PageSkeleton rows={4} />
       ) : (
         <div className="settings-shell">
+          <select
+            className="select settings-mobile-nav"
+            aria-label="Settings section"
+            value={tab}
+            onChange={(event) => setTab(event.target.value as SettingsTab)}
+          >
+            {SETTINGS_NAV.map((item) => (
+              <option key={item.id} value={item.id}>{item.label}</option>
+            ))}
+          </select>
           <nav className="settings-nav" aria-label="Settings sections">
             {SETTINGS_NAV.map((item) => {
               const Icon = item.icon;
@@ -453,7 +463,7 @@ export function SettingsView({
                   type="search"
                   className="input"
                   aria-label="Filter role categories"
-                  placeholder="Search across all 72 role categories..."
+                  placeholder="Search role categories…"
                   value={roleSearch}
                   onChange={(e) => setRoleSearch(e.target.value)}
                 />
@@ -524,7 +534,7 @@ export function SettingsView({
                     className="input"
                     value={custom}
                     onChange={(e) => setCustom(e.target.value)}
-                    placeholder="Example: Compiler tooling, XR developer"
+                    placeholder="Compiler tooling, XR developer"
                   />
                 </label>
 

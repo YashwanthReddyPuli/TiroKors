@@ -718,7 +718,23 @@ input[type="file"]::file-selector-button {
     min-height: 30px;
   }
 }
+.settings-mobile-nav {
+  display: none;
+}
 @media (max-width: 640px) {
+  .settings-mobile-nav {
+    display: block;
+    width: 100%;
+  }
+  .settings-nav,
+  .listing-shortcuts {
+    display: none;
+  }
+  .filter-popover {
+    max-width: calc(100vw - 24px);
+    max-height: 48dvh;
+    overflow-y: auto;
+  }
   .kpi-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -754,7 +770,10 @@ input[type="file"]::file-selector-button {
     width: 100%;
   }
   .discover-toolbar .seg-btn {
-    flex: 1;
+    flex: 1 auto;
+    white-space: nowrap;
+    padding-inline: 5px;
+    min-height: 32px;
   }
   .discover-toolbar .toolbar-select {
     flex: 1;
@@ -860,5 +879,18 @@ input[type="file"]::file-selector-button {
   }
   .view-resumes .upload-dropzone {
     padding: 16px;
+  }
+}
+@media (max-width: 380px) {
+  .more-filters-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .filter-popover-wrap > button {
+    min-width: 38px;
+    padding-inline: 8px;
   }
 }
