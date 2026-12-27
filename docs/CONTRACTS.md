@@ -37,3 +37,7 @@ Existing owner session and write-header rules apply under /api/v1.
 - GET /notifications returns configured, connected and items. Each notice includes message, at and per-channel delivery state.
 - POST /gmail/connect returns a consent URL. POST /gmail/finish receives state and code bound to the initiating session. POST /gmail/disconnect requests revocation. Read-only Gmail signals never mutate applications.
 - MCP is local stdio only. See [trusted client setup](INTEGRATION.md). No public MCP port or remote write API.
+
+## Discovery role and mode filters
+
+GET /api/v1/discovery/role-presets returns presets and groups as maps of labels to role names. PATCH /api/v1/preferences accepts roles as a list of individual names or custom title phrases. Supply work_modes as a list of remote, hybrid and onsite. The UI maps online to remote. Selecting all three includes unspecified modes. A subset requires an explicit matching mode. GET /api/v1/opportunities accepts one role name or group:<family> and an optional work_mode including unknown. URL-encode punctuation such as +, # and &. Existing imports remain searchable without re-importing.

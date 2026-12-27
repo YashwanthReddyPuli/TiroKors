@@ -1,5 +1,5 @@
 # TiroKors architecture
-Single-owner, India-focused AI and data internship automation. Python/FastAPI, React/TypeScript/Vite, PostgreSQL, Docker Compose. MIT. UI is an inbox-first productivity tool with Discover, Applications, Resumes and Settings, source freshness and clear empty/error states.
+Single-owner, India-focused CS and quant internship automation. Python/FastAPI, React/TypeScript/Vite, PostgreSQL, Docker Compose. MIT. UI is an inbox-first productivity tool with Discover, Applications, Resumes and Settings, source freshness and clear empty/error states.
 
 ```mermaid
 flowchart TD

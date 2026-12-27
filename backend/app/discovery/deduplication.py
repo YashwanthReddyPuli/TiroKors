@@ -98,6 +98,13 @@ def deduplicate_opportunities(
             item.id = target.id
             by_source_ext[src_key] = match_idx
             target.last_seen_at = item.last_seen_at or target.last_seen_at
+            # An updated post can correct an old city-only on-site assumption.
+            if item.source_provider != "manual" and src_key == (
+                target.source_provider, target.source_key, target.external_id
+            ):
+                target.work_mode = item.work_mode
+                if item.title == target.title and item.role_category:
+                    target.role_category = item.role_category
             if not target.description and item.description:
                 target.description = item.description
             if target.stipend_min is None and item.stipend_min is not None:

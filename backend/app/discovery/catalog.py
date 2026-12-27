@@ -22,6 +22,7 @@ SOFTWARE = {
         "web intern",
         "web applications",
         "react developer",
+        "react engineer",
         "react.js",
         "reactjs",
         "react intern",
@@ -52,8 +53,7 @@ SOFTWARE = {
         "coding intern",
         "programming intern",
         "software design",
-        "developer internship",
-        "developer intern",
+        "developer trainee",
         "member of technical staff",
     ),
 }

@@ -3,7 +3,7 @@
 ## Discovery Workflow
 ```mermaid
 flowchart LR
-  S["Verified ATS Boards"] --> F["Internship & AI/Data Filters"]
+  S["Verified ATS Boards"] --> F["Internship and role filters"]
   M["Manual import"] --> E
   F --> E["India Eligibility Check"]
   E --> D["Deduplicate & Save"]
@@ -28,9 +28,22 @@ For postings from unsupported portals:
 2. Fill **Role title \***, **Company \***, **Location**, **Application URL** (optional), and **Description**.
 3. Click **Import listing**. Repeat imports of the same listing are deduplicated.
 
-## How automatic screening works
+## Choose what to discover
 
-A target role must match the title. The default list covers AI, ML, data science, data analytics, agentic AI and generative AI. Add a custom job phrase under Target roles to broaden the search. A general software role with AI only in the description can be missed. Exclusions also check the description.
+New profiles start with **All CS + Quant**. Existing profiles keep their saved roles. To broaden an existing search, open **Settings**, choose **All CS + Quant**, save preferences, then run discovery again.
+
+- Choose **AI & Data** or **Quant only** for a narrower preset. Each preset replaces the current role selection. Add any custom phrases afterwards.
+- Open **Customize roles** to select individual roles or whole groups. For example, clear roles, select the Cybersecurity group and add IoT and Firmware under Systems & Emerging Tech.
+- Choose one or more work modes. Remote includes online and work from home. Hybrid and on-site are separate. With all three selected, listings without a stated mode are included. A city alone is insufficient evidence of on-site work. Old items can retain earlier labels.
+- Save preferences. Active searches use the preferences read when the worker started that search.
+
+## Filter existing listings
+
+On **Discover**, use **All roles** to select one group or one role, then combine it with **Work mode**, text search and source. For example, select **IoT** and **Remote / online**. Choose **Unspecified** to review opportunities without a known mode. Clear filters to see the inbox again. These controls do not fetch new listings.
+
+A listing has one primary label but can appear under several filters. An IoT Firmware Intern title matches IoT and Firmware. Custom phrases and built-in aliases use title evidence, so unusual job titles can be missed. A company profile mentioning AI alone cannot qualify a job for AI search.
+
+## Eligibility and pay
 
 Listings need India evidence or explicit worldwide eligibility. Ambiguous remote listings stay out. Leave **India** in preferred locations to consider all eligible cities. Remove it to narrow to the cities listed. Include keywords match any one term. Required skills must all occur. Preferred skills do not exclude listings.
 

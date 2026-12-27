@@ -173,3 +173,16 @@ def test_remote_aliases_hybrid_and_unknown():
         assert bool(screen.preference_rejection(row, {"work_modes": ["remote"]})) == (
             expected != "remote"
         )
+
+
+def test_updated_board_work_mode_preserves_saved_status():
+    from app.discovery.deduplication import deduplicate_opportunities
+
+    saved = sample()
+    saved.source_provider = "lever"
+    saved.work_mode = "onsite"
+    saved.listing_status = "saved"
+    latest = saved.model_copy(update={"work_mode": "remote", "listing_status": "active"})
+    results, _, _, _ = deduplicate_opportunities([saved], [latest])
+    assert results[0].listing_status == "saved"
+    assert results[0].work_mode == "remote"

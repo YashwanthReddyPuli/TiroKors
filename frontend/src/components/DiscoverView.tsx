@@ -38,6 +38,8 @@ interface DiscoverViewProps {
   runningDiscovery: boolean;
 }
 
+const modeLabels = {remote: "Remote / online", hybrid: "Hybrid", onsite: "On-site", unknown: "Unspecified"};
+
 const statusTabs: { value: string; label: string }[] = [
   { value: "", label: "All" },
   { value: "active", label: "Active" },
@@ -341,7 +343,7 @@ export function DiscoverView({
                       {opp.location ? ` · ${opp.location}` : ""}
                     </div>
                     <div className="opp-badges">
-                      <span className={`pill mode-${opp.work_mode}`}>{opp.work_mode}</span>
+                      <span className={`pill mode-${opp.work_mode}`}>{modeLabels[opp.work_mode]}</span>
                       <span className={`pill elig-${opp.eligibility_status}`}>
                         {eligibilityLabels[opp.eligibility_status]}
                       </span>
@@ -373,7 +375,7 @@ export function DiscoverView({
                     <span className={`pill elig-${selected.eligibility_status}`}>
                       {eligibilityLabels[selected.eligibility_status]}
                     </span>
-                    <span className={`pill mode-${selected.work_mode}`}>{selected.work_mode}</span>
+                    <span className={`pill mode-${selected.work_mode}`}>{modeLabels[selected.work_mode]}</span>
                     <span className={`pill status-${selected.listing_status}`}>
                       {selected.listing_status}
                     </span>

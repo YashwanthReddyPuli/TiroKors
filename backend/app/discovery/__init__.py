@@ -1,4 +1,4 @@
-"""India-focused AI and data internship discovery engine."""
+"""India-focused CS and quant internship discovery engine."""
 
 from app.discovery.schemas import (
     ConnectorHealth,
