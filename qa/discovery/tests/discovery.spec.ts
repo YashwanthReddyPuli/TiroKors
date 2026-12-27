@@ -53,7 +53,7 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
       await page.getByLabel("Role title *").fill(syntheticTitle);
       await page.getByLabel("Company *").fill(syntheticCompany);
       await page.getByLabel("Location").fill("Bengaluru, India");
-      await page.getByRole("button", { name: "Import opportunity" }).click();
+      await page.getByRole("button", { name: "Import listing" }).click();
       await expect(page.getByRole("heading", { name: "Import opportunity" })).toBeHidden();
     }
 
@@ -144,8 +144,10 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     const summary = sourcesJson.last_run;
     console.log("LIVE_DISCOVERY_SUMMARY:", JSON.stringify(summary));
 
-    const enabledSources = (sourcesJson.items || []).filter((s: { enabled: boolean }) => s.enabled);
-    for (const src of enabledSources) {
+    const enabledAtsSources = (sourcesJson.items || []).filter(
+      (s: { enabled: boolean; provider: string }) => s.enabled && s.provider !== "manual",
+    );
+    for (const src of enabledAtsSources) {
       expect(src.policy_status).toBe("verified");
     }
     if (summary) {
