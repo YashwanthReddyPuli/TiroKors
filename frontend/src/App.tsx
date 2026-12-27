@@ -90,11 +90,23 @@ const initialFilters: OpportunityFilters = {
     posted_window: "all",
   };
 
-function currentSection(): SectionId {
-  const candidate = window.location.hash.slice(1).toLowerCase();
-  return ALL_SECTIONS.some((item) => item.id === candidate)
+function parseHash(): { section: SectionId; subRoute: string } {
+  const raw = window.location.hash.replace(/^#/, "").trim();
+  const [head = "", ...rest] = raw.split("/");
+  const candidate = head.toLowerCase();
+  const section = ALL_SECTIONS.some((item) => item.id === candidate)
     ? (candidate as SectionId)
     : "discover";
+  return { section, subRoute: rest.join("/").toLowerCase() };
+}
+
+function currentSection(): SectionId {
+  return parseHash().section;
+}
+
+function currentSettingsSubRoute(): string | undefined {
+  const parsed = parseHash();
+  return parsed.section === "settings" && parsed.subRoute ? parsed.subRoute : undefined;
 }
 
 function initialThemePreference(): ThemePreference {
@@ -104,7 +116,7 @@ function initialThemePreference(): ThemePreference {
   } catch {
     // Ignore storage errors.
   }
-  return "system";
+  return "light";
 }
 
 function resolveTheme(pref: ThemePreference): "dark" | "light" {
@@ -176,6 +188,7 @@ export default function App() {
 
 function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
   const [section, setSection] = useState<SectionId>(currentSection);
+  const [settingsSubRoute, setSettingsSubRoute] = useState<string | undefined>(currentSettingsSubRoute);
   const [themePref, setThemePref] = useState<ThemePreference>(initialThemePreference);
   const [resolvedTheme, setResolvedTheme] = useState<"dark" | "light">(() =>
     resolveTheme(initialThemePreference()),
@@ -276,19 +289,25 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
     }
   }, [sidebarCollapsed, resolvedTheme]);
 
-  const navigate = useCallback((next: SectionId) => {
-    if (window.location.hash.slice(1).toLowerCase() !== next) {
-      window.location.hash = next;
+  const navigate = useCallback((next: SectionId, subRoute?: string) => {
+    const targetHash = subRoute ? `${next}/${subRoute}` : next;
+    if (window.location.hash.slice(1).toLowerCase() !== targetHash) {
+      window.location.hash = targetHash;
     } else {
       setSection(next);
+      setSettingsSubRoute(next === "settings" ? subRoute : undefined);
     }
     setMobileNavOpen(false);
   }, []);
 
   useEffect(() => {
     const onHashChange = () => {
-      if (currentSection() !== "discover") setOpenDetail(false);
-      setSection(currentSection());
+      const parsed = parseHash();
+      if (parsed.section !== "discover") setOpenDetail(false);
+      setSection(parsed.section);
+      setSettingsSubRoute(
+        parsed.section === "settings" && parsed.subRoute ? parsed.subRoute : undefined,
+      );
       setMobileNavOpen(false);
       requestAnimationFrame(() => { headingRef.current?.focus(); document.getElementById("main-content")?.scrollTo(0,0); });
     };
@@ -908,6 +927,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
           {section === "settings" && (
             <SettingsView
               apiOnline={apiOnline}
+              requestedTab={settingsSubRoute}
               themePreference={themePref}
               onChangeTheme={setThemePref}
               onToast={pushToast}

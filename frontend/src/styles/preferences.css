@@ -1,26 +1,11 @@
-/* Settings use the same layout in both palettes. */
+/* Settings use the same workspace palette and layout across themes. */
 .view-settings {
   --pref-accent: var(--accent);
-  --pref-tint: var(--accent-soft);
+  --pref-tint: var(--surface-selected);
+  --pref-focus: var(--accent-soft);
   --pref-canvas: var(--bg);
   --pref-rule: var(--border);
   background: var(--pref-canvas);
-}
-[data-theme="light"] .view-settings {
-  --pref-accent: #236747;
-  --pref-tint: #e3f1e8;
-  --pref-canvas: #faf9f5;
-  --pref-rule: #e4e6dd;
-  --text-primary: #23342b;
-  --text-secondary: #4e6056;
-  --text-muted: #5c6c62;
-  --accent: var(--pref-accent);
-  --accent-hover: #185438;
-  --accent-soft: var(--pref-tint);
-  --border: var(--pref-rule);
-  --sidebar: #f4f5ef;
-  --surface-hover: #edf1eb;
-  color: var(--text-primary);
 }
 .preferences {
   container-type: inline-size;
@@ -78,8 +63,8 @@
   padding: clamp(20px, 3.2cqw, 35px);
   gap: 22px;
   box-shadow:
-    0 5px 18px #21332306,
-    0 1px 4px #17231504;
+    0 5px 18px #1118270a,
+    0 1px 4px #11182708;
 }
 .settings-content h3 {
   font-size: 18px;
@@ -118,7 +103,7 @@
 .preferences :is(.input, .select):focus,
 .preference-list:focus-within {
   border-color: var(--pref-accent);
-  box-shadow: 0 0 0 3px var(--pref-tint);
+  box-shadow: 0 0 0 3px var(--pref-focus);
 }
 .theme-options,
 .provider-options,
@@ -165,17 +150,32 @@
   aspect-ratio: 1.85;
   width: 100%;
   border-radius: 13px;
-  border: 1px solid #a2a69f52;
+  border: 1px solid var(--border);
   padding: 6%;
-  background: #f7fafc;
-  --bar: #3871db;
+  background: #f5f8fc;
+  --bar: #245ce3;
+  overflow: hidden;
+  isolation: isolate;
+}
+.theme-sample > * {
+  position: relative;
+  z-index: 1;
 }
 .theme-sample.dark {
   background: #141c30;
   --bar: #b4a1ff;
 }
 .theme-sample.system {
-  background: linear-gradient(114deg, #f7fafc 50%, #141c30 50%);
+  background: #f5f8fc;
+}
+.theme-sample.system::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #141c30;
+  clip-path: polygon(58% 0, 100% 0, 100% 100%, 42% 100%);
+  z-index: 0;
+  pointer-events: none;
 }
 .theme-options [aria-pressed="true"] .theme-sample {
   outline: 2px solid var(--pref-accent);
