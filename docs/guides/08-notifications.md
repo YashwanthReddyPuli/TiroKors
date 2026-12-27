@@ -1,12 +1,9 @@
-# 08 — Notifications & Reminders (Opt-In Defaults)
+# Owner alerts
 
-All external notification channels (**Telegram** and **SMTP Email**) default to **disabled** (`false`).
+Check Settings → Notifications → Recent updates for local notices. External channels are optional and send update counts to the configured owner. They can generate real messages when enabled.
 
-## Current Status
-- **In-app / Preferences:** Saved in `Preferences` (`telegram: false`, `email: false`, `digest: true`).
-- **Telegram Bot API & SMTP Adapters:** Standalone & awaiting scheduler integration (PR #18 & PR #31).
+- For Telegram, set `TELEGRAM_BOT_TOKEN` and your private `TELEGRAM_CHAT_ID` in .env.
+- For email, set `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `OWNER_EMAIL`. Use a provider supporting implicit TLS on port 465.
+- Recreate the worker with `docker compose up -d --wait worker`. Enable only the desired channels in Settings and save.
 
-## Configuration Variables (When Integrated)
-- **Telegram:** `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (owner alerts only; never contacts recruiters).
-- **SMTP Email:** `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TO` (owner alerts only).
-- **Quiet Hours:** Configured in `Asia/Kolkata` (IST) so overnight alerts are suppressed.
+Delivery checks run roughly every five minutes while idle. Quiet hours run from 22:00 to 07:00 IST. Digest mode checks during the 09:00 hour, once per channel per day, for notices from the previous 24 hours. A stopped worker may miss that window. Check the dashboard for delivery status. Unknown outcomes are never retried automatically. Live delivery is pending validation.

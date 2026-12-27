@@ -456,4 +456,7 @@ def get_full_source_catalog() -> list[SourceCapability]:
     for board in to_source_capabilities():
         if board.enabled and board.policy_status == "verified":
             boards[(board.provider, board.external_key.casefold())] = board
-    return [*boards.values(), *INVESTIGATED_PORTAL_CATALOG]
+    # A verified replacement token supersedes a stale probe for the same employer.
+    names = {b.display_name.casefold() for b in boards.values() if b.enabled}
+    visible = [b for b in boards.values() if b.enabled or b.display_name.casefold() not in names]
+    return [*visible, *INVESTIGATED_PORTAL_CATALOG]

@@ -63,8 +63,18 @@ class EncryptedStore:
                 db.delete(row)
 
 
-def gateway():
+def configured():
     if not all(os.getenv(k) for k in GMAIL):
+        return False
+    try:
+        Fernet(os.environ["GMAIL_ENCRYPTION_KEY"])
+    except (ValueError, TypeError):
+        return False
+    return True
+
+
+def gateway():
+    if not configured():
         raise HTTPException(503, "Gmail is not configured")
     return GmailOAuthAdapter(
         client_id=os.environ[GMAIL[0]],
@@ -171,7 +181,7 @@ async def sync():
 def inbox():
     with get_session_factory()() as db:
         return dict(
-            configured=all(os.getenv(k) for k in GMAIL),
+            configured=configured(),
             connected=db.get(MailConnection, 1) is not None,
             items=[
                 dict(message=n.message, at=n.created_at, delivery=n.delivery)

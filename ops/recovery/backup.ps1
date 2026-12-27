@@ -48,23 +48,24 @@ if ($DocumentsDir -and (Test-Path $DocumentsDir)) {
     Remove-Item -Path $TempStage -Recurse -Force
 }
 
-$PyScript = @"
+$PyScript = @'
 from pathlib import Path
-import json
-from verify_manifest import build_manifest
+import json, sys
+sys.path.insert(0, sys.argv[1])
+from verify_manifest import build_manifest, verify_manifest
+root = Path(sys.argv[2])
 m = build_manifest(
-    backup_dir=Path(r'$BackupDir'),
-    project_name='$ComposeProject',
-    alembic_revision='$AlembicRev',
-    db_dump_file='$DumpName',
-    docs_archive_file=$(if ($DocsArchive) { "'$DocsArchive'" } else { "None" }),
+    backup_dir=root,
+    project_name=sys.argv[3],
+    alembic_revision=sys.argv[4],
+    db_dump_file="postgres.dump",
+    docs_archive_file="documents.zip" if sys.argv[5] == "yes" else None,
 )
-Path(r'$BackupDir\manifest.json').write_text(json.dumps(m, indent=2), encoding='utf-8')
-"@
-
-Push-Location $PSScriptRoot
-python -c $PyScript
-Pop-Location
-if ($LASTEXITCODE -ne 0) { throw "Failed to write manifest.json" }
-
+path = root / "manifest.json"
+path.write_text(json.dumps(m, indent=2), encoding="utf-8")
+verify_manifest(path)
+'@
+$IncludeDocs = if ($DocsArchive) { "yes" } else { "no" }
+python -c $PyScript $PSScriptRoot $BackupDir $ComposeProject $AlembicRev $IncludeDocs
+if ($LASTEXITCODE -ne 0) { throw "Failed to create or verify manifest.json" }
 Write-Host "Backup completed and verified at $BackupDir"

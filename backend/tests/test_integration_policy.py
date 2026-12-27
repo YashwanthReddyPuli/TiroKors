@@ -24,7 +24,7 @@ def sample(location="Bengaluru, IN", title="AI/ML Intern"):
 def test_catalog_and_access():
     boards = [s for s in get_full_source_catalog() if s.enabled and s.provider != "manual"]
     assert all(s.policy_status == "verified" for s in boards)
-    assert len({(s.provider, s.external_key.casefold()) for s in boards}) == len(boards) >= 36
+    assert len({(s.provider, s.external_key.casefold()) for s in boards}) == len(boards) >= 54
     client = TestClient(app)
     for path in ("notifications", "analytics?format=csv", "opportunities/x/materials/y"):
         assert client.get("/api/v1/" + path).status_code == 401
@@ -103,3 +103,16 @@ def test_duration_and_guaranteed_stipend():
     row.internship_duration = "3 months"
     assert not screen.preference_rejection(row, {"duration_months": [3]})
     assert screen.preference_rejection(row, {"duration_months": [6]}) == "duration"
+
+
+def test_specific_labels_override_ai_fallback():
+    roles = {"Artificial Intelligence": ["ai"], "Agentic AI": ["agentic"]}
+    assert screen.role(sample(title="Agentic AI Intern"), roles, []) == "Agentic AI"
+
+
+def test_invalid_gmail_key_is_unconfigured(monkeypatch):
+    from app.communications import live
+
+    for name in live.GMAIL:
+        monkeypatch.setenv(name, "invalid")
+    assert not live.configured()

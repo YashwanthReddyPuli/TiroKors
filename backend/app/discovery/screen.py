@@ -29,11 +29,13 @@ def role(item, categories, excluded):
     # A company overview can mention AI in every vacancy. Require title evidence.
     title = re.sub(r"[-_]+", " ", item.title.casefold())
     title = re.sub(r"\bai\s*(?:/|&|and)?\s*ml\b", "ai/ml", title)
-    for text in dict.fromkeys((item.title.casefold(), title)):
-        for category, keywords in terms.items():
+    # Prefer a specific label (e.g. Agentic AI) to a generic AI hit.
+    for category in sorted(terms, key=lambda key: key.casefold() == "artificial intelligence"):
+        keywords = terms[category]
+        for text in dict.fromkeys((item.title.casefold(), title)):
             for term in keywords:
                 term = term.casefold().strip()
-                if not term or term == "agents":
+                if not term:
                     continue
                 suffix = (
                     ""

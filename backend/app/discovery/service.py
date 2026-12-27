@@ -250,13 +250,10 @@ class DiscoveryService:
             known = {name.lower(): list(terms) for name, terms in DEFAULT_ROLE_CATEGORIES.items()}
             for name, terms in CORE_ROLE_KEYWORDS.items():
                 known[name.lower()] = list(terms)
-            known["machine learning"].extend(["ml", "mlops", "deep learning"])
-            known["artificial intelligence"].append("ai")
+            known["machine learning"].extend(["mlops", "deep learning"])
+            known["artificial intelligence"].extend(["llm", "computer vision", "nlp"])
+            known["ai research"] = ["ai research", "ml research", "machine learning research"]
             custom_categories = {role: known.get(role.lower(), [role]) for role in prefs["roles"]}
-            if "Artificial Intelligence" in custom_categories:
-                custom_categories["Artificial Intelligence"].extend(
-                    ["ai engineer", "applied ai", "ai research", "llm", "computer vision", "nlp"]
-                )
         targets = [
             s
             for s in self.catalog

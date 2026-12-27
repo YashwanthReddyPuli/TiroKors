@@ -1,7 +1,7 @@
 # TiroKors
 Open-source, self-hosted AI/data internship command center for India. Discover, match, prepare, approve and track — with the human in control.
 
-The integration branch includes owner login, a discovery inbox, manual import, saved preferences and a PostgreSQL worker. Resume matching and the manual application tracker are available on feat/applications. Document tailoring UI, automated submission, communications and MCP remain separate work.
+Use the **integration/india-rc** branch for the [draft integration](docs/INTEGRATION.md). It includes the discovery dashboard, resume comparison, tailored downloads, application review, interview tracking, analytics exports, optional alerts and a local read-only MCP server. This branch is under review. Submission stays manual.
 
 After signing in, use manual import or run discovery. Only enabled, verified boards in the source catalog are queried. Check Sources for failures and counts. A completed search may have zero matching internships. Set AUTO_DISCOVERY=1 to enable a search on initial startup and repeats at the saved interval. Scheduling defaults to off.
 
@@ -9,7 +9,7 @@ After signing in, use manual import or run discovery. Only enabled, verified boa
 Prerequisites: Git, Docker with Compose v2. Copy `.env.example` to `.env` and set a unique long PostgreSQL password and matching URL-encoded DATABASE_URL. Never commit .env.
 Set OWNER_TOKEN in .env to a random secret generated with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Login stays disabled without it. See docs/CONTRACTS.md for the API and session flow.
 ```sh
-docker compose up --build
+docker compose up --build --wait
 ```
 Open http://127.0.0.1:8080 (local only). API health is proxied at /api/v1/health. Database health and one-shot migrations gate backend start. Run `docker compose logs` for diagnosis and `docker compose down` to stop (preserves DB volume). No port exposed for DB. Do not expose foundation to public network.
 ## Development
@@ -29,4 +29,4 @@ Optional gap ranking requires a provider and model ID under Settings. Set the ma
 
 Open a listing in Discover, choose Prepare application and select a resume. Verify the HTTPS destination and add an optional cover letter. In Applications, review and approve the exact packet. Editing the draft cancels its approval. Submit manually on the official site and record the outcome separately. TiroKors does not transmit the packet. An uncertain outcome needs a verification note before resolution.
 
-Use the board or list to track interviews, offers and follow-ups. Enter times in IST. Due reminders appear on the board. Email and Telegram alerts are separate work. Removing a resume deletes its extracted text and match jobs. An existing application retains its cover letter, destination, filename, version ID, digest and event history.
+Use the board or list to track interviews, offers and follow-ups. Enter times in IST. Due reminders appear on the board. Configure optional [owner alerts](docs/guides/08-notifications.md) under Settings. Removing a resume deletes its extracted text and match jobs. An existing application retains its cover letter, destination, filename, version ID, digest and event history.

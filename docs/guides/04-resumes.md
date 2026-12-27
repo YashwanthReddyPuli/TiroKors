@@ -14,6 +14,7 @@
 2. In the right-hand detail panel, choose a resume version and click **Compare** (local deterministic keyword & ATS heuristic) or optionally enable AI comparison if a provider is configured.
 3. Review **Matched skills**, **Missing skills**, and **Heuristic ATS estimate** (estimates do not guarantee ATS outcomes).
 
-## Resume Tailoring & PDF/DOCX Export Status
-- **Implemented in integrated branch (`feat/applications`):** Uploading, listing, deleting, and local/AI matching.
-- **Standalone & awaiting integration (TK-07, PR #16 / #29):** Automated tailored resume PDF/DOCX generation, before/after diffs, and cover letter drafting.
+## Tailored downloads
+Choose a listing and a resume in Discover. Expand **Review tailored resume and drafts**. Check the text, changes, quality warnings, cover letter and recruiter draft. Local tailoring prioritizes existing evidence. The extracted text can lose layout or section boundaries, so compare against the original.
+
+When available, download a PDF or DOCX. To approve the revised version, upload it as a new resume and select it in the application draft. A download alone never changes the approved packet. Sending drafts remains manual.

@@ -9,5 +9,5 @@ The **Applications** tracker displays live statistics computed from your recorde
 > [!NOTE]
 > When fewer than 5 applications have been submitted, percentages fluctuate sharply. Treat small-sample rates cautiously.
 
-## Standalone & Awaiting Integration (PR #32)
-Extended discovery trends, match score distributions, response-time histograms, and formula-safe CSV/JSON exports are implemented in `backend/app/analytics/insights.py` and `exports.py`.
+## Export
+Use the application tracker to download CSV or JSON. The authenticated endpoint accepts `GET /api/v1/analytics?format=csv` or `?format=json`. Treat exports as private. Discovery and match insights reflect the data retained locally.

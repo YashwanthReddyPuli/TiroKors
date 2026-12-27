@@ -22,4 +22,4 @@ P0 all core workflow including configurable providers and honest unconnected int
 ## Agent handoff prompt
 Read AGENTS.md and assigned ticket. Inspect repo; work only own branch/path. Implement original, functional code with tests and real evidence. Update issue with branch, commit, tests, blockers. Do not merge or publish without lead/owner approval. Do not access credentials or execute real applications.
 ## Integration status
-TK-05 combines TK-02, TK-03 and TK-04 on test/discovery. Dashboard login, manual import, lifecycle changes and scheduled searches are wired. Review CI and live source evidence before release. TK-07 and TK-09 are separate PRs awaiting integration.
+See the [integration audit](INTEGRATION.md) for the work included in draft PR #40, dependencies, duplicate implementations and remaining acceptance checks. TK-13 is on hold for owner approval.

@@ -15,12 +15,10 @@ param(
 $ErrorActionPreference = "Stop"
 $ManifestPath = Join-Path $BackupDir "manifest.json"
 
-Push-Location $PSScriptRoot
-$VerifyArgs = @("verify_manifest.py", $ManifestPath)
+$VerifyArgs = @((Join-Path $PSScriptRoot "verify_manifest.py"), $ManifestPath)
 if ($ExpectedAlembic) { $VerifyArgs += @("--expected-alembic", $ExpectedAlembic) }
 python @VerifyArgs
 $VerifyExit = $LASTEXITCODE
-Pop-Location
 if ($VerifyExit -ne 0) { throw "Backup integrity or version verification failed." }
 
 $RequiredToken = "RESTORE-$TargetComposeProject"
@@ -45,9 +43,13 @@ if ($AllowOverwrite -and $ConfirmToken -ne $RequiredToken) {
 $DumpPath = Join-Path $BackupDir "postgres.dump"
 & docker @ComposeArgs cp $DumpPath db:/tmp/tirokors-restore.dump
 if ($LASTEXITCODE -ne 0) { throw "Cannot stage dump" }
+try {
 & docker @ComposeArgs exec -T db pg_restore -U $DbUser -d $DbName --single-transaction --clean --if-exists --no-owner --no-acl /tmp/tirokors-restore.dump
 if ($LASTEXITCODE -ne 0) { throw "pg_restore failed with exit code $LASTEXITCODE" }
 
-& docker @ComposeArgs exec -T db rm -f /tmp/tirokors-restore.dump
+} finally {
+    & docker @ComposeArgs exec -T db rm -f /tmp/tirokors-restore.dump
+}
 Write-Host "Post-restore verification counts:"
 & docker @ComposeArgs exec -T db psql -U $DbUser -d $DbName -c "SELECT 'opportunities' AS tbl, count(*) FROM opportunities UNION ALL SELECT 'resumes', count(*) FROM resumes UNION ALL SELECT 'applications', count(*) FROM applications;"
+if ($LASTEXITCODE -ne 0) { throw "Post-restore verification failed" }

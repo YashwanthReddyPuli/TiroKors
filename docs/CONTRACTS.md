@@ -13,7 +13,7 @@ UTC timestamps internally, Asia/Kolkata display; currency INR by default, stipen
 ## TK-02 integration
 Set OWNER_TOKEN to a randomly generated secret in the local .env (32+ bytes). No default. Use POST /api/v1/auth/login with Authorization: Bearer <token> from an owner-entered field. Clear the field immediately. Never persist it in browser storage. A successful login sets a revocable 12-hour HttpOnly SameSite=Strict cookie. GET /api/v1/auth/session checks login. POST /api/v1/auth/logout revokes the session. Send X-TiroKors: 1 on all authenticated writes including logout. Use same-origin requests. Local loopback only.
 
-GET/PATCH /api/v1/preferences returns the full Preferences schema. Partial nested notification updates preserve siblings. GET /api/v1/tasks/{uuid} excludes job payloads. When registering discovery, use dependencies=[Depends(require_owner)] from app.core.owner on its router. Inject read_preferences().model_dump() into discovery. Use app.core.queue in short get_session_factory().begin() transactions. Enqueue with a stable idempotency key, claim matching kinds, then commit before processing. Pass the original task ID and attempt number to transition. Heartbeat before five minutes. On lost lease, stop. Retry only idempotent operations. No external side effects on automatic retries. TK-05 registers the discovery handler. POST /api/v1/discovery/runs returns 202 with task_id and reuses any active search. Poll GET /api/v1/tasks/{task_id} until completed or failed. Completed discovery tasks include summary. GET /api/v1/sources returns the latest completed report. AUTO_DISCOVERY=1 enables scheduled runs. Roles, excluded keywords and the INR floor affect new searches. Additional matching preferences remain stored for future use.
+GET/PATCH /api/v1/preferences returns the full Preferences schema. Partial nested notification updates preserve siblings. GET /api/v1/tasks/{uuid} excludes job payloads. When registering discovery, use dependencies=[Depends(require_owner)] from app.core.owner on its router. Inject read_preferences().model_dump() into discovery. Use app.core.queue in short get_session_factory().begin() transactions. Enqueue with a stable idempotency key, claim matching kinds, then commit before processing. Pass the original task ID and attempt number to transition. Heartbeat before five minutes. On lost lease, stop. Retry only idempotent operations. No external side effects on automatic retries. TK-05 registers the discovery handler. POST /api/v1/discovery/runs returns 202 with task_id and reuses any active search. Poll GET /api/v1/tasks/{task_id} until completed or failed. Completed discovery tasks include summary. GET /api/v1/sources returns the latest completed report. AUTO_DISCOVERY=1 enables scheduled runs. See the [screening policy](guides/03-discovery.md). Summary rejection_counts reports why postings were skipped.
 
 ## TK-06
 
@@ -25,5 +25,15 @@ All routes are owner-only under /api/v1. GET /applications returns the board. PO
 
 PATCH /applications/{id} requires revision with optional status from transitions, note, interview_at and follow_up_at. Times require UTC offsets. Use null to clear dates. Resolving needs_review requires a note. GET /applications/{id}/history returns newest events first. GET /analytics returns total, by_status and ID lists due and upcoming. A 409 requires refreshing or resolving the conflict. Do not replay writes automatically.
 
-The production workflow uses PostgreSQL rows and the readiness evaluator from the standalone approval module. The module's in-memory service is not the persistence layer. Question population and tailored document generation are not wired into this UI.
+The production workflow uses PostgreSQL rows and the readiness evaluator from the standalone approval module. The module's in-memory service is not the persistence layer. Question population remains separate. Tailored downloads are independent of the approved resume snapshot.
 The analytics summary includes source, role and resume breakdowns with submission counts derived from history. A withdrawal before submission is excluded. A direct offer does not imply an interview.
+
+## TK-07, TK-09 and TK-11 integration
+
+Existing owner session and write-header rules apply under /api/v1.
+
+- GET /opportunities/{oid}/materials/{rid} returns a local preview with text, diff, quality, cover and recruiter drafts. Add ?format=pdf or ?format=docx for a download.
+- GET /analytics accepts ?format=csv or ?format=json for exports. The default is the tracker summary.
+- GET /notifications returns configured, connected and items. Each notice includes message, at and per-channel delivery state.
+- POST /gmail/connect returns a consent URL. POST /gmail/finish receives state and code bound to the initiating session. POST /gmail/disconnect requests revocation. Read-only Gmail signals never mutate applications.
+- MCP is local stdio only. See [trusted client setup](INTEGRATION.md). No public MCP port or remote write API.
