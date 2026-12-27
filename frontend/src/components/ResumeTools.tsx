@@ -86,7 +86,7 @@ export function ResumeMatch({id}: {id:string}) {
     setBusy(true); setReport(null); setError("");
     try {
       const job = await requestJson<{task_id:string}>("/api/v1/opportunities/"+id+"/match", {
-        method:"POST", body:JSON.stringify({resume_id: choice || items?.[0].id, ai}),
+        method:"POST", body:JSON.stringify({resume_id: choice || items?.[0].id, ai, provider: ai ? provider : null}),
       });
       for (let i = 0; i < 120; i++) {
         await new Promise(resolve => setTimeout(resolve, 1000));

@@ -71,11 +71,14 @@ class MatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     resume_id: UUID
     ai: bool = False
+    provider: str | None = None
 
 
 @router.post("/opportunities/{opportunity_id}/match", status_code=202)
 def match(opportunity_id: UUID, body: MatchRequest):
     prefs = read_preferences()
+    if body.ai and body.provider != prefs.ai_provider:
+        raise HTTPException(409, "Provider changed. Refresh and confirm your selection.")
     with get_session_factory().begin() as db:
         opp = db.get(Opportunity, opportunity_id)
         if not opp or not db.get(Resume, body.resume_id, with_for_update=True):

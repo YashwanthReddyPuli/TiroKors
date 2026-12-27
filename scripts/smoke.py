@@ -2,6 +2,8 @@
 
 import json
 import os
+import subprocess
+import time
 from http.cookiejar import CookieJar
 from urllib.request import HTTPCookieProcessor, Request, build_opener
 
@@ -11,7 +13,11 @@ client = build_opener(HTTPCookieProcessor(CookieJar()))
 def call(path, body=None, **headers):
     req = Request(
         "http://127.0.0.1:8080/api/v1/" + path,
-        data=json.dumps(body).encode() if body is not None else None,
+        data=body
+        if isinstance(body, bytes)
+        else json.dumps(body).encode()
+        if body is not None
+        else None,
         headers={"X-TiroKors": "1", "Content-Type": "application/json", **headers},
     )
     with client.open(req, timeout=10) as response:
@@ -23,10 +29,42 @@ if __name__ == "__main__":
         "authenticated"
     ]
     assert call("auth/session")["authenticated"]
-    data = dict(
-        title="Data Science Intern", company="Synthetic CI", location="Mumbai, India"
-    )
+    data = {
+        "title": "Data Science Intern",
+        "company": "Synthetic CI",
+        "location": "Mumbai, India",
+        "description": "Python and SQL",
+    }
     saved = call("opportunities/import", data)
     assert saved["id"] == call("opportunities/import", data)["id"]
     assert call("opportunities?q=Synthetic")["total"] == 1
+    pdf = subprocess.check_output(
+        [
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "backend",
+            "python",
+            "-c",
+            "import sys; from reportlab.pdfgen import canvas; c=canvas.Canvas(sys.stdout.buffer); c.drawString(40,700,'Synthetic training project using Python'); c.save()",
+        ]
+    )
+    upload = (
+        b'--tkboundary\r\nContent-Disposition: form-data; name="file"; filename="synthetic.pdf"\r\n'
+        b"Content-Type: application/pdf\r\n\r\n" + pdf + b"\r\n--tkboundary--\r\n"
+    )
+    row = call(
+        "resumes",
+        upload,
+        **{"Content-Type": "multipart/form-data; boundary=tkboundary"},
+    )
+    job = call(f"opportunities/{saved['id']}/match", {"resume_id": row["id"]})
+    for _ in range(30):
+        task = call(f"tasks/{job['task_id']}")
+        if task["status"] in ("completed", "failed"):
+            break
+        time.sleep(1)
+    assert task["status"] == "completed"
+    assert task["summary"]["score"] == 50 and task["summary"]["missing"] == ["SQL"]
     assert not call("auth/logout", {})["authenticated"]
