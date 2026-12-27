@@ -1,0 +1,64 @@
+name: Discovery Browser QA
+
+on:
+  pull_request:
+    branches: [test/discovery, feat/matching]
+
+permissions:
+  contents: read
+
+jobs:
+  discovery-qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: qa/discovery/package-lock.json
+
+      - name: Generate temporary QA credentials and start isolated Compose stack
+        run: |
+          set -euo pipefail
+          PG_PASS="$(openssl rand -hex 24)"
+          OWNER_TOK="$(openssl rand -hex 24)"
+          echo "::add-mask::$PG_PASS"
+          echo "::add-mask::$OWNER_TOK"
+
+          PROJECT_NAME="tirokors-qa-${GITHUB_RUN_ID}"
+          ENV_FILE="${RUNNER_TEMP}/.env.qa.${PROJECT_NAME}"
+          {
+            echo "POSTGRES_DB=tirokors_qa"
+            echo "POSTGRES_USER=tirokors_qa"
+            echo "POSTGRES_PASSWORD=${PG_PASS}"
+            echo "DATABASE_URL=postgresql+psycopg://tirokors_qa:${PG_PASS}@db:5432/tirokors_qa"
+            echo "OWNER_TOKEN=${OWNER_TOK}"
+            echo "AUTO_DISCOVERY=0"
+          } > "${ENV_FILE}"
+
+          echo "QA_COMPOSE_PROJECT=${PROJECT_NAME}" >> "$GITHUB_ENV"
+          echo "QA_ENV_FILE=${ENV_FILE}" >> "$GITHUB_ENV"
+          echo "QA_OWNER_TOKEN=${OWNER_TOK}" >> "$GITHUB_ENV"
+
+          docker compose -p "${PROJECT_NAME}" --env-file "${ENV_FILE}" up -d --build --wait --wait-timeout 180
+          curl --fail --retry 5 http://127.0.0.1:8080/api/v1/health
+          curl --fail http://127.0.0.1:8080/api/v1/ready
+
+      - name: Install Playwright Chromium and run browser QA suite
+        working-directory: qa/discovery
+        env:
+          QA_BASE_URL: http://127.0.0.1:8080
+        run: |
+          npm ci
+          npx playwright install chromium
+          npx playwright test
+
+      - name: Tear down isolated Compose project and remove temporary env
+        if: always()
+        run: |
+          if [ -n "${QA_COMPOSE_PROJECT:-}" ] && [ -n "${QA_ENV_FILE:-}" ] && [ -f "${QA_ENV_FILE}" ]; then
+            docker compose -p "${QA_COMPOSE_PROJECT}" --env-file "${QA_ENV_FILE}" down -v || true
+            rm -f "${QA_ENV_FILE}"
+          fi
