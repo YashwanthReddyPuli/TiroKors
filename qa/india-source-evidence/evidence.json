@@ -1,0 +1,242 @@
+{
+  "ticket": "TK-14",
+  "checked_utc": "2026-12-27T14:37:29.212855+00:00",
+  "excluded_existing_boards_count": 74,
+  "boards_verified_count": 21,
+  "total_india_postings_observed": 147,
+  "total_eligible_internships_observed": 0,
+  "sources": [
+    {
+      "provider": "greenhouse",
+      "board_id": "imc",
+      "employer": "IMC Trading",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/imc/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:18.804611+00:00",
+      "total_postings": 141,
+      "india_count": 14,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "greenhouse",
+      "board_id": "point72",
+      "employer": "Point72",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/point72/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:19.430304+00:00",
+      "total_postings": 202,
+      "india_count": 43,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "greenhouse",
+      "board_id": "jumptrading",
+      "employer": "Jump Trading",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/jumptrading/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:19.958832+00:00",
+      "total_postings": 57,
+      "india_count": 3,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "greenhouse",
+      "board_id": "worldquant",
+      "employer": "WorldQuant",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/worldquant/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:20.474497+00:00",
+      "total_postings": 80,
+      "india_count": 7,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "greenhouse",
+      "board_id": "akunacapital",
+      "employer": "Akuna Capital",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/akunacapital/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:21.007988+00:00",
+      "total_postings": 31,
+      "india_count": 1,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "greenhouse",
+      "board_id": "optiverus",
+      "employer": "Optiver US",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/optiverus/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:21.540789+00:00",
+      "total_postings": 131,
+      "india_count": 4,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "greenhouse",
+      "board_id": "zenoti",
+      "employer": "Zenoti",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/zenoti/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:22.068068+00:00",
+      "total_postings": 56,
+      "india_count": 29,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "greenhouse",
+      "board_id": "commvault",
+      "employer": "Commvault",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/commvault/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:22.596303+00:00",
+      "total_postings": 52,
+      "india_count": 8,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "greenhouse",
+      "board_id": "druva",
+      "employer": "Druva",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/druva/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:23.121866+00:00",
+      "total_postings": 17,
+      "india_count": 6,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "greenhouse",
+      "board_id": "qualtrics",
+      "employer": "Qualtrics",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/qualtrics/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:23.639527+00:00",
+      "total_postings": 207,
+      "india_count": 1,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "greenhouse",
+      "board_id": "dropbox",
+      "employer": "Dropbox",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/dropbox/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:24.186742+00:00",
+      "total_postings": 82,
+      "india_count": 0,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "greenhouse",
+      "board_id": "block",
+      "employer": "Block",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/block/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:24.715702+00:00",
+      "total_postings": 174,
+      "india_count": 0,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "greenhouse",
+      "board_id": "braze",
+      "employer": "Braze",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/braze/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:25.278402+00:00",
+      "total_postings": 386,
+      "india_count": 0,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "greenhouse",
+      "board_id": "toast",
+      "employer": "Toast",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/toast/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:25.840929+00:00",
+      "total_postings": 307,
+      "india_count": 8,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "greenhouse",
+      "board_id": "mixpanel",
+      "employer": "Mixpanel",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/mixpanel/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:26.415763+00:00",
+      "total_postings": 42,
+      "india_count": 5,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "greenhouse",
+      "board_id": "samsara",
+      "employer": "Samsara",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/samsara/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:26.931268+00:00",
+      "total_postings": 319,
+      "india_count": 6,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "greenhouse",
+      "board_id": "flexport",
+      "employer": "Flexport",
+      "public_feed_url": "https://boards-api.greenhouse.io/v1/boards/flexport/jobs?content=false",
+      "checked_utc": "2026-12-27T14:37:27.490634+00:00",
+      "total_postings": 232,
+      "india_count": 6,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "ashby",
+      "board_id": "prosus",
+      "employer": "Prosus",
+      "public_feed_url": "https://api.ashbyhq.com/posting-api/job-board/prosus",
+      "checked_utc": "2026-12-27T14:37:28.056148+00:00",
+      "total_postings": 10,
+      "india_count": 0,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "ashby",
+      "board_id": "clickhouse",
+      "employer": "ClickHouse",
+      "public_feed_url": "https://api.ashbyhq.com/posting-api/job-board/clickhouse",
+      "checked_utc": "2026-12-27T14:37:28.396026+00:00",
+      "total_postings": 228,
+      "india_count": 3,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "ashby",
+      "board_id": "temporal",
+      "employer": "Temporal",
+      "public_feed_url": "https://api.ashbyhq.com/posting-api/job-board/temporal",
+      "checked_utc": "2026-12-27T14:37:28.769736+00:00",
+      "total_postings": 98,
+      "india_count": 2,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    },
+    {
+      "provider": "ashby",
+      "board_id": "notion",
+      "employer": "Notion",
+      "public_feed_url": "https://api.ashbyhq.com/posting-api/job-board/notion",
+      "checked_utc": "2026-12-27T14:37:29.111922+00:00",
+      "total_postings": 174,
+      "india_count": 1,
+      "eligible_internship_count": 0,
+      "eligible_internships": []
+    }
+  ],
+  "failures": []
+}
