@@ -11,8 +11,6 @@ import {
   LogOut,
   Menu,
   Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   Radio,
   Search,
@@ -127,19 +125,6 @@ function resolveTheme(pref: ThemePreference): "dark" | "light" {
 // Apply the saved palette before rendering the session check and sign-in screen.
 document.documentElement.dataset.theme = resolveTheme(initialThemePreference());
 
-function sidebarKey(theme: "light" | "dark") {
-  return theme === "dark" ? "tirokors-sidebar-collapsed-dark" : "tirokors-sidebar-collapsed";
-}
-
-function initialSidebarCollapsed(theme: "light" | "dark"): boolean {
-  try {
-    const saved = window.localStorage.getItem(sidebarKey(theme));
-    return saved === null ? theme === "dark" : saved === "true";
-  } catch {
-    return false;
-  }
-}
-
 export default function App() {
   const [authState, setAuthState] = useState<"checking" | "locked" | "open">("checking");
 
@@ -193,11 +178,6 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
   const [resolvedTheme, setResolvedTheme] = useState<"dark" | "light">(() =>
     resolveTheme(initialThemePreference()),
   );
-  const [sidebarByTheme, setSidebarByTheme] = useState(() => ({
-    light: initialSidebarCollapsed("light"),
-    dark: initialSidebarCollapsed("dark"),
-  }));
-  const sidebarCollapsed = sidebarByTheme[resolvedTheme];
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const [apiOnline, setApiOnline] = useState(true);
@@ -280,14 +260,6 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
       return () => mq.removeEventListener("change", onChange);
     }
   }, [themePref]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(sidebarKey(resolvedTheme), String(sidebarCollapsed));
-    } catch {
-      // Ignore storage errors.
-    }
-  }, [sidebarCollapsed, resolvedTheme]);
 
   const navigate = useCallback((next: SectionId, subRoute?: string) => {
     const targetHash = subRoute ? `${next}/${subRoute}` : next;
@@ -538,9 +510,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
 
   return (
     <div
-      className={`app-shell ${sidebarCollapsed && !mobileNavOpen ? "sidebar-collapsed" : ""} ${
-        mobileNavOpen ? "mobile-nav-open" : ""
-      }`}
+      className={`app-shell ${mobileNavOpen ? "mobile-nav-open" : ""}`}
     >
       <a
         className="skip-link"
@@ -566,15 +536,6 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
               <BrandMark size={26} />
               <span className="brand-wordmark">TiroKors</span>
             </a>
-            <button
-              type="button"
-              className="icon-btn sm"
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              onClick={() => setSidebarByTheme((v) => ({ ...v, [resolvedTheme]: !v[resolvedTheme] }))}
-            >
-              {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
-            </button>
           </div>
 
           <button
@@ -605,7 +566,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
                   aria-label={item.label}
                   className={`nav-item ${isActive ? "active" : ""}`}
                   aria-current={isActive ? "page" : undefined}
-                  title={sidebarCollapsed ? item.label : undefined}
+                  title={item.label}
                 >
                   <span className="nav-item-main">
                     <Icon size={16} strokeWidth={1.75} />
@@ -634,7 +595,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
                   aria-label={item.label}
                   className={`nav-item ${isActive ? "active" : ""}`}
                   aria-current={isActive ? "page" : undefined}
-                  title={sidebarCollapsed ? item.label : undefined}
+                  title={item.label}
                 >
                   <span className="nav-item-main">
                     <Icon size={16} strokeWidth={1.75} />

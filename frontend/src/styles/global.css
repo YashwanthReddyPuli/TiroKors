@@ -544,12 +544,8 @@ textarea:focus-visible,
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  transition: width var(--ease-ui);
+  transition: width var(--ease-ui), box-shadow var(--ease-ui);
   overflow: hidden;
-}
-
-.app-shell.sidebar-collapsed .sidebar {
-  width: var(--sidebar-collapsed);
 }
 
 .sidebar-top {
@@ -581,22 +577,35 @@ textarea:focus-visible,
   white-space: nowrap;
 }
 
-.app-shell.sidebar-collapsed .brand-wordmark,
-.app-shell.sidebar-collapsed .nav-label,
-.app-shell.sidebar-collapsed .nav-badge,
-.app-shell.sidebar-collapsed .cmd-trigger-text,
-.app-shell.sidebar-collapsed .cmd-trigger .kbd,
-.app-shell.sidebar-collapsed .sidebar-user-label {
-  display: none;
-}
-
-.app-shell.sidebar-collapsed .sidebar-brand-row {
-  justify-content: center;
-  padding: 0;
-}
-
-.app-shell.sidebar-collapsed .brand-lockup {
-  display: none;
+@media (min-width: 821px) {
+  .app-shell {
+    padding-left: var(--sidebar-collapsed);
+  }
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 90;
+    width: var(--sidebar-collapsed);
+  }
+  .sidebar:hover,
+  .sidebar:has(:focus-visible) {
+    width: var(--sidebar-width);
+    box-shadow: var(--shadow-popover);
+  }
+  .sidebar:not(:hover):not(:has(:focus-visible)) .brand-wordmark,
+  .sidebar:not(:hover):not(:has(:focus-visible)) .nav-label,
+  .sidebar:not(:hover):not(:has(:focus-visible)) .nav-badge,
+  .sidebar:not(:hover):not(:has(:focus-visible)) .cmd-trigger-text,
+  .sidebar:not(:hover):not(:has(:focus-visible)) .cmd-trigger .kbd,
+  .sidebar:not(:hover):not(:has(:focus-visible)) .sidebar-user-label {
+    display: none;
+  }
+  .sidebar:not(:hover):not(:has(:focus-visible)) .sidebar-brand-row {
+    justify-content: center;
+    padding: 0;
+  }
 }
 
 .cmd-trigger {
@@ -625,9 +634,11 @@ textarea:focus-visible,
   gap: 8px;
 }
 
-.app-shell.sidebar-collapsed .cmd-trigger {
-  justify-content: center;
-  padding: 0;
+@media (min-width: 821px) {
+  .sidebar:not(:hover):not(:has(:focus-visible)) .cmd-trigger {
+    justify-content: center;
+    padding: 0;
+  }
 }
 
 .sidebar-nav {
@@ -685,9 +696,11 @@ textarea:focus-visible,
   color: var(--accent);
 }
 
-.app-shell.sidebar-collapsed .nav-item {
-  justify-content: center;
-  padding: 0;
+@media (min-width: 821px) {
+  .sidebar:not(:hover):not(:has(:focus-visible)) .nav-item {
+    justify-content: center;
+    padding: 0;
+  }
 }
 
 .sidebar-bottom {
@@ -708,9 +721,11 @@ textarea:focus-visible,
   border-top: 1px solid var(--border-subtle);
 }
 
-.app-shell.sidebar-collapsed .sidebar-account-row {
-  flex-direction: column;
-  gap: 4px;
+@media (min-width: 821px) {
+  .sidebar:not(:hover):not(:has(:focus-visible)) .sidebar-account-row {
+    flex-direction: column;
+    gap: 4px;
+  }
 }
 
 .sidebar-user-chip {
