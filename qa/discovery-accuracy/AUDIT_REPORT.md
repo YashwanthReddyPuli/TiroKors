@@ -1,6 +1,6 @@
 # Discovery Accuracy & India Eligibility Audit Report
 
-**Branch:** `qa/discovery-accuracy` (based on `origin/test/discovery` `9f2dcb9`)  
+**Branch:** `qa/discovery-accuracy` (based on `origin/test/discovery` `9f2dcb9`)
 **Diagnostic Command:**
 ```powershell
 python qa/discovery-accuracy/diagnose.py --live

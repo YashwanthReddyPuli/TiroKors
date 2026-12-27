@@ -14,7 +14,9 @@ _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 def sanitize_csv_cell(value: object) -> str:
     """Neutralize spreadsheet formula injection by prefixing dangerous leading characters."""
     text = "" if value is None else str(value)
-    if text and text[0] in _FORMULA_PREFIXES:
+    if text and (
+        text[0] in _FORMULA_PREFIXES or text.lstrip().startswith(_FORMULA_PREFIXES) or "\r" in text
+    ):
         return "'" + text
     return text
 
@@ -48,7 +50,9 @@ def export_applications_csv(records: list[ApplicationAnalyticsRecord]) -> str:
                 sanitize_csv_cell(rec.resume_version_id),
                 sanitize_csv_cell(rec.status),
                 sanitize_csv_cell(rec.applied_at.isoformat() if rec.applied_at else ""),
-                sanitize_csv_cell(rec.first_response_at.isoformat() if rec.first_response_at else ""),
+                sanitize_csv_cell(
+                    rec.first_response_at.isoformat() if rec.first_response_at else ""
+                ),
                 sanitize_csv_cell(rec.interview_at.isoformat() if rec.interview_at else ""),
             ]
         )

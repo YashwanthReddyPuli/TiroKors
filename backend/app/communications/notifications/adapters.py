@@ -60,7 +60,9 @@ class TelegramBotAdapter:
     async def send_event(self, event: NotificationEvent) -> DeliveryReceipt:
         if not self.enabled:
             return DeliveryReceipt(
-                channel=self.channel, idempotency_key=event.idempotency_key, status="skipped_disabled"
+                channel=self.channel,
+                idempotency_key=event.idempotency_key,
+                status="skipped_disabled",
             )
         if not self.connected:
             return DeliveryReceipt(
@@ -83,7 +85,9 @@ class TelegramBotAdapter:
                     if resp.status_code == 429 and attempt < self.max_retries:
                         retry_after = 0.05
                         try:
-                            retry_after = float(resp.json().get("parameters", {}).get("retry_after", 0.05))
+                            retry_after = float(
+                                resp.json().get("parameters", {}).get("retry_after", 0.05)
+                            )
                         except Exception:
                             pass
                         await asyncio.sleep(min(retry_after, 3.0))
@@ -91,13 +95,19 @@ class TelegramBotAdapter:
                     if resp.status_code >= 500 and attempt < self.max_retries:
                         await asyncio.sleep(0.1 * (2**attempt))
                         continue
-                    if resp.status_code >= 400:
+                    try:
+                        accepted = resp.status_code == 200 and resp.json().get("ok") is True
+                    except (ValueError, AttributeError):
+                        accepted = False
+                    if not accepted:
                         return DeliveryReceipt(
                             channel=self.channel,
                             idempotency_key=event.idempotency_key,
                             status="failed",
                             attempts=attempts,
-                            redacted_error=redact_delivery_error(f"Telegram HTTP {resp.status_code}"),
+                            redacted_error=redact_delivery_error(
+                                f"Telegram HTTP {resp.status_code}"
+                            ),
                         )
                     return DeliveryReceipt(
                         channel=self.channel,
@@ -167,7 +177,9 @@ class SMTPEmailAdapter:
     async def send_event(self, event: NotificationEvent) -> DeliveryReceipt:
         if not self.enabled:
             return DeliveryReceipt(
-                channel=self.channel, idempotency_key=event.idempotency_key, status="skipped_disabled"
+                channel=self.channel,
+                idempotency_key=event.idempotency_key,
+                status="skipped_disabled",
             )
         if not self.connected or self._client_factory is None:
             return DeliveryReceipt(
@@ -230,7 +242,9 @@ class InAppNotificationAdapter:
     async def send_event(self, event: NotificationEvent) -> DeliveryReceipt:
         if not self.enabled:
             return DeliveryReceipt(
-                channel=self.channel, idempotency_key=event.idempotency_key, status="skipped_disabled"
+                channel=self.channel,
+                idempotency_key=event.idempotency_key,
+                status="skipped_disabled",
             )
         self.records.append(
             InAppNotificationRecord(

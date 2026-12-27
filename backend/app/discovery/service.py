@@ -20,7 +20,6 @@ from app.discovery.connectors import (
     ManualConnector,
 )
 from app.discovery.deduplication import deduplicate_opportunities
-from app.discovery.filters import classify_role_category
 from app.discovery.india_expansion import SmartRecruitersAdapter
 from app.discovery.normalizer import normalize_posting
 from app.discovery.quality.internship import evaluate_internship_eligibility
@@ -211,7 +210,7 @@ class DiscoveryService:
     def import_manual(self, payload: ManualImportPayload) -> NormalizedOpportunity:
         raw = self._manual.build_raw_posting(payload)
         normalized = normalize_posting(raw)
-        normalized.role_category = classify_role_category(normalized)
+        normalized.role_category = screen.role(normalized, None, [])
         screen.locate(normalized)
         if not normalized.id:
             normalized.id = str(uuid.uuid4())

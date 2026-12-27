@@ -1,6 +1,6 @@
 # TiroKors — AGY Final Engineering Handoff
 
-**Audit Branch:** `qa/agent-handoff` (based on `origin/feat/applications` `d9f7cb0`)  
+**Audit Branch:** `qa/agent-handoff` (based on `origin/feat/applications` `d9f7cb0`)
 **Date:** `2026-12-27`
 
 ## Complete AGY & Codex PR Catalog (PR #14 – #38)

@@ -7,7 +7,7 @@ import ssl
 from datetime import UTC, datetime, timedelta
 
 from pydantic import SecretStr
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.api.v1.core import read_preferences
 from app.communications.live import notice, sync
@@ -84,17 +84,27 @@ async def deliver(now):
         if not getattr(prefs, channel) or not adapter.connected:
             continue
         with get_session_factory().begin() as db:
+            if prefs.digest:
+                db.execute(text("SELECT pg_advisory_xact_lock(74007)"))
+                marker = "digest:" + channel + ":" + local.date().isoformat()
+                if db.get(Notice, marker):
+                    continue
             rows = [
                 r
                 for r in db.scalars(
                     select(Notice)
-                    .where(Notice.created_at >= now - timedelta(days=1))
+                    .where(
+                        Notice.created_at >= now - timedelta(days=1),
+                        ~Notice.key.startswith("digest:"),
+                    )
                     .with_for_update(skip_locked=True)
                 )
                 if channel not in r.delivery
             ]
             if not rows:
                 continue
+            if prefs.digest:
+                notice(db, marker, "Daily digest reserved")
             keys = [r.key for r in rows]
             for r in rows:
                 r.delivery = {**r.delivery, channel: "outcome_unknown"}

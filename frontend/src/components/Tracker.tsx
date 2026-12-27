@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { requestJson } from "../api";
-import { ApplicationBoard, ApplicationReviewPanel, formatIstDateTime, type ApplicationRecord } from "../workspace";
+import { AnalyticsPanel, ApplicationBoard, ApplicationReviewPanel, formatIstDateTime, type ApplicationRecord } from "../workspace";
 
 const base = "/api/v1/applications";
 type Row = ApplicationRecord & {revision:number; transitions:string[]; resumeAvailable:boolean};
 type EventRow = {revision:number; at:string; status:string; action:string; note:string};
-type Group = {key:string; applied:number; interviews:number; offers:number};
-type Stats = {summary:{applied_denominator:number; interview_conversion_rate:number; response_rate:number;
+type Group = {total:number;interview_rate:number;key:string; applied:number; interviews:number; offers:number};
+type Stats = {summary:{conversion_funnel:Record<string,number>;applications_per_day:Record<string,number>;average_response_time_hours:number|null;rejection_rate:number;applied_denominator:number; interview_conversion_rate:number; response_rate:number;
   source_performance:Group[];role_performance:Group[];resume_version_performance:Group[]};total:number; due:string[]; upcoming:string[]; by_status:Record<string,number>};
 const reason = (e:unknown) => e instanceof Error ? e.message : "Unable to save. Refresh and check the current record.";
 let focusId = "";
@@ -99,11 +99,20 @@ export function Tracker(){
     </div>}
     {stats && stats.summary.applied_denominator>0 && <details className="packet">
       <summary>Application analytics · {Math.round(stats.summary.response_rate*100)}% response · {Math.round(stats.summary.interview_conversion_rate*100)}% interview</summary>
-      <p>Based on {stats.summary.applied_denominator} recorded submissions. Dates use IST.</p>
-      {Object.entries({Source:stats.summary.source_performance,Role:stats.summary.role_performance,Resume:stats.summary.resume_version_performance}).map(([label,groups])=>
-        <div key={label}><h3>{label}</h3>{groups.map(g=><p key={g.key}>
-          {label==="Resume" ? (rows?.find(r=>r.selectedResumeVersionId===g.key)?.selectedResumeLabel??"Resume")+" · "+g.key.slice(0,6) : g.key} — {g.applied} applied · {g.interviews} interviews · {g.offers} offers
-        </p>)}</div>)}
+      <AnalyticsPanel report={{
+        totalRecords:stats.total,appliedDenominator:stats.summary.applied_denominator,
+        interviewConversionRate:stats.summary.interview_conversion_rate,
+        responseRate:stats.summary.response_rate,rejectionRate:stats.summary.rejection_rate,
+        averageResponseTimeHours:stats.summary.average_response_time_hours,
+        lowSampleWarning:stats.summary.applied_denominator<5,
+        activityByDayIst:Object.entries(stats.summary.applications_per_day).map(([date,count])=>({date,count})),
+        funnel:Object.entries(stats.by_status).map(([stage,count])=>({stage,count})),
+        sourcePerformance:stats.summary.source_performance.map(g=>({...g,interviewRate:g.interview_rate})),
+        resumePerformance:stats.summary.resume_version_performance.map(g=>({...g,interviewRate:g.interview_rate,
+          key:(rows?.find(r=>r.selectedResumeVersionId===g.key)?.selectedResumeLabel??"Resume")+" · "+g.key.slice(0,6)})),
+      }}/>
+      <h3>Roles</h3>
+      {stats.summary.role_performance.map(g=><p key={g.key}>{g.key} · {g.applied} applied · {g.interviews} interviews · {g.offers} offers</p>)}
     </details>}
     <ApplicationBoard applications={rows??[]} state={!rows?"loading":rows.length?"ready":"empty"}
       selectedApplicationId={row?.id} onSelectApplication={setId}/>

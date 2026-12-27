@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 CORE_ROLE_KEYWORDS: dict[str, tuple[str, ...]] = {
-    "Agentic AI": ("agentic", "ai agent", "agents", "langgraph", "autogen", "crewai", "multi-agent"),
+    "Agentic AI": ("agentic", "ai agent", "ai agents", "agentic ai", "langgraph", "autogen", "crewai", "multi-agent"),
     "Generative AI": ("generative ai", "genai", "gen ai", "llm", "large language model", "rag", "diffusion"),
     "Computer Vision": ("computer vision", "opencv", "object detection", "image segmentation", "yolo"),
     "NLP": ("nlp", "natural language processing", "text classification", "ner"),
@@ -13,15 +13,15 @@ CORE_ROLE_KEYWORDS: dict[str, tuple[str, ...]] = {
     "MLOps": ("mlops", "ml platform", "model serving", "ml infrastructure", "kubeflow"),
     "Machine Learning": (
         "machine learning",
-        "ml intern",
+        "ml intern", "ml",
         "ml engineer",
         "ai/ml",
         "ml/ai",
         "scikit-learn",
     ),
     "Data Science": ("data scien", "predictive modeling", "statistical modeling"),
-    "Data Analytics": ("data analy", "business intelligence", "analytics intern", "power bi", "tableau"),
-    "Artificial Intelligence": ("artificial intelligence", "ai intern", "ai engineer", "applied ai"),
+    "Data Analytics": ("data analy", "product data intern", "business intelligence", "analytics intern", "power bi", "tableau"),
+    "Artificial Intelligence": ("artificial intelligence", "ai intern", "ai", "ai engineer", "applied ai"),
 }
 
 SOFTWARE_ENGINEERING_KEYWORDS: tuple[str, ...] = (

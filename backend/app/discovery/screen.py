@@ -26,11 +26,14 @@ def role(item, categories, excluded):
     if any(x.casefold() in full for x in excluded or [] if x.strip()):
         return None
     terms = categories or CORE_ROLE_KEYWORDS
-    for text in (item.title.casefold(), full):
+    # A company overview can mention AI in every vacancy. Require title evidence.
+    title = re.sub(r"[-_]+", " ", item.title.casefold())
+    title = re.sub(r"\bai\s*(?:/|&|and)?\s*ml\b", "ai/ml", title)
+    for text in dict.fromkeys((item.title.casefold(), title)):
         for category, keywords in terms.items():
             for term in keywords:
                 term = term.casefold().strip()
-                if not term:
+                if not term or term == "agents":
                     continue
                 suffix = (
                     ""

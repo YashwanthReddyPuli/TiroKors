@@ -309,3 +309,58 @@ def test_application_lifecycle(database):
     assert stats["summary"]["interview_conversion_rate"] > 0
     assert client.patch(path, json=dict(revision=7, status="offer")).json()["followUpDueAt"] is None
     assert [e["revision"] for e in client.get(path + "/history").json()] == list(range(8, 0, -1))
+
+
+def test_encrypted_storage_and_one_time_delivery(database, monkeypatch):
+    import asyncio
+
+    from cryptography.fernet import Fernet
+    from pydantic import SecretStr
+
+    from app.communications import dispatch
+    from app.communications.gmail.oauth import GMAIL_READONLY_SCOPE, OAuthTokenBundle
+    from app.communications.live import EncryptedStore, notice
+    from app.communications.notifications.schemas import DeliveryReceipt
+    from app.models import MailConnection
+
+    monkeypatch.setenv("GMAIL_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    store = EncryptedStore()
+    token = secrets.token_urlsafe()
+    store.save_tokens(
+        "owner",
+        OAuthTokenBundle(
+            account_id="owner",
+            access_token=SecretStr(token),
+            expires_at=datetime.now(UTC) + timedelta(hours=1),
+            scopes=[GMAIL_READONLY_SCOPE],
+        ),
+    )
+    with get_session_factory().begin() as db:
+        assert token not in db.get(MailConnection, 1).encrypted
+        notice(db, "test-only", "Synthetic")
+    assert store.load_tokens("owner").access_token.get_secret_value() == token
+    store.delete_tokens("owner")
+    assert store.load_tokens("owner") is None
+    sent = []
+
+    class Fake:
+        connected = True
+
+        async def send_event(self, event):
+            sent.append(event.body)
+            return DeliveryReceipt(
+                channel="telegram", idempotency_key=event.idempotency_key, status="delivered"
+            )
+
+    from app.api.v1.core import Preferences
+
+    monkeypatch.setattr(
+        dispatch,
+        "read_preferences",
+        lambda: Preferences(notifications={"telegram": True, "digest": False}),
+    )
+    monkeypatch.setattr(dispatch, "adapters", lambda: {"telegram": Fake()})
+    monkeypatch.setattr(dispatch, "is_in_quiet_hours", lambda *_: False)
+    for _ in range(2):
+        asyncio.run(dispatch.deliver(datetime.now(UTC)))
+    assert len(sent) == 1 and "Synthetic" not in sent[0]

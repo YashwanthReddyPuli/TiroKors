@@ -175,6 +175,11 @@ def inbox():
             connected=db.get(MailConnection, 1) is not None,
             items=[
                 dict(message=n.message, at=n.created_at, delivery=n.delivery)
-                for n in db.scalars(select(Notice).order_by(Notice.created_at.desc()).limit(40))
+                for n in db.scalars(
+                    select(Notice)
+                    .where(~Notice.key.startswith("digest:"))
+                    .order_by(Notice.created_at.desc())
+                    .limit(40)
+                )
             ],
         )

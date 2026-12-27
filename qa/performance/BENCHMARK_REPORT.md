@@ -1,6 +1,6 @@
 # Performance & Reliability Benchmark Report
 
-**Target Branch:** `origin/feat/applications` (`d9f7cb0`, PR #25)  
+**Target Branch:** `origin/feat/applications` (`d9f7cb0`, PR #25)
 **Repeatable Commands:**
 ```powershell
 cd qa/performance
