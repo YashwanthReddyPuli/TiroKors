@@ -2,14 +2,14 @@
 
 import io
 
-import cairocffi as cairo
-
 from app.documents.schemas import StructuredResume, TailoredClaim
 
 
 def render_pdf_bytes(
     resume: StructuredResume, tailored_claims: list[TailoredClaim] | None = None
 ) -> bytes:
+    import cairocffi as cairo
+
     data = io.BytesIO()
     page = cairo.PDFSurface(data, 595, 842)
     ctx = cairo.Context(page)

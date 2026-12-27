@@ -27,3 +27,5 @@ See the [integration audit](INTEGRATION.md) for the work included in draft PR #4
 TK-14 in draft PR #42 builds on #41. Discovery uses India hiring evidence from #43, with 17 additional boards. Local resume ranking, tailored drafts and safety warnings are included. External provider checks and Windows validation remain open.
 
 TK-15 in #42 adapts the offline tests from [AGY’s audit](https://github.com/YashwanthReddyPuli/TiroKors/pull/44) into backend CI. Explicit foreign locations leave the review bucket. A work arrangement or time zone alone remains ambiguous. Repeat imports preserve distinct posting IDs. The live audit script stays separate from offline CI.
+
+TK-16 in #42 adapts [AGY’s provider tests](https://github.com/YashwanthReddyPuli/TiroKors/pull/45) into offline backend CI. A null model must preserve local scoring. Matching imports without Cairo. PDF export still requires Cairo. The worker now reports configuration presence and last check-in to Settings. Live credentials and Windows installation remain unverified.

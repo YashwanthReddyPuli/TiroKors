@@ -28,8 +28,13 @@ class Priorities(BaseModel):
 def priorities(provider, model, matched, missing):
     if not missing:
         return "unnecessary", []
-    key = os.getenv(provider.upper() + "_API_KEY") if provider != "ollama" else None
-    if not model.strip() or (not key and provider != "ollama"):
+    if not isinstance(provider, str) or provider not in ENDPOINTS:
+        return "unconfigured", []
+    if not isinstance(model, str) or not model.strip():
+        return "unconfigured", []
+    model = model.strip()
+    key = os.getenv(provider.upper() + "_API_KEY", "").strip() if provider != "ollama" else None
+    if not key and provider != "ollama":
         return "unconfigured", []
     try:
         result = httpx.post(

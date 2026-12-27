@@ -11,3 +11,5 @@ Configure API keys in your local `.env` file (never commit `.env`):
 
 ## Local Deterministic Fallback
 If you run **Compare** with AI disabled (or if no cloud key is configured), TiroKors runs a deterministic local skill-gap and ATS keyword heuristic without calling any external AI service.
+
+Enter a model name supported by your selected provider. Settings displays whether the worker sees a cloud key. It does not validate the key. A missing model or missing cloud key keeps scoring local. AI ranking is opt-in for each comparison and sends recognized skill names. Malformed responses and timeouts leave the local result available. Matching can run without Cairo. PDF export requires Cairo, provided by the Docker image.
