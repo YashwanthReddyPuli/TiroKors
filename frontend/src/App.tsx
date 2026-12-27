@@ -1,7 +1,26 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  checkHealth,
+  fetchOpportunities,
+  fetchSources,
+  triggerDiscoveryRun,
+  updateOpportunityLifecycle,
+} from "./api";
+import { DiscoverView } from "./components/DiscoverView";
+import { ManualImportModal } from "./components/ManualImportModal";
+import { SettingsView } from "./components/SettingsView";
+import { SourceHealthDrawer } from "./components/SourceHealthDrawer";
+import type {
+  ConnectorHealth,
+  DiscoveryRunResult,
+  ListingStatus,
+  NormalizedOpportunity,
+  OpportunityFilters,
+} from "./types";
 
 type Section = "discover" | "applications" | "resumes" | "settings";
 type Health = "checking" | "online" | "offline";
+type Theme = "light" | "dark";
 
 const sections: { id: Section; label: string; icon: string }[] = [
   { id: "discover", label: "Discover", icon: "⌕" },
@@ -9,33 +28,6 @@ const sections: { id: Section; label: string; icon: string }[] = [
   { id: "resumes", label: "Resumes", icon: "▧" },
   { id: "settings", label: "Settings", icon: "⚙" },
 ];
-
-const content: Record<Section, { title: string; subtitle: string; empty: string; details: string }> = {
-  discover: {
-    title: "Discover",
-    subtitle: "Find relevant AI and data internships in India.",
-    empty: "Discovery isn't connected yet",
-    details: "The foundation is ready for source connectors. No live listings are shown until discovery is implemented.",
-  },
-  applications: {
-    title: "Applications",
-    subtitle: "Review and track your internship applications.",
-    empty: "Application tracking isn't available yet",
-    details: "The application workflow and approval controls will be connected here.",
-  },
-  resumes: {
-    title: "Resumes",
-    subtitle: "Manage role-specific documents and resume versions.",
-    empty: "Resume management isn't available yet",
-    details: "Resume upload, analysis and tailoring will be connected here.",
-  },
-  settings: {
-    title: "Settings",
-    subtitle: "Manage source connections, preferences and integrations.",
-    empty: "Preferences aren't connected yet",
-    details: "Search preferences, AI providers and notification configuration will be enabled as their APIs are implemented.",
-  },
-};
 
 const statusLabel: Record<Health, string> = {
   checking: "Checking API",
@@ -45,15 +37,63 @@ const statusLabel: Record<Health, string> = {
 
 function currentSection(): Section {
   const candidate = window.location.hash.slice(1).toLowerCase();
-  return sections.some((item) => item.id === candidate) ? candidate as Section : "discover";
+  return sections.some((item) => item.id === candidate) ? (candidate as Section) : "discover";
+}
+
+function initialTheme(): Theme {
+  try {
+    const stored = window.localStorage.getItem("tirokors-theme");
+    if (stored === "dark" || stored === "light") return stored;
+    if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) return "dark";
+  } catch {
+    // Ignore storage access issues.
+  }
+  return "light";
 }
 
 export default function App() {
   const [section, setSection] = useState<Section>(currentSection);
+  const [theme, setTheme] = useState<Theme>(initialTheme);
   const [health, setHealth] = useState<Health>("checking");
   const [checkCount, setCheckCount] = useState(0);
+
+  const [filters, setFilters] = useState<OpportunityFilters>({
+    q: "",
+    role: "",
+    location: "",
+    work_mode: "",
+    source: "",
+    status: "",
+    india_only: true,
+    sort: "newest",
+  });
+
+  const [opportunities, setOpportunities] = useState<NormalizedOpportunity[]>([]);
+  const [totalOpportunities, setTotalOpportunities] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [oppsLoading, setOppsLoading] = useState(false);
+  const [oppsError, setOppsError] = useState<string | null>(null);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+
+  const [sources, setSources] = useState<ConnectorHealth[]>([]);
+  const [lastRun, setLastRun] = useState<DiscoveryRunResult | null>(null);
+  const [sourcesLoading, setSourcesLoading] = useState(false);
+  const [runningDiscovery, setRunningDiscovery] = useState(false);
+  const [lastRunBanner, setLastRunBanner] = useState<DiscoveryRunResult | null>(null);
+
+  const [importOpen, setImportOpen] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+
   const heading = useRef<HTMLHeadingElement>(null);
-  const page = content[section];
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem("tirokors-theme", theme);
+    } catch {
+      // Ignore storage access issues.
+    }
+  }, [theme]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -69,25 +109,18 @@ export default function App() {
     let active = true;
     const timeout = window.setTimeout(() => controller.abort(), 5000);
     setHealth("checking");
-    async function check() {
-      try {
-        const response = await fetch("/api/v1/health", { signal: controller.signal, cache: "no-store" });
-        // Require JSON to avoid misreporting an SPA fallback as a successful API.
-        if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) {
-          throw new Error("API did not return a healthy JSON response");
-        }
-        const data: unknown = await response.json();
-        if (!data || typeof data !== "object" || !("status" in data) || data.status !== "ok") {
-          throw new Error("API status was not ok");
-        }
+
+    checkHealth(controller.signal)
+      .then(() => {
         if (active) setHealth("online");
-      } catch {
+      })
+      .catch(() => {
         if (active) setHealth("offline");
-      } finally {
+      })
+      .finally(() => {
         window.clearTimeout(timeout);
-      }
-    }
-    void check();
+      });
+
     return () => {
       active = false;
       window.clearTimeout(timeout);
@@ -95,55 +128,320 @@ export default function App() {
     };
   }, [checkCount]);
 
+  const loadSources = useCallback(async (signal?: AbortSignal) => {
+    setSourcesLoading(true);
+    try {
+      const data = await fetchSources(signal);
+      setSources(data.items);
+      setLastRun(data.last_run);
+    } catch (err) {
+      if (!(err instanceof DOMException && err.name === "AbortError")) {
+        // Keep existing sources if transient error.
+      }
+    } finally {
+      setSourcesLoading(false);
+    }
+  }, []);
+
+  const loadOpportunities = useCallback(
+    async (activeFilters: OpportunityFilters, signal?: AbortSignal) => {
+      setOppsLoading(true);
+      setOppsError(null);
+      try {
+        const data = await fetchOpportunities(activeFilters, signal);
+        setOpportunities(data.items);
+        setTotalOpportunities(data.total);
+        setSelectedId((prev) => {
+          if (prev && data.items.some((item) => item.id === prev)) return prev;
+          return data.items[0]?.id ?? null;
+        });
+      } catch (err) {
+        if (!(err instanceof DOMException && err.name === "AbortError")) {
+          setOppsError(
+            err instanceof Error ? err.message : "Failed to load opportunities.",
+          );
+        }
+      } finally {
+        setOppsLoading(false);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (section !== "discover") return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void loadOpportunities(filters, controller.signal);
+    }, filters.q ? 180 : 0);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [section, filters, loadOpportunities, checkCount]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadSources(controller.signal);
+    return () => controller.abort();
+  }, [loadSources, checkCount]);
+
+  const handleRunDiscovery = async () => {
+    setRunningDiscovery(true);
+    setOppsError(null);
+    try {
+      const result = await triggerDiscoveryRun();
+      setLastRun(result);
+      setLastRunBanner(result);
+      await Promise.all([loadOpportunities(filters), loadSources()]);
+    } catch (err) {
+      setOppsError(err instanceof Error ? err.message : "Discovery run failed.");
+    } finally {
+      setRunningDiscovery(false);
+    }
+  };
+
+  const handleUpdateLifecycle = async (
+    id: string,
+    status: Extract<ListingStatus, "active" | "saved" | "dismissed">,
+  ) => {
+    setUpdatingId(id);
+    setOppsError(null);
+    try {
+      const updated = await updateOpportunityLifecycle(id, status);
+      setOpportunities((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      if (filters.status && filters.status !== updated.listing_status) {
+        await loadOpportunities(filters);
+      }
+    } catch (err) {
+      setOppsError(
+        err instanceof Error ? err.message : "Failed to update listing status.",
+      );
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleImported = async (created: NormalizedOpportunity) => {
+    await loadOpportunities(filters);
+    if (created.id) setSelectedId(created.id);
+    void loadSources();
+  };
+
+  const verifiedCount = sources.filter((s) => s.policy_status === "verified").length;
+
   return (
     <div className="app">
-      <a className="skip-link" href="#main" onClick={(event) => { event.preventDefault(); heading.current?.focus(); }}>Skip to content</a>
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(event) => {
+          event.preventDefault();
+          heading.current?.focus();
+        }}
+      >
+        Skip to content
+      </a>
+
       <aside className="sidebar">
-        <div className="brand"><span className="brand-mark" aria-hidden="true">T</span><span>TiroKors</span></div>
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            T
+          </span>
+          <span>TiroKors</span>
+        </div>
+
         <nav aria-label="Workspace">
           {sections.map((item) => (
-            <a key={item.id} href={"#" + item.id} className={"nav-item" + (item.id === section ? " active" : "")} aria-current={item.id === section ? "page" : undefined}>
-              <span className="nav-icon" aria-hidden="true">{item.icon}</span><span>{item.label}</span>
+            <a
+              key={item.id}
+              href={"#" + item.id}
+              className={"nav-item" + (item.id === section ? " active" : "")}
+              aria-current={item.id === section ? "page" : undefined}
+            >
+              <span className="nav-icon" aria-hidden="true">
+                {item.icon}
+              </span>
+              <span>{item.label}</span>
             </a>
           ))}
         </nav>
+
         <div className="sidebar-footer">
-          <span className="quiet">Local workspace</span>
-          <span className="quiet version">Foundation · v0.1.0</span>
+          <span className="quiet">India · AI & Data Internships</span>
+          <span className="quiet version">Local workspace · v0.2.0</span>
         </div>
       </aside>
+
       <main id="main" className="main">
         <header className="topbar">
-          <span className="workspace-label">Workspace</span>
-          <div className="connection">
-            <span className={"status " + health} role="status" aria-live="polite"><span className="status-dot" />{statusLabel[health]}</span>
-            <button className="secondary" disabled={health === "checking"} onClick={() => setCheckCount((value) => value + 1)}>Check API</button>
+          <div className="topbar-left">
+            <h1 id="page-title" ref={heading} tabIndex={-1} className="topbar-title">
+              {sections.find((s) => s.id === section)?.label}
+            </h1>
+            {section === "discover" && (
+              <span className="scope">
+                {filters.india_only ? "India-eligible" : "All regions"}
+              </span>
+            )}
+          </div>
+
+          <div className="topbar-actions">
+            {section === "discover" && (
+              <>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    setSourcesOpen(true);
+                    void loadSources();
+                  }}
+                >
+                  Sources ({verifiedCount}/{sources.length})
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setImportOpen(true)}
+                >
+                  + Import
+                </button>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={runningDiscovery || health === "offline"}
+                  onClick={handleRunDiscovery}
+                >
+                  {runningDiscovery ? "Running..." : "Run discovery"}
+                </button>
+              </>
+            )}
+
+            <div className="connection">
+              <span className={"status " + health} role="status" aria-live="polite">
+                <span className="status-dot" />
+                {statusLabel[health]}
+              </span>
+              <button
+                type="button"
+                className="secondary"
+                disabled={health === "checking"}
+                onClick={() => setCheckCount((value) => value + 1)}
+              >
+                Check API
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="secondary"
+              aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+              onClick={() => setTheme((prev) => (prev === "light" ? "dark" : "light"))}
+            >
+              {theme === "light" ? "☾ Dark" : "☀ Light"}
+            </button>
           </div>
         </header>
-        <section className="page" aria-labelledby="page-title">
-          <div className="page-head">
-            <div>
-              <h1 id="page-title" ref={heading} tabIndex={-1}>{page.title}</h1>
-              <p>{page.subtitle}</p>
+
+        {health === "offline" && (
+          <div className="page-alert-wrap">
+            <div className="alert" role="alert">
+              Cannot reach the backend API. Check that local services are running, then click Check
+              API.
             </div>
-            {section === "discover" && <span className="scope">India · Internships</span>}
           </div>
-          {health === "offline" && (
-            <div className="alert" role="alert">Cannot reach the backend API. Check that the local services are running, then check the API again.</div>
-          )}
-          <section className="panel" aria-label={page.title}>
-            <header className="panel-header">
-              <h2>{section === "discover" ? "Opportunity inbox" : page.title}</h2>
-              <span className="tag">Not connected</span>
-            </header>
-            <div className="empty">
-              <span className="empty-mark" aria-hidden="true">{sections.find((item) => item.id === section)?.icon}</span>
-              <h3>{page.empty}</h3>
-              <p>{page.details}</p>
-            </div>
+        )}
+
+        {section === "discover" && (
+          <DiscoverView
+            opportunities={opportunities}
+            total={totalOpportunities}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            filters={filters}
+            onFiltersChange={setFilters}
+            sources={sources}
+            loading={oppsLoading}
+            error={oppsError}
+            updatingId={updatingId}
+            lastRunBanner={lastRunBanner}
+            onDismissBanner={() => setLastRunBanner(null)}
+            onUpdateLifecycle={handleUpdateLifecycle}
+            onOpenImport={() => setImportOpen(true)}
+            onRunDiscovery={handleRunDiscovery}
+            runningDiscovery={runningDiscovery}
+          />
+        )}
+
+        {section === "applications" && (
+          <section className="page" aria-label="Applications">
+            <section className="panel">
+              <header className="panel-header">
+                <h2>Application tracker</h2>
+                <span className="tag">Awaiting TK-07</span>
+              </header>
+              <div className="empty">
+                <span className="empty-mark" aria-hidden="true">
+                  ▤
+                </span>
+                <h3>Application workflow is not connected yet</h3>
+                <p>
+                  Human-approved application packets, one-time submission confirmation, and status
+                  tracking will appear here once the application backend workflow (TK-07) is
+                  implemented.
+                </p>
+              </div>
+            </section>
           </section>
-        </section>
+        )}
+
+        {section === "resumes" && (
+          <section className="page" aria-label="Resumes">
+            <section className="panel">
+              <header className="panel-header">
+                <h2>Resumes & role matching</h2>
+                <span className="tag">Awaiting TK-06 / TK-08</span>
+              </header>
+              <div className="empty">
+                <span className="empty-mark" aria-hidden="true">
+                  ▧
+                </span>
+                <h3>Resume management is not connected yet</h3>
+                <p>
+                  Base resume upload, role-specific tailoring, and match scoring will appear here
+                  once the resume & matching backend endpoints (TK-06 / TK-08) are implemented.
+                </p>
+              </div>
+            </section>
+          </section>
+        )}
+
+        {section === "settings" && (
+          <section className="page" aria-label="Settings">
+            <SettingsView apiOnline={health === "online"} />
+          </section>
+        )}
       </main>
+
+      <ManualImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={handleImported}
+      />
+
+      <SourceHealthDrawer
+        open={sourcesOpen}
+        sources={sources}
+        lastRun={lastRun}
+        loading={sourcesLoading}
+        runningDiscovery={runningDiscovery}
+        onClose={() => setSourcesOpen(false)}
+        onRefresh={() => void loadSources()}
+        onRunDiscovery={() => void handleRunDiscovery()}
+      />
     </div>
   );
 }
