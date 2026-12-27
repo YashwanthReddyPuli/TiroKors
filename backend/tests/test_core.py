@@ -115,3 +115,21 @@ def test_queue(database):
         assert transition(db, uid, 3, "failure")
     with factory.begin() as db:
         assert db.get(Task, uid).status == "failed"
+
+
+def test_handler_dispatch(database):
+    from app.core.queue import run_once
+
+    factory = get_session_factory()
+    kind = secrets.token_hex(12)
+    with factory.begin() as db:
+        uid = enqueue(db, kind, kind, {"board": "test"})
+
+    def handle(payload, heartbeat):
+        assert payload == {"board": "test"}
+        assert heartbeat()
+
+    assert run_once({kind: handle}, factory)
+    assert not run_once({kind: handle}, factory)
+    with factory.begin() as db:
+        assert db.get(Task, uid).status == "completed"

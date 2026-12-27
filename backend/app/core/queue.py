@@ -76,3 +76,32 @@ def transition(db: Session, task_id: UUID, attempt: int, action: str) -> bool:
         .values(**values)
     )
     return result.rowcount == 1
+
+
+def run_once(handlers: dict, factory) -> bool:
+    """Execute one registered short, idempotent job outside the claim transaction.
+
+    Requires a session factory with expire_on_commit=False. Return False if idle.
+    Only process explicitly registered jobs. Long handlers must renew their lease.
+    """
+    if not handlers:
+        return False
+    with factory.begin() as db:
+        row = claim(db, list(handlers))
+        if row is None:
+            return False
+        uid, attempt, kind, payload = row.id, row.attempts, row.kind, row.payload
+
+    def heartbeat():
+        with factory.begin() as db:
+            return transition(db, uid, attempt, "heartbeat")
+
+    try:
+        handlers[kind](payload, heartbeat)
+    except Exception:
+        action = "failure"
+    else:
+        action = "success"
+    with factory.begin() as db:
+        transition(db, uid, attempt, action)
+    return True
