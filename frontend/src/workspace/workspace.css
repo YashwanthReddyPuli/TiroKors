@@ -74,6 +74,24 @@
   align-items: start;
 }
 
+.tk-ws-two-col-even {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.tk-ws-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tk-ws-kpi {
+  font-size: 22px;
+  font-weight: 700;
+}
+
 .tk-ws-list {
   display: flex;
   flex-direction: column;
@@ -325,6 +343,93 @@
   border-color: var(--accent);
 }
 
+.tk-ws-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tk-ws-table th,
+.tk-ws-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tk-ws-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tk-ws-bar-row {
+  display: grid;
+  grid-template-columns: 95px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.tk-ws-bar-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.tk-ws-bar-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+.tk-ws-bar-val {
+  text-align: right;
+  font-weight: 600;
+}
+
+.tk-ws-skeleton-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tk-ws-skeleton-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tk-ws-skeleton-line {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  animation: tk-pulse 1.4s ease-in-out infinite;
+}
+
+.tk-ws-skeleton-wide {
+  width: 72%;
+}
+
+.tk-ws-skeleton-mid {
+  width: 45%;
+}
+
+@keyframes tk-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tk-ws-skeleton-line {
+    animation: none;
+  }
+}
+
 .tk-ws-kv {
   display: flex;
   flex-wrap: wrap;
@@ -369,7 +474,20 @@
 }
 
 @media (max-width: 900px) {
-  .tk-ws-two-col {
+  .tk-ws-two-col,
+  .tk-ws-two-col-even {
     grid-template-columns: 1fr;
+  }
+  .tk-ws-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .tk-ws-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .tk-ws-bar-row {
+    grid-template-columns: 78px minmax(0, 1fr) 28px;
   }
 }
