@@ -56,3 +56,7 @@ Choose **Preferred skills first** in Discover to prioritize listings mentioning 
 Open Sources and expand **Why listings were filtered** for counts. The [SmartRecruiters posting API](https://developers.smartrecruiters.com/docs/endpoints) is queried by country before pagination. At most 12 individual posting descriptions per board are requested for likely matches. If details are missing the source shows a warning. Some results may lack skills or pay data.
 
 **Check listing** highlights possible fee requests, sensitive information requests, suspicious links or messaging-only recruitment. Check the employer’s careers page independently. These are local text checks and can be wrong. No warning does not guarantee legitimacy. A changed destination host is flagged in Applications. If the warning set changes before approval, review and save the draft again.
+
+### Board coverage
+
+The December 27, 2026 expansion includes 17 of the 21 feeds in [TK-14 evidence](https://github.com/YashwanthReddyPuli/TiroKors/blob/6fec777dec6f8adce17a3aa9478c7ede866132f6/qa/india-source-evidence/evidence.json). Dropbox, Block, Braze and Prosus had no India postings in the sample and remain excluded. The 147 India postings were across all seniority levels. None passed the internship filter in that sample. Check Sources for current results.

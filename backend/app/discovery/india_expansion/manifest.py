@@ -1,4 +1,4 @@
-"""Additive manifest of 44 live-verified India-hiring public ATS boards (verified 2026-12-27)."""
+"""Additive manifest of live-verified India-hiring public ATS boards (verified 2026-12-27)."""
 
 from __future__ import annotations
 
@@ -453,6 +453,40 @@ INDIA_EXPANSION_MANIFEST: list[ExpandedSourceMetadata] = [
         known_limitations="No matching internship during verification",
     ),
 ]
+
+# TK-14 evidence at 6fec777, excluding four feeds with no India postings.
+for provider, board, employer, india_count in (
+    ("greenhouse", "imc", "IMC Trading", 14),
+    ("greenhouse", "point72", "Point72", 43),
+    ("greenhouse", "jumptrading", "Jump Trading", 3),
+    ("greenhouse", "worldquant", "WorldQuant", 7),
+    ("greenhouse", "akunacapital", "Akuna Capital", 1),
+    ("greenhouse", "optiverus", "Optiver US", 4),
+    ("greenhouse", "zenoti", "Zenoti", 29),
+    ("greenhouse", "commvault", "Commvault", 8),
+    ("greenhouse", "druva", "Druva", 6),
+    ("greenhouse", "qualtrics", "Qualtrics", 1),
+    ("greenhouse", "toast", "Toast", 8),
+    ("greenhouse", "mixpanel", "Mixpanel", 5),
+    ("greenhouse", "samsara", "Samsara", 6),
+    ("greenhouse", "flexport", "Flexport", 6),
+    ("ashby", "clickhouse", "ClickHouse", 3),
+    ("ashby", "temporal", "Temporal", 2),
+    ("ashby", "notion", "Notion", 1),
+):
+    host = "job-boards.greenhouse.io" if provider == "greenhouse" else "jobs.ashbyhq.com"
+    INDIA_EXPANSION_MANIFEST.append(
+        ExpandedSourceMetadata(
+            company_name=employer,
+            official_careers_url=f"https://{host}/{board}",
+            source_type=provider,
+            verified_board_id=board,
+            verification_date="2026-12-27",
+            india_hiring_evidence=f"TK-14: {india_count} India postings across all roles",
+            supported_pagination="Public job board list",
+            known_limitations="No eligible internships during initial verification",
+        )
+    )
 
 
 def to_source_capabilities(
