@@ -1,0 +1,375 @@
+/* Standalone workspace styles aligned with TiroKors light/dark theme variables. */
+
+.tk-ws-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tk-ws-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.tk-ws-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.tk-ws-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.tk-ws-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tk-ws-btn {
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.tk-ws-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tk-ws-btn-primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.tk-ws-btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.tk-ws-btn-secondary:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.tk-ws-segmented {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.tk-ws-two-col {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.tk-ws-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tk-ws-list-item {
+  text-align: left;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tk-ws-list-item:hover {
+  background: var(--surface-hover);
+}
+
+.tk-ws-list-item.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-muted);
+}
+
+.tk-ws-detail {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tk-ws-detail-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.tk-ws-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tk-ws-card-label {
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+
+.tk-ws-row-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tk-ws-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.tk-ws-muted {
+  color: var(--muted);
+}
+
+.tk-ws-small {
+  font-size: 12px;
+}
+
+.tk-ws-hash {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.tk-ws-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.tk-ws-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tk-ws-chip {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.tk-ws-chip-ok,
+.tk-ws-badge-ok {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  border: 1px solid var(--ok-border);
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.tk-ws-chip-warn,
+.tk-ws-badge-warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border: 1px solid var(--warn-border);
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.tk-ws-alert {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.tk-ws-alert-warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border: 1px solid var(--warn-border);
+}
+
+.tk-ws-alert-error {
+  background: var(--err-bg);
+  color: var(--err-text);
+  border: 1px solid var(--err-border);
+}
+
+.tk-ws-state {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 28px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.tk-ws-state-title {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.tk-ws-state-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 460px;
+}
+
+.tk-ws-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  max-height: 260px;
+  overflow: auto;
+}
+
+.tk-ws-diff {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tk-ws-diff-add {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.tk-ws-diff-rem {
+  background: var(--err-bg);
+  color: var(--err-text);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.tk-ws-kanban {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.tk-ws-kanban-col {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-subtle);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tk-ws-kanban-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.tk-ws-kanban-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tk-ws-kanban-card {
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.tk-ws-kanban-card.is-selected {
+  border-color: var(--accent);
+}
+
+.tk-ws-kv {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.tk-ws-link {
+  color: var(--accent);
+  text-decoration: underline;
+  word-break: break-all;
+}
+
+.tk-ws-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tk-ws-inline-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.tk-ws-bullets {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.tk-ws-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .tk-ws-two-col {
+    grid-template-columns: 1fr;
+  }
+}

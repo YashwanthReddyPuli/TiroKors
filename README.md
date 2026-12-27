@@ -1,7 +1,7 @@
 # TiroKors
 Open-source, self-hosted AI/data internship command center for India. Discover, match, prepare, approve and track — with the human in control.
 
-The integration branch includes owner login, a discovery inbox, manual import, saved preferences and a PostgreSQL worker. Resume matching is available on feat/matching. Document tailoring UI, application submission, communications and MCP remain separate work.
+The integration branch includes owner login, a discovery inbox, manual import, saved preferences and a PostgreSQL worker. Resume matching and the manual application tracker are available on feat/applications. Document tailoring UI, automated submission, communications and MCP remain separate work.
 
 After signing in, use manual import or run discovery. Only enabled, verified boards in the source catalog are queried. Check Sources for failures and counts. A completed search may have zero matching internships. Set AUTO_DISCOVERY=1 to enable a search on initial startup and repeats at the saved interval. Scheduling defaults to off.
 
@@ -24,3 +24,9 @@ Open Resumes to upload a readable PDF or DOCX (up to 10 MB). Each distinct file 
 Select a listing in Discover, pick a resume and compare. Skill coverage counts recognized terms in the listing title and description found in the resume. The separate ATS estimate weights keyword coverage at 80 points and basic readability at up to 20. Neither estimates acceptance. No recognized skills means no score.
 
 Optional gap ranking requires a provider and model ID under Settings. Set the matching worker secret in .env (GEMINI_API_KEY, GROQ_API_KEY or OPENAI_API_KEY) and recreate the worker. Ollama uses host.docker.internal on port 11434 and requires a reachable local model. Keep the host service private. Each comparison defaults to local scoring. Opting in sends the selected model ID and recognized matched and missing skill names to the chosen endpoint. Provider errors leave the local score intact.
+
+## Application tracker
+
+Open a listing in Discover, choose Prepare application and select a resume. Verify the HTTPS destination and add an optional cover letter. In Applications, review and approve the exact packet. Editing the draft cancels its approval. Submit manually on the official site and record the outcome separately. TiroKors does not transmit the packet. An uncertain outcome needs a verification note before resolution.
+
+Use the board or list to track interviews, offers and follow-ups. Enter times in IST. Due reminders appear on the board. Email and Telegram alerts are separate work. Removing a resume deletes its extracted text and match jobs. An existing application retains its cover letter, destination, filename, version ID, digest and event history.

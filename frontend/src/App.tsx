@@ -1,3 +1,4 @@
+import { Tracker } from "./components/Tracker";
 import { ResumeFiles } from "./components/ResumeTools";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -422,28 +423,7 @@ function Dashboard({onLogout}: {onLogout: () => void}) {
           />
         )}
 
-        {section === "applications" && (
-          <section className="page" aria-label="Applications">
-            <section className="panel">
-              <header className="panel-header">
-                <h2>Application tracker</h2>
-                <span className="tag">Awaiting TK-07</span>
-              </header>
-              <div className="empty">
-                <span className="empty-mark" aria-hidden="true">
-                  ▤
-                </span>
-                <h3>Application workflow is not connected yet</h3>
-                <p>
-                  Human-approved application packets, one-time submission confirmation, and status
-                  tracking will appear here once the application backend workflow (TK-07) is
-                  implemented.
-                </p>
-              </div>
-            </section>
-          </section>
-        )}
-
+        {section === "applications" && <Tracker />}
         {section === "resumes" && <ResumeFiles />}
         {section === "settings" && (
           <section className="page" aria-label="Settings">

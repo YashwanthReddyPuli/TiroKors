@@ -18,3 +18,11 @@ GET/PATCH /api/v1/preferences returns the full Preferences schema. Partial neste
 ## TK-06
 
 Owner-protected routes under /api/v1 use existing session and write headers. POST /resumes accepts multipart field file. GET /resumes lists id, name, created_at and recognized skills only. DELETE /resumes/{uuid} removes the snapshot and associated tasks. POST /opportunities/{uuid}/match accepts {"resume_id":"<uuid>","ai":false} and returns 202 with task_id. Poll GET /tasks/{task_id} for summary with score, ats, matched, missing, priority, ai and optional readability flags. Scores can be null. When ai is true, also supply provider matching the current settings or receive 409. AI only prioritizes gaps and must never add skills or change scores.
+
+## TK-08 manual applications
+
+All routes are owner-only under /api/v1. GET /applications returns the board. POST /applications accepts opportunity_id, resume_id, destination and optional cover_letter. Send the current revision when replacing a prepared, approved or failed draft. An opportunity has one record. POST /applications/{id}/approve requires revision and payload_hash from draftPayload.payloadHash. POST /applications/{id}/confirm requires those fields from the approved revision plus outcome (applied, needs_review or failed) and optional note. No action transmits a packet. Confirmation consumes approval.
+
+PATCH /applications/{id} requires revision with optional status from transitions, note, interview_at and follow_up_at. Times require UTC offsets. Use null to clear dates. Resolving needs_review requires a note. GET /applications/{id}/history returns newest events first. GET /analytics returns total, by_status and ID lists due and upcoming. A 409 requires refreshing or resolving the conflict. Do not replay writes automatically.
+
+The production workflow uses PostgreSQL rows and the readiness evaluator from the standalone approval module. The module's in-memory service is not the persistence layer. Question population and tailored document generation are not wired into this UI.

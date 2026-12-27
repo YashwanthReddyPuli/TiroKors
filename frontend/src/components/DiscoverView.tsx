@@ -1,3 +1,4 @@
+import { Prepare } from "./Tracker";
 import { ResumeMatch } from "./ResumeTools";
 import { KeyboardEvent, useRef } from "react";
 import type {
@@ -403,6 +404,7 @@ export function DiscoverView({
                 </div>
               </header>
 
+              {selected.id && <Prepare key={"draft"+selected.id} opportunity={selected.id} url={selected.apply_url} />}
               {selected.id && <ResumeMatch key={selected.id} id={selected.id} />}
               {selected.eligibility_reason && (
                 <div className="eligibility-note">

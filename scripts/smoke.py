@@ -67,4 +67,26 @@ if __name__ == "__main__":
         time.sleep(1)
     assert task["status"] == "completed"
     assert task["summary"]["score"] == 50 and task["summary"]["missing"] == ["SQL"]
+    draft = call(
+        "applications",
+        {
+            "opportunity_id": saved["id"],
+            "resume_id": row["id"],
+            "destination": "https://example.invalid/synthetic",
+            "cover_letter": "Synthetic smoke test",
+        },
+    )
+    path = "applications/" + draft["id"]
+    payload = {
+        "payload_hash": draft["draftPayload"]["payloadHash"],
+        "revision": draft["revision"],
+    }
+    approved = call(path + "/approve", payload)
+    assert approved["status"] == "approved"
+    recorded = call(
+        path + "/confirm",
+        {**payload, "revision": approved["revision"], "outcome": "failed"},
+    )
+    assert recorded["status"] == "failed" and not recorded["approvalState"]["approved"]
+    assert len(call(path + "/history")) == 3
     assert not call("auth/logout", {})["authenticated"]

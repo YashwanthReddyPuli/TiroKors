@@ -229,3 +229,82 @@ def test_resume_flow(database):
     assert client.delete("resumes/" + ids[0]).status_code == 200
     assert client.get("tasks/" + task).status_code == 404
     assert ids[1] in client.get("resumes").text
+
+
+def test_application_lifecycle(database):
+    from app.models import Resume
+
+    client = TestClient(app, base_url="http://testserver/api/v1/", headers={"X-TiroKors": "1"})
+    assert client.get("applications").status_code == 401
+    assert (
+        client.post("auth/login", headers={"Authorization": "Bearer " + database}).status_code
+        == 200
+    )
+    with get_session_factory().begin() as db:
+        resume = Resume(
+            name="Synthetic.pdf", digest=secrets.token_hex(32), content="Synthetic resume"
+        )
+        db.add(resume)
+    opp = client.post(
+        "opportunities/import",
+        json=dict(
+            title="Data Science Intern",
+            company="Synthetic " + secrets.token_hex(8),
+            location="India",
+        ),
+    ).json()
+    draft = dict(
+        resume_id=str(resume.id),
+        opportunity_id=opp["id"],
+        destination="https://example.invalid/apply",
+        cover_letter="Test",
+    )
+    first = client.post("applications", json=draft).json()
+    assert client.post("applications", json=draft).status_code == 409
+    path = "applications/" + first["id"]
+
+    def version(item):
+        return dict(revision=item["revision"], payload_hash=item["draftPayload"]["payloadHash"])
+
+    assert client.patch(path, json=dict(revision=1, status="applied")).status_code == 409
+    assert (
+        client.post(path + "/confirm", json=version(first) | {"outcome": "applied"}).status_code
+        == 409
+    )
+    assert (
+        client.post(path + "/approve", json=dict(revision=1, payload_hash="0" * 64)).status_code
+        == 409
+    )
+    approved = client.post(path + "/approve", json=version(first)).json()
+    assert approved["status"] == "approved"
+    assert client.post(path + "/approve", json=version(first)).status_code == 409
+    edited = client.post(
+        "applications", json=draft | dict(revision=2, cover_letter="New draft")
+    ).json()
+    assert not edited["approvalState"]["approved"]
+    assert (
+        client.post(path + "/confirm", json=version(approved) | {"outcome": "applied"}).status_code
+        == 409
+    )
+    lifecycle = "opportunities/" + opp["id"] + "/lifecycle"
+    assert client.patch(lifecycle, json={"status": "expired"}).status_code == 200
+    assert client.post(path + "/approve", json=version(edited)).status_code == 409
+    assert client.patch(lifecycle, json={"status": "saved"}).status_code == 200
+    approved = client.post(path + "/approve", json=version(edited)).json()
+    payload = version(approved) | {"outcome": "needs_review"}
+    assert client.post(path + "/confirm", json=payload).json()["status"] == "needs_review"
+    assert client.post(path + "/confirm", json=payload).status_code == 409
+    resolve = dict(revision=5, status="applied")
+    assert client.patch(path, json=resolve).status_code == 409
+    assert client.patch(path, json=resolve | {"note": "Verified receipt"}).status_code == 200
+    meeting = dict(
+        revision=6,
+        status="interview",
+        interview_at="2099-01-02T14:00:00+05:30",
+        follow_up_at="2020-01-01T10:00:00+05:30",
+    )
+    assert client.patch(path, json=meeting).status_code == 200
+    stats = client.get("analytics").json()
+    assert first["id"] in stats["upcoming"] and first["id"] in stats["due"]
+    assert client.patch(path, json=dict(revision=7, status="offer")).json()["followUpDueAt"] is None
+    assert [e["revision"] for e in client.get(path + "/history").json()] == list(range(8, 0, -1))
