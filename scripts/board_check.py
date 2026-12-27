@@ -7,20 +7,42 @@ from app.discovery.service import DiscoveryService, normalize_posting, screen
 from app.discovery.quality.internship import evaluate_internship_eligibility
 
 CANDIDATES = {
-    "greenhouse": [
-        "sezzle",
-        "sezzleinternships",
-        "addepar1",
-        "postmanlabs",
-        "phonepe",
-        "slice",
-        "clevertap",
-        "atlassian",
-        "inmobi",
-        "sprinklr",
+    "ashby": [
+        "certifyos",
+        "prosus",
+        "sprinto-careers",
+        "plivo",
+        "atlan",
+        "relevanceai",
+        "glean",
+        "elevenlabsindia",
     ],
-    "ashby": ["parspec", "smallest", "speak", "mercor", "sprinto", "haptik", "leena"],
-    "lever": ["dreamsports", "hyperverge", "fampay", "jar", "quizizz", "upstox"],
+    "lever": [
+        "weekdayworks",
+        "paytmpayments",
+        "sliceit",
+        "porter",
+        "unacademy",
+        "pattern",
+        "aera",
+        "zeta",
+        "tekion",
+        "velotio",
+    ],
+    "greenhouse": [
+        "phonepeindia",
+        "gleanwork",
+        "razorpaysoftwareprivatelimited",
+        "hackerrank",
+        "cleartax",
+        "postman",
+        "whatfix",
+        "6sense",
+        "sprinklrinc",
+        "miro",
+        "gravitonresearchcapital",
+        "towerresearchcapital",
+    ],
 }
 
 

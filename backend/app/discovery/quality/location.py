@@ -42,7 +42,7 @@ _INDIA_TEXT_RE = re.compile(
     r"(?i)\b(india|anywhere\s+in\s+india|remote\s*[-–(/]?\s*india|india\s*[-–)/]?\s*remote)\b"
 )
 # Case-sensitive standalone ISO-2 'IN' or ISO-3 'IND' to avoid matching lowercase 'in'.
-_INDIA_CODE_RE = re.compile(r"(?:^|[,;/(\s])(IN|IND)(?:$|[,;/)\s])")
+_INDIA_CODE_RE = re.compile(r"^(?:IN|IND)$|^(?i:remote|hybrid|onsite)\s*[-,( /]\s*(?:IN|IND)\)?$")
 
 _NON_INDIA_RE = re.compile(
     r"(?i)\b("
@@ -123,6 +123,16 @@ def normalize_location_and_eligibility(
     )
     has_non_india = bool(_NON_INDIA_RE.search(raw or "") or _US_STATE_CODE_RE.search(raw or ""))
 
+    if re.search(r"(?i)\b(?:except|excluding|outside|not in)\s+india\b", combined):
+        return NormalizedLocation(
+            raw_location=raw, work_mode=work_mode, eligibility_status="ineligible",
+            eligibility_reason="India explicitly excluded.",
+        )
+    if has_india and has_non_india and not _INDIA_TEXT_RE.search(raw or ""):
+        return NormalizedLocation(
+            raw_location=raw, work_mode=work_mode, eligibility_status="needs_review",
+            eligibility_reason="Conflicting country signals.",
+        )
     if has_india:
         return NormalizedLocation(
             raw_location=raw,

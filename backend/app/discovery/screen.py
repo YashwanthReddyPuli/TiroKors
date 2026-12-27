@@ -54,6 +54,44 @@ def compensation(item, floor):
         return True
     if item.currency != "INR" or item.stipend_period not in ("year", "month"):
         return False
-    return (item.stipend_max or item.stipend_min or 0) >= floor * (
-        12 if item.stipend_period == "year" else 1
-    )
+    return (item.stipend_min or 0) >= floor * (12 if item.stipend_period == "year" else 1)
+
+
+def preference_rejection(item, prefs):
+    """Apply owner constraints after India eligibility. Empty lists do not narrow results."""
+    from app.discovery.quality.location import CITY_ALIASES
+
+    def terms(key):
+        return [x.strip().casefold() for x in prefs.get(key, []) if x.strip()]
+
+    def contains(keyword):
+        return re.search(r"(?<!\w)" + re.escape(keyword) + r"(?!\w)", full)
+
+    full = f"{item.title}\n{item.description or ''}".casefold()
+    include = terms("keywords")
+    if include and not any(map(contains, include)):
+        return "keywords"
+    if not all(map(contains, terms("required_skills"))):
+        return "required_skills"
+    modes = terms("work_modes")
+    if modes and item.work_mode not in modes and len(set(modes)) < 3:
+        return "work_mode"
+    if prefs.get("duration_months"):
+        duration = re.fullmatch(r"(\d+) months?", item.internship_duration or "", re.I)
+        if not duration or int(duration[1]) not in prefs["duration_months"]:
+            return "duration"
+    locations = terms("locations")
+    if locations and "india" not in locations:
+        loc = normalize_location_and_eligibility(item.location, title=item.title)
+        for place in locations:
+            if place in ("remote", "remote (india)") and item.work_mode == "remote":
+                break
+            if CITY_ALIASES.get(place, (None,))[0] in loc.canonical_cities:
+                break
+            if re.search(
+                r"(?<!\w)" + re.escape(place) + r"(?!\w)", (item.location or "").casefold()
+            ):
+                break
+        else:
+            return "location"
+    return None

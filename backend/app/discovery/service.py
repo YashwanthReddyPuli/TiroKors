@@ -59,7 +59,7 @@ DEFAULT_PREFERENCES: dict[str, object] = {
     ],
     "keywords": ["intern", "internship", "python", "pytorch", "llm", "rag"],
     "excluded_keywords": ["senior", "staff", "principal", "director", "10+ years"],
-    "required_skills": ["Python", "SQL"],
+    "required_skills": [],
     "preferred_skills": ["PyTorch", "FastAPI", "LangGraph", "Docker"],
     "locations": [
         "India",
@@ -72,7 +72,7 @@ DEFAULT_PREFERENCES: dict[str, object] = {
     ],
     "work_modes": ["remote", "hybrid", "onsite"],
     "stipend_min_inr": 0,
-    "duration_months": [2, 3, 6],
+    "duration_months": [],
     "discovery_frequency_hours": 12,
     "ai_provider": "gemini",
     "ai_model": "gemini-2.5-flash",
@@ -329,6 +329,7 @@ class DiscoveryService:
                         continue
                     internships_kept += 1
                     norm = normalize_posting(raw)
+                    norm.internship_duration = info.duration or norm.internship_duration
                     norm.role_category = screen.role(norm, custom_categories, excluded_list)
                     if not norm.role_category:
                         rejected["role"] += 1
@@ -336,6 +337,10 @@ class DiscoveryService:
                     screen.locate(norm)
                     if norm.eligibility_status != "eligible":
                         rejected[norm.eligibility_status] += 1
+                        continue
+                    reason = screen.preference_rejection(norm, prefs)
+                    if reason:
+                        rejected[reason] += 1
                         continue
                     if not screen.compensation(norm, prefs.get("stipend_min_inr", 0)):
                         rejected["stipend"] += 1

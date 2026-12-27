@@ -77,3 +77,29 @@ def test_boilerplate_is_not_role_evidence():
     ):
         assert screen.role(sample(title=title), None, [])
     assert screen.role(sample(title="GIS Intern"), {"Maps": ["GIS"]}, []) == "Maps"
+
+
+def test_owner_filters_and_ambiguity():
+    job = sample()
+    job.description = "Python, PyTorch and SQL"
+    screen.locate(job)
+    check = screen.preference_rejection
+    assert not check(job, {"locations": ["Bangalore"], "keywords": ["Java", "Python"]})
+    assert check(job, {"required_skills": ["SQL", "C++"]}) == "required_skills"
+    assert check(job, {"keywords": ["Java"]}) == "keywords"
+    assert check(job, {"locations": ["Mumbai"]}) == "location"
+    assert check(job, {"work_modes": ["remote"]}) == "work_mode"
+    for location in ("Remote worldwide except India", "Carmel, IN", "WORK IN PARIS"):
+        row = sample(location)
+        screen.locate(row)
+        assert row.eligibility_status != "eligible"
+
+
+def test_duration_and_guaranteed_stipend():
+    row = sample()
+    row.description = "Stipend INR 15000 - 30000 / month"
+    assert not screen.compensation(row, 20000)
+    assert screen.compensation(row, 15000)
+    row.internship_duration = "3 months"
+    assert not screen.preference_rejection(row, {"duration_months": [3]})
+    assert screen.preference_rejection(row, {"duration_months": [6]}) == "duration"

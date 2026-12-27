@@ -18,8 +18,8 @@ from app.discovery.india_expansion import (
 from app.discovery.india_expansion.base import ExpansionHttpConfig, validate_expansion_host
 
 
-def test_manifest_has_26_verified_boards_and_converts_to_capabilities():
-    assert len(INDIA_EXPANSION_MANIFEST) == 26
+def test_manifest_has_verified_boards_and_converts_to_capabilities():
+    assert len(INDIA_EXPANSION_MANIFEST) >= 32
     for entry in INDIA_EXPANSION_MANIFEST:
         assert entry.connector_status == "verified"
         assert entry.official_careers_url.startswith("https://")
@@ -27,7 +27,7 @@ def test_manifest_has_26_verified_boards_and_converts_to_capabilities():
         assert entry.india_hiring_evidence
 
     caps = to_source_capabilities()
-    assert len(caps) == 26
+    assert len(caps) == len(INDIA_EXPANSION_MANIFEST)
     assert all(c.policy_status == "verified" and c.enabled for c in caps)
 
 
