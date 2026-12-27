@@ -21,3 +21,4 @@ artifacts/
 /resumes/
 !.gitkeep
 .DS_Store
+*.egg-info/

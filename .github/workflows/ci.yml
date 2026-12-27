@@ -7,6 +7,18 @@ permissions:
   contents: read
 jobs:
   backend:
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: tirokors_test
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 12
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:ci-only@127.0.0.1:5432/tirokors_test
+      TIRO_TEST_DATABASE_URL: postgresql+psycopg://postgres:ci-only@127.0.0.1:5432/tirokors_test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -17,6 +29,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install '.[dev]'
+      - run: alembic upgrade head
       - run: python -m pytest -q
   frontend:
     runs-on: ubuntu-latest

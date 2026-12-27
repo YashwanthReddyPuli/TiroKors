@@ -1,0 +1,117 @@
+import os
+import secrets
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+from sqlalchemy import update
+
+from app.api.v1.core import Preferences
+from app.core.config import get_settings
+from app.core.database import get_engine, get_session_factory
+from app.core.queue import claim, enqueue, transition
+from app.main import app
+from app.models import Task
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"stipend_min_inr": -1},
+        {"api_key": "secret"},
+        {"roles": [" "]},
+        {"notifications": {"email": "yes"}},
+        {"discovery_frequency_hours": 0},
+    ],
+)
+def test_validation(bad):
+    with pytest.raises(ValidationError):
+        Preferences.model_validate(bad)
+
+
+@pytest.fixture
+def database(monkeypatch):
+    url = os.getenv("TIRO_TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Needs a dedicated migrated PostgreSQL test database")
+    monkeypatch.setenv("DATABASE_URL", url)
+    token = secrets.token_urlsafe(32)
+    monkeypatch.setenv("OWNER_TOKEN", token)
+    get_settings.cache_clear()
+    get_engine.cache_clear()
+    yield token
+    get_engine().dispose()
+    get_engine.cache_clear()
+    get_settings.cache_clear()
+
+
+def test_owner(database):
+    client = TestClient(app)
+    endpoint = "/api/v1/preferences"
+    headers = {"X-TiroKors": "1"}
+    assert client.get(endpoint).status_code == 401
+    assert (
+        client.post("/api/v1/auth/login", headers={"Authorization": "Bearer invalid"}).status_code
+        == 401
+    )
+    response = client.post("/api/v1/auth/login", headers={"Authorization": "Bearer " + database})
+    assert response.status_code == 200 and "HttpOnly" in response.headers["set-cookie"]
+    cookie = client.cookies.get("tk_session")
+    assert client.patch(endpoint, json={}).status_code == 403
+    assert (
+        client.patch(
+            endpoint,
+            headers=headers,
+            json={"roles": ["Agentic AI"], "notifications": {"email": True}},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.patch(
+            endpoint, headers=headers, json={"notifications": {"telegram": True}}
+        ).status_code
+        == 200
+    )
+    assert client.patch(endpoint, headers=headers, json={"unknown": True}).status_code == 422
+    saved = client.get(endpoint).json()
+    assert saved["roles"] == ["Agentic AI"]
+    assert saved["notifications"]["email"] and saved["notifications"]["telegram"]
+    assert client.post("/api/v1/auth/logout", headers=headers).status_code == 200
+    assert client.get(endpoint, headers={"cookie": "tk_session=" + cookie}).status_code == 401
+
+
+def test_queue(database):
+    factory = get_session_factory()
+    key = secrets.token_hex(16)
+    with factory.begin() as db:
+        uid = enqueue(db, key, key, {})
+        assert uid == enqueue(db, key, key, {})
+        with pytest.raises(ValueError):
+            enqueue(db, key, key, {"different": 1})
+    with factory.begin() as db:
+        assert claim(db, [key]).id == uid
+        with factory.begin() as other:
+            assert claim(other, [key]) is None
+    with factory.begin() as db:
+        assert transition(db, uid, 1, "heartbeat")
+        db.execute(
+            update(Task)
+            .where(Task.id == uid)
+            .values(lease_until=datetime.now(UTC) - timedelta(hours=1))
+        )
+    with factory.begin() as db:
+        assert claim(db, [key]).attempts == 2
+        assert not transition(db, uid, 1, "success")
+        assert transition(db, uid, 2, "failure")
+    with factory.begin() as db:
+        assert claim(db, [key]) is None
+        db.execute(
+            update(Task)
+            .where(Task.id == uid)
+            .values(run_after=datetime.now(UTC) - timedelta(hours=1))
+        )
+        assert claim(db, [key]).attempts == 3
+        assert transition(db, uid, 3, "failure")
+    with factory.begin() as db:
+        assert db.get(Task, uid).status == "failed"

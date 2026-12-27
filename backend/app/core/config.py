@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: SecretStr
+    owner_token: SecretStr = SecretStr("")
     app_name: str = "TiroKors"
     app_version: str = "0.1.0"
     log_level: str = "INFO"

@@ -2,7 +2,9 @@
 
 from fastapi import FastAPI
 
+from app.api.v1.core import router as core_router
 from app.api.v1.health import router as health_router
+from app.core.owner import router as owner_router
 
 app = FastAPI(
     title="TiroKors",
@@ -17,3 +19,7 @@ app.include_router(health_router, prefix="/api/v1")
 @app.get("/api/v1/status", tags=["health"])
 def status() -> dict[str, str]:
     return {"service": "tirokors-api", "version": app.version, "stage": "foundation"}
+
+
+app.include_router(owner_router, prefix="/api/v1")
+app.include_router(core_router, prefix="/api/v1")
