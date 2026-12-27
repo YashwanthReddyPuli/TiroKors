@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.core.database import get_session_factory
 from app.core.owner import require_owner
-from app.discovery.catalog import ALL_ROLES
+from app.discovery.catalog import CS_ROLES
 from app.models import Preference, Task
 
 router = APIRouter(dependencies=[Depends(require_owner)])
@@ -26,7 +26,7 @@ class Alerts(Strict):
 
 
 class Preferences(Strict):
-    roles: Terms = list(ALL_ROLES)
+    roles: Terms = list(CS_ROLES)
     keywords: Terms = []
     excluded_keywords: Terms = []
     required_skills: Terms = []

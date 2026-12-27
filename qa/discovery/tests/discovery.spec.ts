@@ -109,7 +109,7 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     await expect(worker).toContainText("Missing bot token or chat ID");
     await expect(worker).toContainText("Missing SMTP settings or owner email");
     const stipendInput = page.getByLabel("Minimum stipend (INR / month)");
-    await expect(page.getByRole("button",{name:"All CS + Quant", exact:true})).toHaveAttribute("aria-pressed","true");
+    await expect(page.getByRole("button",{name:"CS only", exact:true})).toHaveAttribute("aria-pressed","true");
     await page.getByRole("button",{name:"Quant only"}).click();
     await page.getByLabel("On-site",{exact:true}).uncheck();
     await page.getByLabel("Hybrid",{exact:true}).uncheck();
@@ -123,7 +123,7 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     await expect(page.getByRole("button",{name:"Quant only"})).toHaveAttribute("aria-pressed","true");
     await expect(page.getByLabel("On-site",{exact:true})).not.toBeChecked();
     await expect(page.getByLabel("Remote / online",{exact:true})).toBeChecked();
-    await page.getByRole("button",{name:"All CS + Quant",exact:true}).click();
+    await page.getByRole("button",{name:"CS only",exact:true}).click();
     await page.getByLabel("On-site",{exact:true}).check();
     await page.getByLabel("Hybrid",{exact:true}).check();
     await page.getByRole("button", {name:"Save preferences"}).click();

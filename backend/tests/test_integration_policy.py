@@ -125,8 +125,13 @@ def test_all_cs_quant_and_custom_presets():
     from app.api.v1.core import Preferences
 
     roles = Preferences().roles
-    assert roles == PRESETS["All CS + Quant"]
-    all_cs = categories_for(roles)
+    assert roles == PRESETS["CS only"]
+    cs = categories_for(roles)
+    for title in ("Product Management", "Quant Trading", "Business Analyst", "UI/UX Design"):
+        assert screen.role(sample(title=title + " Intern"), cs, []) is None
+    for title in ("Quant Developer", "AI Engineer", "DevOps", "Cybersecurity", "IoT"):
+        assert screen.role(sample(title=title + " Intern"), cs, []) is not None
+    all_cs = categories_for(PRESETS["All CS + Quant"])
     for title, category in [
         ("Cybersecurity Intern", "Cybersecurity"),
         ("Intern - Cyber Security", "Cybersecurity"),

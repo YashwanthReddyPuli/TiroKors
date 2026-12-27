@@ -46,6 +46,10 @@ jobs:
           curl --fail --retry 5 http://127.0.0.1:8080/api/v1/health
           curl --fail http://127.0.0.1:8080/api/v1/ready
 
+      - name: Read-only candidate CS board audit
+        run: |
+          docker compose -p "${QA_COMPOSE_PROJECT}" --env-file "${QA_ENV_FILE}" exec -T worker python < scripts/board_check.py
+
       - name: Install Playwright Chromium and run browser QA suite
         working-directory: qa/discovery
         env:

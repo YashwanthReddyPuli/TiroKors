@@ -371,7 +371,17 @@ FAMILIES = {
     "Quant": QUANT,
 }
 ALL_ROLES = {name: terms for group in FAMILIES.values() for name, terms in group.items()}
-PRESETS = {"All CS + Quant": list(ALL_ROLES), "AI & Data": list(DATA), "Quant only": list(QUANT)}
+CS_ROLES = [
+    role for role in ALL_ROLES
+    if (role not in PRODUCT and role not in QUANT and role != "Business / Product Analyst")
+    or role in {"Quant Development", "ERP / SAP / Salesforce", "RPA"}
+]
+PRESETS = {
+    "CS only": CS_ROLES,
+    "All CS + Quant": list(ALL_ROLES),
+    "AI & Data": list(DATA),
+    "Quant only": list(QUANT),
+}
 
 
 def categories_for(roles):

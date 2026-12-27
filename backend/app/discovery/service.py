@@ -13,7 +13,7 @@ import httpx
 
 from app.discovery import screen, store
 from app.discovery.base import BaseConnector, ConnectorConfig, ConnectorError
-from app.discovery.catalog import ALL_ROLES, FAMILIES, categories_for
+from app.discovery.catalog import CS_ROLES, FAMILIES, categories_for
 from app.discovery.connectors import (
     AshbyConnector,
     GreenhouseConnector,
@@ -39,7 +39,7 @@ from app.skill_terms import mentions
 logger = logging.getLogger("tirokors.discovery.service")
 
 DEFAULT_PREFERENCES: dict[str, object] = {
-    "roles": list(ALL_ROLES),
+    "roles": list(CS_ROLES),
     "keywords": [],
     "excluded_keywords": [],
     "required_skills": [],
@@ -251,7 +251,7 @@ class DiscoveryService:
         )
 
         if not custom_categories:
-            custom_categories = categories_for(prefs.get("roles"))
+            custom_categories = categories_for(prefs.get("roles") or CS_ROLES)
         targets = [
             s
             for s in self.catalog
