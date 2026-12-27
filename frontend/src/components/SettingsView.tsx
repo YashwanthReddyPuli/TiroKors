@@ -254,7 +254,7 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
                   checked={notifyEmail}
                   onChange={(e) => setNotifyEmail(e.target.checked)}
                 />
-                <span>Email alerts (requires Gmail integration)</span>
+                <span>Email alerts (requires SMTP and owner email)</span>
               </label>
               <label className="checkbox-inline">
                 <input
@@ -262,7 +262,7 @@ export function SettingsView({ apiOnline }: SettingsViewProps) {
                   checked={notifyTelegram}
                   onChange={(e) => setNotifyTelegram(e.target.checked)}
                 />
-                <span>Telegram alerts (requires bot token)</span>
+                <span>Telegram alerts (requires bot token and chat ID)</span>
               </label>
             </div>
           </fieldset>

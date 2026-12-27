@@ -31,7 +31,7 @@ export function InboxPanel(){
           else {const res=await requestJson<{url:string}>("/api/v1/gmail/connect",{method:"POST"}); location.assign(res.url);}
         }catch{fail("Gmail connection change could not be confirmed.");}
       }}>{inbox.connected?"Disconnect Gmail":"Connect Gmail"}</button>}
-      <small>Mail suggestions require verification. External alerts require server credentials and opt-in below. Quiet hours run from 10 PM to 7 AM IST. Digest delivery starts at 9 AM IST.</small>
+      <small>Mail suggestions require verification. External alerts require server credentials and opt-in above. Quiet hours run from 10 PM to 7 AM IST. Digest delivery starts at 9 AM IST.</small>
       <details><summary>Recent updates ({inbox.items.length})</summary>
         {inbox.items.map((n,i)=><p key={i}>{formatIstDateTime(n.at)} · {n.message} {Object.entries(n.delivery).map(([k,v])=>k+" "+v).join(" · ")}</p>)}
       </details></>}

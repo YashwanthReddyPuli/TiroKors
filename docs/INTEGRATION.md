@@ -42,3 +42,7 @@ For Codex use the same command and arguments under `[mcp_servers.tirokors]` with
 - Discovery Browser QA exercises the owner flow, repeated imports, responsive layouts, persistence and live public discovery, followed by a synthetic application journey. Public inventory fluctuates. Source success alone establishes no match quality.
 - A [baseline search](https://github.com/YashwanthReddyPuli/TiroKors/actions/runs/52092813696) returned five unrelated titles. After requiring title evidence, a [repeat](https://github.com/YashwanthReddyPuli/TiroKors/actions/runs/52093405753) returned zero on the same 8,463 postings. Use the latest PR checks for current coverage.
 - Before release, validate provider access with owner-approved credentials, Gmail consent and revocation, delivery to a controlled recipient, native Windows Docker Desktop, keyboard and screen-reader behavior, dependency advisories and the final diff against main. Keep unsupported portals manual. No real submissions, recruiter messages, tags or releases during QA.
+
+## Dependency review
+
+Run the Release audit workflow alongside functional CI. Gitleaks scans the checked-out files. The dependency job resolves the backend in a fresh environment and runs pip-audit on all third-party runtime packages. The local audit reported CVE-2026-137940 for Pillow 13.0.0 via ReportLab 5.2.0 with no fix version listed. The application renders escaped text and does not call Pillow ImageMath. Keep release pending a clean audit or explicit risk review. No advisory is suppressed.
