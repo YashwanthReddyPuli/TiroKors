@@ -11,26 +11,28 @@ This optional template describes a single Ubuntu 24.04 x64 VM, a persistent Stan
 
 ## Preview from Bash with Azure CLI
 
-Use your own existing, empty resource group. Sign in and select the correct subscription first. Review the proposed resources and costs before separately approving any deployment.
+Use your own existing, empty resource group. Set VM_ADMIN to a non-root Linux username such as tkadmin. Sign in and select the correct subscription first. Review the proposed resources and costs before separately approving any deployment.
 
 ```bash
 az account show --query '{subscription:name, state:state}'
 az deployment group what-if --resource-group "$GROUP" \
   --template-file ops/azure/main.bicep \
-  --parameters clientIPv4="$CLIENT_IPV4" vmSize="$SIZE" sshPublicKey="$(cat "$HOME/.ssh/id_ed25519.pub")"
+  --parameters clientIPv4="$CLIENT_IPV4" vmSize="$SIZE" admin="$VM_ADMIN" sshPublicKey="$(cat "$HOME/.ssh/id_ed25519.pub")"
 ```
 
-After approval the same parameters apply to `az deployment group create`. Connect as tkadmin. Install Docker Engine with the Compose plugin, Git, OpenSSL, Python 3, curl, age and util-linux. Allow the trusted VM administrator to run Docker. Docker access grants root-equivalent privileges. Enable Docker at boot. Place the reviewed checkout at /opt/tirokors owned by tkadmin and follow the [private installation guide](../../docs/private-vm.md). Keep the default Compose project and database names. Use a single active worker. For the first run leave AUTO_DISCOVERY at 0 until preferences and backup recovery are verified. Keep the laptop worker stopped during cutover.
+After approval the same parameters apply to `az deployment group create`. Connect as the chosen VM administrator. Install Docker Engine with the Compose plugin, Git, OpenSSL, Python 3, curl, age and util-linux. Allow the trusted VM administrator to run Docker. Docker access grants root-equivalent privileges. Enable Docker at boot. Place the reviewed checkout at /opt/tirokors owned by that user and follow the [private installation guide](../../docs/private-vm.md). Keep the default Compose project and database names. Use a single active worker. For the first run leave AUTO_DISCOVERY at 0 until preferences and backup recovery are verified. Keep the laptop worker stopped during cutover.
 
 ## Backups and monitoring
 
 On a separate trusted device, generate the encryption identity with `age-keygen -o tk-backup.key` and derive the public recipient with `age-keygen -y tk-backup.key > recipients.txt`. Save the identity offline in two safe locations. Transfer only recipients.txt to the VM. Never put private keys or .env files in Git. From the checkout root on the VM run the following after confirming the app is healthy.
 
 ```bash
-sudo install -d -m 700 -o tkadmin /var/lib/tirokors-backups
+units="$(mktemp -d)"
+bash ops/azure/render-units.sh "$(id -un)" "$units"
+sudo install -d -m 700 -o "$(id -un)" /var/lib/tirokors-backups
 sudo install -d -m 755 /etc/tirokors
 sudo install -m 644 "$HOME/recipients.txt" /etc/tirokors/recipients.txt
-sudo install -m 644 ops/azure/tirokors-*.service ops/azure/tirokors-*.timer /etc/systemd/system/
+sudo install -m 644 "$units"/tirokors-*.service "$units"/tirokors-*.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl start tirokors-backup.service
 sudo systemctl start tirokors-check.service

@@ -102,3 +102,7 @@ jobs:
           az bicep build --file ops/azure/main.bicep --outfile "$RUNNER_TEMP/tirokors.json"
           systemd-analyze calendar '*-*-* 02:30:00 Asia/Kolkata'
           for script in ops/azure/*.sh; do bash -n "$script"; done
+          units="$(mktemp -d)"
+          bash ops/azure/render-units.sh synthetic "$units"
+          for unit in "$units"/*.service; do grep -qx 'User=synthetic' "$unit"; done
+          if bash ops/azure/render-units.sh root "$(mktemp -d)"; then exit 1; fi

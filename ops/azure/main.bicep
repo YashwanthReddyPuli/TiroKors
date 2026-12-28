@@ -21,7 +21,11 @@ param sshPublicKey string
 ])
 param vmSize string
 
-var admin = 'tkadmin'
+@description('Non-root Linux administrator and systemd service user.')
+@minLength(2)
+@maxLength(32)
+param admin string = 'tkadmin'
+
 var name = 'tirokors'
 var subnetRange = '10.85.0.0/24'
 
