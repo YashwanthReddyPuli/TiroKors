@@ -14,6 +14,10 @@
 2. In the right-hand detail panel, choose a resume version and click **Compare skills** (local deterministic keyword & ATS heuristic) or optionally enable AI comparison if a provider is configured.
 3. Review **Matched skills**, **Missing skills**, and **Heuristic ATS estimate** (estimates do not guarantee ATS outcomes).
 
+## Automatic shortlist
+
+Roughly every five minutes while idle, the worker evaluates eligible active and saved listings against stored resumes. A listing needs at least two recognized skills for automatic ranking. Coverage comes first, followed by missing required terms, project evidence, related skills and upload recency. You can override the suggested resume before preparing a draft. Automatic ranking runs locally. [Configure private match alerts](08-notifications.md) to receive selected results.
+
 ## Tailored downloads
 Choose a listing and a resume in Discover. Expand **Review tailored resume and drafts**. Check the text, changes, quality warnings, cover letter and recruiter draft. Local tailoring prioritizes existing evidence. The extracted text can lose layout or section boundaries, so compare against the original.
 

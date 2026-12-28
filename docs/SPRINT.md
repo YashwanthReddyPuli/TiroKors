@@ -1,4 +1,8 @@
-# Agent sprint — 72 hours from kickoff
+# Development status
+
+TK-35 brings password setup, recovery and session revocation into #53. TK-36 in #54 checks the local worker and frontend, restores database restart behavior and tests the Windows helper, backup and login after restart. The current catalog has 126 enabled feeds after retiring one stale endpoint. [Local acceptance checklist](guides/14-feature-status.md). Hosting and release are deferred.
+
+## Original sprint
 Target v0.1.0 release candidate, not a guarantee. Codex lead; Antigravity independent ticket batches. Up to available concurrency; only one leader. No background persistence assumed. Update statuses from actual test evidence.
 
 | Ticket | Owner / branch | Window | Dependencies | Acceptance |

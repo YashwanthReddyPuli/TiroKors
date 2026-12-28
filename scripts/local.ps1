@@ -20,7 +20,11 @@ function Invoke-LocalCompose {
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
     $path = Join-Path (Get-Location) '.env'
+    $identity = Join-Path (Get-Location) '.tirokors-project'
     if (-not (Test-Path -LiteralPath $path)) {
+        if (Test-Path -LiteralPath $identity) {
+            throw 'Missing .env for a known installation. Restore the original private configuration before starting.'
+        }
         if ($Action -notin 'Start','Prepare') { throw 'No installation here. Check your folder.' }
         $password = New-LocalSecret
         $sessionSecret = New-LocalSecret
@@ -46,6 +50,13 @@ try {
         throw 'Unrecognized .env. No changes made to it. Use a fresh checkout or the original deployment procedure.'
     }
     $project = $projectLine[0].Split('=')[1]
+    if (Test-Path -LiteralPath $identity) {
+        if ([IO.File]::ReadAllText($identity).Trim() -cne $project) {
+            throw 'Project name differs from this installation. Check the original .env and backup before continuing.'
+        }
+    } elseif ($Action -in 'Start','Prepare') {
+        [IO.File]::WriteAllText($identity, $project)
+    }
     Write-Host "Compose project $project"
     if ($Action -eq 'Prepare') { return }
     if ($Action -eq 'CopyToken') {
@@ -55,7 +66,7 @@ try {
         Write-Host 'Paste into the setup secret field, then clear the clipboard.'
         return
     }
-    foreach ($line in $lines) {
+    foreach ($line in @($lines) + @(Get-Content .env.example)) {
         if ($line -match '^([A-Z_0-9]+)=') {
             $name = $Matches[1]
             if (Test-Path "Env:$name") { throw "Shell overrides $name. Use a clean terminal." }

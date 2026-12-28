@@ -14,6 +14,7 @@ jobs:
         run: |
           ./scripts/local.ps1 -Action Prepare
           $first = (Get-FileHash .env).Hash
+          $null = [scriptblock]::Create((Get-Content qa/discovery/scripts/run-isolated-qa.ps1 -Raw))
           ./scripts/local.ps1 -Action Prepare
           if ($first -ne (Get-FileHash .env).Hash) { throw 'Existing configuration changed' }
           $lines = Get-Content .env
@@ -22,6 +23,14 @@ jobs:
           $session = $lines -match '^SESSION_SECRET=[a-f0-9]{64}$'
           $setup = $lines -match '^BOOTSTRAP_SECRET=[a-f0-9]{64}$'
           if ($session.Count -ne 1 -or $setup.Count -ne 1 -or $session[0].Split('=')[1] -eq $setup[0].Split('=')[1]) { throw 'Invalid setup secrets' }
+          Move-Item .env .env.saved
+          $blocked = $false
+          try { ./scripts/local.ps1 -Action Prepare } catch { $blocked = $true }
+          if (!$blocked -or (Test-Path .env)) { throw 'Recreated missing private configuration' }
+          (Get-Content .env.saved) -replace 'tirokors-[a-f0-9]{12}', 'tirokors-000000000000' | Set-Content .env
+          $blocked = $false
+          try { ./scripts/local.ps1 -Action Prepare } catch { $blocked = $true }
+          if (!$blocked) { throw 'Accepted a different Compose project' }
           Set-Content .env 'foreign configuration'
           $blocked = $false
           try { ./scripts/local.ps1 -Action Prepare } catch { $blocked = $true }

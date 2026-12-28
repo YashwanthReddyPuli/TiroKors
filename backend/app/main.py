@@ -18,7 +18,7 @@ from app.core.owner import router as owner_router
 app = FastAPI(
     title="TiroKors",
     version="0.1.0",
-    description="Development foundation for a self-hosted AI and data internship tracker.",
+    description="Local CS and quant internship discovery, resume matching and application tracking for India.",
 )
 
 

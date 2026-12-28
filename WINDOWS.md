@@ -1,37 +1,41 @@
-# TiroKors first run on Windows
+# TiroKors on Windows
 
-Keep the checkout and .env private, outside shared or cloud-synced folders. No external credentials are required to start.
+Use Git, PowerShell 5.1 or newer and Docker Desktop with Linux containers. Use a private local directory outside cloud sync. The first build downloads images and packages. No local Node, Python, AI account or cloud subscription is required to run the app.
 
-## Local agent checklist
+## Fresh installation
 
-1. Check Git, PowerShell 5.1 or later, WSL 2, virtualization, disk space and Docker Desktop with Compose v2. Start Docker Desktop and wait for Linux containers. Ask the owner if administrator access, a license acceptance, a restart or BIOS changes are required. Do not reboot automatically.
-2. Use a fresh clone in $HOME/TiroKors-Local. Preserve existing folders, development work and Docker volumes. If this helper already owns the installation, reuse its directory and .env. Never replace a missing .env on a previous installation without locating its old credentials and volume. For unrelated installations, stop and report the conflict. Check that port 8080 is available or belongs to this install. Never stop unrelated services.
-3. Verify the checkout SHA against the handoff. Check git status and git check-ignore .env. Inspect scripts/local.ps1 before running it. Do not change execution policy permanently or bypass organizational restrictions.
-4. Run from the checkout in PowerShell. The first command starts the stack. The second displays service status.
+Check Docker Desktop first. The first command should print `linux`. The second should show Compose 2.20.2 or newer. Use a current Docker Desktop if Compose rejects the health check options.
 
 ```powershell
-.\scripts\local.ps1
-.\scripts\local.ps1 -Action Status
+docker info --format '{{.OSType}}'
+docker compose version
 ```
 
-Expect db and backend healthy, frontend and worker running, migrate exited 0. The helper checks health, database readiness and public authentication status. Open http://127.0.0.1:8080. An anonymous GET /api/v1/auth/session returns authenticated=false.
-
-5. On first use only, the owner can copy the setup secret locally with the command below. Paste it into setup, choose a password and save all eight recovery codes privately before confirming. Clear clipboard history. Later sign-ins use the password alone. Start discovery in the dashboard after signing in.
-
-```powershell
-.\scripts\local.ps1 -Action CopyToken
-# After login
-Set-Clipboard -Value ' '
-```
-
-6. Report directory, SHA, service states, verification outcomes, source counts and any blockers. No feature work, real applications, outreach, account connections, database resets, synthetic test records, Git pushes, merges or releases. Do not run CI smoke or restore scripts on personal data. If startup fails, keep .env, inspect limited redacted logs, fix only local setup issues and retry. Use Start for subsequent starts.
+Follow the [quick start](README.md#start-on-windows). The helper records the Compose project name in a Git-ignored `.tirokors-project` file during Prepare or Start. A missing .env or a changed project name then blocks startup. Older copies without the marker need a manual check before first use. Startup waits for PostgreSQL, migration, API, worker check-in and the dashboard proxy. On the first visit, use **CopyToken** only to copy the setup secret. Never paste secrets or recovery codes into chat. [Login and recovery](docs/guides/02-first-run.md) explains how to recover access.
 
 ## Everyday commands
 
-```powershell
-.\scripts\local.ps1
-.\scripts\local.ps1 -Action Status
-.\scripts\local.ps1 -Action Stop
-```
+Run these from your installation folder. Use only the command you need.
 
-The helper uses a unique Compose project saved in .env. For troubleshooting run docker compose logs --tail 40 worker from this directory. Never use down -v. For backups use the actual printed project name in place of tirokors in the [recovery guide](docs/guides/10-backup-restore.md). Automatic discovery and optional integrations stay disabled on first install.
+| Action | PowerShell |
+| --- | --- |
+| Start or apply a configuration change | `.\scripts\local.ps1` |
+| Start without opening a browser | `.\scripts\local.ps1 -NoBrowser` |
+| Check running services and the anonymous session endpoint | `.\scripts\local.ps1 -Action Check` |
+| Inspect stopped and running containers | `.\scripts\local.ps1 -Action Status` |
+| Stop and keep the database | `.\scripts\local.ps1 -Action Stop` |
+| Back up the running database | `pwsh -File .\scripts\local.ps1 -Action Backup` |
+
+Backup requires PowerShell 7.4+ and Python 3.12. It defaults to `$HOME\TiroKorsBackups`. Use `-BackupRoot D:\PrivateBackups` to choose another private directory outside Git. The default helper expects the standard database name and user. [Verify the backup](docs/guides/10-backup-restore.md) before updating.
+
+## Update an existing installation
+
+1. In the original checkout run `git status --short --branch`, `docker compose ls -a` and `docker compose ps -a`. Confirm that you recognize the project and its database. If the old setup used an explicit `-p`, keep using that same project name on every Compose command. Stop if the original configuration is missing.
+2. While the existing database is running, use the [backup guide](docs/guides/10-backup-restore.md). Save a private copy of your original `.env` separately. Preserve the signing key, database credentials and project name.
+3. Review the target changes. For a clean checkout **already on fix/local-workflow**, run `git pull --ff-only origin fix/local-workflow`. For older branches, fetch the reviewed commit and check ancestry first. If a fast-forward fails, preserve the checkout and resolve the branch difference before updating. Never reset local work to force an upgrade.
+4. Rerun the same startup method. The helper recognizes its generated `tirokors-<12 hex digits>` project names. For manual installations use `docker compose up -d --build --wait` with your original project options. Migration runs before the app starts.
+5. Visit [the local dashboard](http://127.0.0.1:8080). An older installation may ask for its existing owner token once to set a password. Verify saved listings, resumes and settings. If an initialized installation unexpectedly asks for first setup or looks empty, stop and check the project and volume before entering anything.
+
+## When startup fails
+
+A completed migration exits with code 0. The other four services should be healthy. Check [troubleshooting](docs/guides/11-troubleshooting.md) for Docker, ports and login errors. Never run smoke tests, restore tests or volume removal commands against personal data.

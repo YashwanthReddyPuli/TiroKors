@@ -4,7 +4,7 @@ Isolated Playwright end-to-end QA suite for TiroKors discovery, owner authentica
 
 ## Safety Rules
 - Uses an isolated Docker Compose project (`tirokors-qa-<random>`) with a fresh PostgreSQL volume (`down -v` on cleanup).
-- Generates temporary random `POSTGRES_PASSWORD` and `OWNER_TOKEN` at runtime; never reads personal `.env` files.
+- Generates temporary random database, session, setup and test login secrets at runtime; never reads personal `.env` files.
 - `.gitignore` excludes `node_modules/`, `test-results/`, `playwright-report/`, `.env.qa*`, cookies, and traces.
 - Never submits applications, visits external apply forms, or sends messages.
 
@@ -16,14 +16,15 @@ npx playwright install chromium
 ```
 
 ## Running the Isolated QA Suite
-Start Docker Desktop, then run:
+Start Docker Desktop. Use a clean PowerShell session with port 8080 available and no personal service variables. Then run from qa/discovery.
 ```powershell
 .\scripts\run-isolated-qa.ps1
 ```
 
 Or against an already-running isolated stack:
 ```powershell
-$env:QA_OWNER_TOKEN = "<temporary-token>"
+$env:QA_OWNER_TOKEN = "<temporary-setup-secret>"
+$env:QA_TEST_PASSWORD = "<temporary-password>"
 $env:QA_BASE_URL = "http://127.0.0.1:8080"
 npx playwright test
 ```

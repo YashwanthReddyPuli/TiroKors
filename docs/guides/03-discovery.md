@@ -61,6 +61,10 @@ Open Sources and expand **Why listings were filtered** for counts. The [SmartRec
 
 ### Board coverage
 
+The [December 28 check](https://github.com/YashwanthReddyPuli/TiroKors/actions/runs/52236708771) queried 126 verified feeds successfully and found eight eligible listings. This is a historical sample. Enterpret was removed after the company moved its job board. Open Sources for current results.
+
+### Earlier audits
+
 The December 27, 2026 expansion includes 17 of the 21 feeds in [TK-14 evidence](https://github.com/YashwanthReddyPuli/TiroKors/blob/6fec777dec6f8adce17a3aa9478c7ede866132f6/qa/india-source-evidence/evidence.json). Dropbox, Block, Braze and Prosus had no India postings in the sample and remain excluded. The 147 India postings were across all seniority levels. None passed the internship filter in that sample. Check Sources for current results.
 
-The [CS feed audit](https://github.com/YashwanthReddyPuli/TiroKors/actions/runs/52131967743) checked 18 additional boards on December 27, 2026. Five returned India internships in the CS preset. Interview Kickstart, Drivetrain, Wayground, Greenland Investment Management and Instawork bring the enabled total to 76. A returned listing does not guarantee applications are still open.
+The [CS feed audit](https://github.com/YashwanthReddyPuli/TiroKors/actions/runs/52131967743) checked 18 additional boards on December 27, 2026. Five returned India internships in the CS preset. Interview Kickstart, Drivetrain, Wayground, Greenland Investment Management and Instawork brought the enabled total to 76 at that point. A returned listing does not guarantee applications are still open.

@@ -22,3 +22,11 @@ artifacts/
 !.gitkeep
 .DS_Store
 *.egg-info/
+
+# Local installation identity, database exports and browser QA output
+.tirokors-project
+*.dump
+tirokors-backup-*/
+playwright-report/
+test-results/
+*.trace.zip

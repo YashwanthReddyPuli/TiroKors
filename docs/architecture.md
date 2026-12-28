@@ -14,15 +14,24 @@ flowchart TD
  W --> P[AI providers: Gemini / Groq / OpenAI / Ollama]
  W --> G[Gmail tracking]
  W --> T[Telegram / email notifications]
- W --> R[Private resume volume]
+ API --> R[Resume extraction and rendering]
+ R --> DB
 ```
 
-## Product rules
-Roles and exclusions, India location, work mode, stipend, eligibility, schedule and AI model are editable. Unknown facts require review, not false certainty. Match gate: explicit eligibility before score; weights required skills 35, projects/experience 20, preferred skills 15, role relevance 15, location 10, stipend 5; unknown facts lower confidence. ATS estimate is heuristic. Risk flags cite evidence and never guarantee safety. Multiple versioned resumes, truthful cover letter/recruiter draft, one-time approval binds exact payload; official application link is default. Only verified or manual-confirmed outcomes are submitted. Gmail correlation uncertain cases require manual review.
-## Source strategy
-MVP public documented job board feeds (Greenhouse, Lever, Ashby, subject to permitted use), manual imports. LinkedIn, Internshala, Naukri, Indeed, Wellfound, Unstop, Foundit, Cutshort, Hirist, AICTE and Telegram source capabilities must be individually validated. Native alerts/manual imports and authorized bot channels are alternatives; never label imports as autonomous scrape. Keep provenance, last success, failures and unsupported status. No fabricated postings.
-## Deployment
-Local-first, loopback port 8080, private DB, health checks and one-shot migration. Development foundation is not production-ready authentication. Do not expose to internet until owner auth, secret handling, TLS, CSRF, dependency review, backup and rate limits tested. Worker and scheduler to be added, durable PostgreSQL job leases, idempotency and retry policies. Do not publish personal data or production .env.
+## Local runtime
+
+The frontend publishes only `127.0.0.1:8080`. Nginx serves static assets and proxies `/api/` to the internal FastAPI service. PostgreSQL stores task leases, extracted resume text, opportunities, preferences, password hashes, application history and encrypted Gmail authorization. Original resume binaries stay with the owner.
+
+Compose starts PostgreSQL, runs Alembic once, then starts the API and worker. The worker records its check-in in PostgreSQL and updates a container-local health marker after commit. Health checks require a recent marker and a working dashboard proxy. The worker polls a durable queue, runs optional searches at the saved interval and checks mail, shortlists and alerts about every five minutes while idle.
+
+## Discovery and matching
+
+Greenhouse, Lever, Ashby and SmartRecruiters supply permitted listings. Email parsing and manual imports supplement them. Listings pass India eligibility, role screening and duplicate checks. Local scoring compares recognized skills. [Resume ranking](guides/04-resumes.md) separates related evidence from exact matches. Optional AI prioritizes gaps. Risk warnings and ATS estimates are heuristics.
+
+## Owner boundaries
+
+The owner confirms setup and receives a revocable session. Writes require a same-origin client header. Approval binds the reviewed packet to its revision and content hash. Edits invalidate approval. The owner submits on the employer site and records the outcome. Gmail suggestions require review. External alerts and provider calls are opt-in.
+
 ## Reference projects
 https://github.com/Sarthzk/internship-tracker — source catalog and diffing
 https://github.com/vesaias/JobNavigator — modular job automation

@@ -4,7 +4,7 @@
 ```powershell
 docker compose down
 ```
-Your PostgreSQL volume (`tirokors_pgdata`), `.env`, and local backups remain intact.
+Your PostgreSQL volume (`<project>_pgdata`), `.env`, and local backups remain intact.
 
 ## Complete Removal (Destructive)
 > [!CAUTION]

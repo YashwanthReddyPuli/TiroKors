@@ -1,45 +1,45 @@
 # TiroKors
-Open-source, self-hosted CS and quant internship dashboard for India. Discover, match, prepare, approve and track — with the human in control.
 
-Use the **feat/owner-integration** branch for the [draft integration](docs/INTEGRATION.md). It includes the discovery dashboard, resume comparison, tailored downloads, application review, interview tracking, analytics exports and optional alerts. This branch is under review. Submission stays manual.
+A single-owner dashboard for finding computer science and quant internships in India. Search employer feeds, compare your resumes, prepare a tailored application and track interviews from one local workspace.
 
-New profiles search 62 CS categories. Existing profiles can select **Settings → CS only → Save preferences**. All 72 categories remain available for customization. [Choose roles and work modes](docs/guides/03-discovery.md).
+**Local preview** · [Windows setup](WINDOWS.md) · [Feature status](docs/guides/14-feature-status.md) · [Backup and restore](docs/guides/10-backup-restore.md) · [MIT license](LICENSE)
 
-After signing in, use manual import or run discovery. Only enabled, verified boards in the source catalog are queried. Check Sources for failures and counts. A completed search may have zero matching internships. Set AUTO_DISCOVERY=1 to enable a search on initial startup and repeats at the saved interval. Scheduling defaults to off.
+## Start on Windows
 
-[Optional AI, Gmail, Telegram and email checks](docs/guides/15-live-checks.md)
+For a **new installation**, start Docker Desktop in Linux container mode. Run these commands in PowerShell from a folder where you keep private projects. Git and PowerShell 5.1 or later are required. Docker supplies the application runtimes.
 
-## Local Docker setup
-Prerequisites: Git, Docker with Compose v2. Copy `.env.example` to `.env` and set a unique long PostgreSQL password and matching URL-encoded DATABASE_URL. Never commit .env.
-Generate two independent values with `python -c "import secrets; print(secrets.token_urlsafe(32))"` run twice. Set `SESSION_SECRET` and `BOOTSTRAP_SECRET` in your private .env. Use the setup secret once to create your password and save eight recovery codes. See [upgrades and recovery](docs/guides/02-first-run.md).
-```sh
-docker compose up --build --wait
+```powershell
+git clone --branch fix/local-workflow https://github.com/YashwanthReddyPuli/TiroKors.git TiroKors-Local
+cd TiroKors-Local
+.\scripts\local.ps1
 ```
-Open http://127.0.0.1:8080 (local only). API health is proxied at /api/v1/health. Database health and one-shot migrations gate backend start. Run `docker compose logs` for diagnosis and `docker compose down` to stop (preserves DB volume). No port exposed for DB. Do not expose foundation to public network.
-## Development
-See [agent instructions](AGENTS.md), [architecture](docs/architecture.md), [contracts](docs/CONTRACTS.md) and [72-hour sprint](docs/SPRINT.md). Agents work in isolated branches; no unattended application submission, fake results or unauthorized integration.
-## License
-MIT — see LICENSE.
 
-## Resume matching
+The helper creates a private `.env`, starts the services and opens [the dashboard](http://127.0.0.1:8080). Run `.\scripts\local.ps1 -Action CopyToken` once to copy the setup secret. Paste it into setup, choose your password, save the eight recovery codes privately and clear clipboard history. Use your password on subsequent visits.
 
-Open Resumes to upload a readable PDF or DOCX (up to 10 MB). Each distinct file creates a snapshot. PostgreSQL stores extracted text, filename and digest without the original binary. Protect your database volume and backups. Remove deletes a snapshot and its match jobs from the active database.
+**Already using TiroKors?** Keep your existing checkout, Compose project, volume and configuration together. [Back up before updating](WINDOWS.md#update-an-existing-installation). A fresh clone starts a separate workspace.
 
-Select a listing in Discover, pick a resume and compare. Skill coverage counts recognized terms in the listing title and description found in the resume. The separate ATS estimate weights keyword coverage at 80 points and basic readability at up to 20. Neither estimates acceptance. No recognized skills means no score.
+[Manual Docker setup](docs/guides/01-installation.md) covers other environments. Only the dashboard port is published, on loopback. Keep the service private.
 
-Optional gap ranking requires a provider and model ID under Settings. Set the matching worker secret in .env (GEMINI_API_KEY, GROQ_API_KEY or OPENAI_API_KEY) and recreate the worker. Ollama uses host.docker.internal on port 11434 and requires a reachable local model. Keep the host service private. Each comparison defaults to local scoring. Opting in sends the selected model ID and recognized matched and missing skill names to the chosen endpoint. Provider errors leave the local score intact.
+## Your first search
 
-## Application tracker
+1. **Settings** — Choose roles, work modes and minimum stipend. New profiles use 62 CS categories. All 72 categories are selectable. Save your preferences.
+2. **Discover** — Run discovery and open Sources to see successes and failures. Zero eligible results is possible. You can [import a listing manually](docs/guides/03-discovery.md).
+3. **Resumes** — Add one or more readable PDFs or DOCX files. Open a listing and [compare resume versions](docs/guides/04-resumes.md). Scores reflect recognized skills and readability. They cannot predict acceptance.
+4. **Applications** — Review the tailored documents, destination and cover letter. Approval applies to that exact draft. Submit on the employer's site yourself, then [record the outcome](docs/guides/06-applications.md). Track follow-ups, interviews and [analytics](docs/guides/09-analytics.md).
 
-Open a listing in Discover, choose Prepare application and select a resume. Verify the HTTPS destination and add an optional cover letter. In Applications, review and approve the exact packet. Editing the draft cancels its approval. Submit manually on the official site and record the outcome separately. TiroKors does not transmit the packet. An uncertain outcome needs a verification note before resolution.
+## Optional automation
 
-Use the board or list to track interviews, offers and follow-ups. Enter times in IST. Due reminders appear on the board. Configure optional [owner alerts](docs/guides/08-notifications.md) under Settings. Removing a resume deletes its extracted text and match jobs. An existing application retains its cover letter, destination, filename, version ID, digest and event history.
+The local worker runs while your computer is awake and Docker is running. Set `AUTO_DISCOVERY=1` in `.env` and rerun the startup command for scheduled searches. The default interval is two hours. Manual search works with scheduling off.
 
-### Automatic shortlist
+| Goal | Setup |
+| --- | --- |
+| Prioritize missing skills with a model | [Gemini, Groq, OpenAI or Ollama](docs/guides/05-ai-providers.md) |
+| Import jobs from labeled mail and review interview suggestions | [Read-only Gmail](docs/guides/07-gmail.md) |
+| Receive private shortlist alerts or digest emails | [Telegram and SMTP](docs/guides/08-notifications.md) |
+| Check a configured provider or delivery channel | [Live checks](docs/guides/15-live-checks.md) |
 
-After migrations, run the worker alongside the API. Set AUTO_DISCOVERY=1 for scheduled board searches. About every five minutes the worker checks eligible active or saved internships against all stored resumes locally. At least two recognizable skills are needed. Discover shows the highest skill coverage, with fewer explicitly required gaps breaking ties, followed by related project experience, other related skills and the newest resume. You can override it before preparing an application. No cloud model call or submission happens in the background.
+None of these accounts are required for discovery, local matching or tracking. Keep your original resume files. PostgreSQL stores extracted text, metadata and application history. Protect backups and store the matching `.env` separately.
 
-* In Gmail, create the exact label `TiroKors/Jobs` and filter new job alerts into it. In Settings connect Gmail, switch on **Import new job alerts** and save. Enable after connecting. The import starts at opt-in, independently of interview sync. It handles 20 messages per pass. Supported sender domains are linkedin.com, indeed.com, naukri.com, internshala.com, wellfound.com, cutshort.io, foundit.in, hirist.tech and unstop.com with matching Google DMARC results. Only direct supported job links and simple layouts work. A plain text card has title, employer, location, optional Skills line and URL on separate lines. HTML cards start with the linked title. Redirects and incomplete cards are skipped. The worker never follows links. Only extracted listing fields and recognized skills are saved. Explicit work modes and monthly INR stipends are supported. Provider templates still need live verification.
-* Set TELEGRAM_BOT_TOKEN and a positive private TELEGRAM_CHAT_ID locally. In Settings → Notifications enable Telegram and **Private match alerts**, choose a minimum coverage (85% default) and save. New qualifying listings can send role, company, location, work mode, known INR stipend and deadline, score, short resume ID, skill highlights and gaps outside the digest. Quiet hours default to 22:00–07:00 IST and the digest to 09:00 IST. Change both in Notifications. Up to five alerts are reserved per pass, once per listing. Uncertain deliveries do not retry automatically. Existing listings are scored without a backlog of alerts. Search counts stay on the dashboard.
+## Project documentation
 
-For a personal server that stays online while your laptop is off, follow the [private VM guide](docs/private-vm.md).
+[Documentation index](docs/README.md) · [Architecture](docs/architecture.md) · [API](docs/CONTRACTS.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)

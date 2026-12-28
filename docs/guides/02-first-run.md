@@ -25,9 +25,6 @@ To start again later:
 docker compose up -d
 ```
 
-## 4. Updating Your Installation
-```powershell
-git pull origin main
-docker compose up -d --build --wait
-```
-`migrate` automatically runs `alembic upgrade head` before `backend` starts.
+## 4. Updating your installation
+
+Follow the [upgrade checklist](../../WINDOWS.md#update-an-existing-installation). Keep the original project name and credentials. Compose runs Alembic before the backend and worker start. After setup you can clear BOOTSTRAP_SECRET and recreate the backend. Keep SESSION_SECRET unchanged. If the old OWNER_TOKEN is still providing the signing key, keep it private and unchanged as well.

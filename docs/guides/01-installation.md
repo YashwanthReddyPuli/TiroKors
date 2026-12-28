@@ -1,9 +1,11 @@
 # 01 — Installation (Windows & Docker Desktop)
 
+For the automated installer use the [Windows helper](../../WINDOWS.md). The manual steps below are for a fresh checkout. Use [the upgrade path](../../WINDOWS.md#update-an-existing-installation) if you already have data.
+
 ## System Requirements
 - **OS:** Windows 10/11 (64-bit) with WSL 2 enabled (or Linux/macOS)
 - **Git:** Git for Windows
-- **Docker:** Docker Desktop with Docker Compose v2 (`docker compose version`)
+- **Docker:** Docker Desktop with Docker Compose 2.20.2 or newer (`docker compose version`)
 - **Optional (local AI):** Ollama running on your host machine
 
 ## 1. Install and Start Docker Desktop
@@ -17,7 +19,7 @@ docker compose version
 
 ## 2. Clone the Repository
 ```powershell
-git clone --branch feat/owner-integration https://github.com/YashwanthReddyPuli/TiroKors.git
+git clone --branch fix/local-workflow https://github.com/YashwanthReddyPuli/TiroKors.git
 cd TiroKors
 ```
 
@@ -27,7 +29,7 @@ Copy `.env.example` to `.env` (never commit `.env` to Git):
 Copy-Item .env.example .env
 ```
 
-Generate a random PostgreSQL password and two independent secrets privately in PowerShell:
+In a private PowerShell window, generate the database password and two independent secrets. The next block prints them. Keep your terminal private and avoid transcripts.
 ```powershell
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 $b1 = New-Object byte[] 24; $rng.GetBytes($b1)

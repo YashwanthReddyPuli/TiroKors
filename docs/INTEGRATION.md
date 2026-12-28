@@ -1,4 +1,6 @@
-# TiroKors integration audit
+# Integration history
+
+The [current feature status](guides/14-feature-status.md) and [Windows guide](../WINDOWS.md) describe the working branch. #54 builds on #53, which reconciles the login work from #52 with #51. The source and UI changes from #49 and #50 are already included. The earlier audit below is historical.
 
 Draft [PR #40](https://github.com/YashwanthReddyPuli/TiroKors/pull/40) targets `feat/applications`. The starting point is #25 at `d9f7cb0`. All 26 earlier PRs were open at audit time. The [AGY handoff](../qa/handoff/AGY_HANDOFF.md) describes the original branches. The integration branch includes their work with the choices below. Do not stack the original PRs again.
 
