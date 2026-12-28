@@ -88,7 +88,7 @@ const callbackParams =
     ? new URLSearchParams(window.location.search)
     : null;
 if (callbackParams) {
-  window.history.replaceState(null, "", "/#settings");
+  window.history.replaceState(null, "", "/#settings/gmail");
 }
 let finishingGmail: Promise<unknown> | undefined;
 
@@ -107,8 +107,13 @@ function HourField({ label, value, update }: {
   );
 }
 
+function resolveSettingsTab(value?: string): SettingsTab {
+  return SETTINGS_NAV.some((item) => item.id === value) ? (value as SettingsTab) : "general";
+}
+
 interface SettingsViewProps {
   apiOnline: boolean;
+  requestedTab?: string;
   themePreference: ThemePreference;
   onChangeTheme: (next: ThemePreference) => void;
   onToast: (text: string, tone?: "info" | "success" | "error") => void;
@@ -116,13 +121,26 @@ interface SettingsViewProps {
 
 export function SettingsView({
   apiOnline,
+  requestedTab,
   themePreference,
   onChangeTheme,
   onToast,
 }: SettingsViewProps) {
   const [tab, setTab] = useState<SettingsTab>(() =>
-    callbackParams ? "gmail" : "general",
+    callbackParams ? "gmail" : resolveSettingsTab(requestedTab),
   );
+
+  useEffect(() => {
+    setTab(resolveSettingsTab(requestedTab));
+  }, [requestedTab]);
+
+  const selectTab = (next: SettingsTab) => {
+    setTab(next);
+    const target = `settings/${next}`;
+    if (window.location.hash.slice(1).toLowerCase() !== target) {
+      window.location.hash = target;
+    }
+  };
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -350,7 +368,7 @@ export function SettingsView({
             className="select settings-mobile-nav"
             aria-label="Settings section"
             value={tab}
-            onChange={(event) => setTab(event.target.value as SettingsTab)}
+            onChange={(event) => selectTab(event.target.value as SettingsTab)}
           >
             {SETTINGS_NAV.map((item) => (
               <option key={item.id} value={item.id}>
@@ -367,7 +385,7 @@ export function SettingsView({
                   type="button"
                   className={`settings-nav-item ${tab === item.id ? "active" : ""}`}
                   aria-current={tab === item.id ? "page" : undefined}
-                  onClick={() => setTab(item.id)}
+                  onClick={() => selectTab(item.id)}
                 >
                   <Icon size={15} />
                   <span>{item.label}</span>

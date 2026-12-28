@@ -46,3 +46,5 @@ Configure integrations in the server .env as needed, then run `docker compose up
 Run `bash ops/recovery/backup.sh tirokors "$HOME/tirokors-backups" .env` from the repository root with the default project and database names. Protect backups as sensitive resume and application data. Copy an encrypted backup off the host and test recovery separately. Store secrets separately. Restoring a backup requires Gmail reconnection.
 
 Before updating, back up the database and verify the new commit. Rebuild with the same Compose command as installation. Check readiness and worker status again. To pause all services use `docker compose stop`. Preserve the database volume.
+
+See [Azure setup and encrypted recovery](../ops/azure/README.md) for optional infrastructure and systemd timers.

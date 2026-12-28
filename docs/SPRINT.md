@@ -33,3 +33,5 @@ TK-16 in #42 adapts [AGY’s provider tests](https://github.com/YashwanthReddyPu
 Draft PR #48 adds local shortlisting, labeled Gmail alerts and opt-in private Telegram summaries. Follow-up work aligns tie-breaking, highlights explicit requirements and handles deleted messages and expired Gmail pages. Live email templates and private delivery remain unverified. TK-21 and TK-23 stay with Antigravity.
 
 PR #48 follow-up adds related project evidence, optional host-side embeddings, nine email link patterns and synthetic Gmail-to-Telegram database integration coverage. Live message formats, owner delivery and installed model quality need owner-environment verification. AGY's company source work remains independent.
+
+TK-30/31 in draft PR #51 integrate 51 verified boards from #49. Requests are paced per ATS with bounded SmartRecruiters pagination. TK-32/33 add an Azure VM template, encrypted backup and health timers with disposable recovery checks. TK-34 includes the sidebar and Settings changes from #50. Password integration awaits the separate authentication handoff. No cloud resources provisioned.
