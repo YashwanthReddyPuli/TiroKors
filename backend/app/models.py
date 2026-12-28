@@ -82,6 +82,7 @@ class OpportunitySource(Base):
 
 
 class Preference(Base):
+    alerts_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """A single owner's non-secret preferences; API management is a later task."""
 
     __tablename__ = "preferences"
@@ -163,6 +164,7 @@ class ApplicationEvent(Base):
 
 
 class MailConnection(Base):
+    jobs_cursor: Mapped[dict | None] = mapped_column(JSON)
     __tablename__ = "mail_connection"
     id: Mapped[int] = mapped_column(primary_key=True)
     encrypted: Mapped[str] = mapped_column(Text)
@@ -188,3 +190,14 @@ class WorkerStatus(Base):
     gemini: Mapped[bool]
     groq: Mapped[bool]
     openai: Mapped[bool]
+
+
+class Shortlist(Base):
+    __tablename__ = "shortlist"
+    opportunity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("opportunities.id", ondelete="CASCADE"), primary_key=True
+    )
+    resume_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("resumes.id", ondelete="CASCADE"))
+    signature: Mapped[str] = mapped_column(String(64))
+    score: Mapped[int] = mapped_column(Integer)
+    missing: Mapped[list] = mapped_column(JSON)

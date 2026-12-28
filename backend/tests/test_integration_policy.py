@@ -1,5 +1,3 @@
-import asyncio
-
 from fastapi.testclient import TestClient
 
 from app.discovery import screen
@@ -7,7 +5,6 @@ from app.discovery.catalog import PRESETS, categories_for
 from app.discovery.registry import get_full_source_catalog
 from app.discovery.schemas import NormalizedOpportunity
 from app.main import app
-from app.mcp_server import mcp
 
 
 def sample(location="Bengaluru, IN", title="AI/ML Intern"):
@@ -30,11 +27,6 @@ def test_catalog_and_access():
     for path in ("notifications", "analytics?format=csv", "opportunities/x/materials/y"):
         assert client.get("/api/v1/" + path).status_code == 401
     assert client.post("/api/v1/gmail/connect").status_code == 403
-    assert {t.name for t in asyncio.run(mcp.list_tools())} == {
-        "internships",
-        "application_counts",
-        "due_followups",
-    }
 
 
 def test_screening_rules():

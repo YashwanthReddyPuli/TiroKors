@@ -43,7 +43,10 @@ class EncryptedStore:
                 raise ValueError("Stale mail connection")
             db.merge(
                 MailConnection(
-                    id=1, encrypted=encrypted, cursor=row.cursor if row and self.loaded else None
+                    id=1,
+                    encrypted=encrypted,
+                    cursor=row.cursor if row and self.loaded else None,
+                    jobs_cursor=row.jobs_cursor if row and self.loaded else None,
                 )
             )
         self.loaded = encrypted

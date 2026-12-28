@@ -2,7 +2,7 @@ name: Discovery Browser QA
 
 on:
   pull_request:
-    branches: [test/discovery, feat/matching, feat/applications, ops/windows-bootstrap, feat/premium-ui-redesign]
+    branches: [test/discovery, feat/matching, feat/applications, ops/windows-bootstrap, feat/premium-ui-redesign, feat/workspace-refinement]
 
 permissions:
   contents: read

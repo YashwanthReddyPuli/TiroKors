@@ -16,7 +16,6 @@
 | Analytics | **PASS (Unit)** / **NOT VERIFIED (Live DB)** | Core in `#25` + insights/exports in `#32` unit-tested |
 | Gmail | **BLOCKED (Integration + OAuth)** | Standalone in `#30` (mocked HTTP); requires Codex wiring + owner Google Cloud project |
 | Notifications | **BLOCKED (Integration)** | Standalone in `#31` (mocked HTTP/SMTP); requires Codex scheduler wiring |
-| MCP | **NOT IMPLEMENTED** | `TK-11` owned by Codex |
 | Privacy | **PASS (Unit/Static)** | 8/8 checks pass in `#35`; CI `gitleaks`/`pip-audit` still recommended |
 | Backup and recovery | **PASS (Unit)** / **NOT VERIFIED (Live DB)** | Manifest/checksums pass in `#36`; live `pg_dump`/`pg_restore` pending Docker |
 | Performance | **PASS (Local Synthetic)** | 100/1k/10k baseline measured in `#37` |
@@ -25,5 +24,4 @@
 
 ## Required Owner Decisions
 1. Approve closing superseded PRs (`#14`, `#15`, `#23`, `#24`) and merging Codex stack (`#20`, `#22`, `#25`).
-2. Confirm whether `TK-11` (MCP) and `TK-09` (Gmail/Telegram) are required for `v0.1.0` or deferred to `v0.2.0`.
 3. Provide Google Cloud OAuth test-user consent and Telegram/SMTP credentials only when ready for live external testing.

@@ -13,7 +13,7 @@ Target v0.1.0 release candidate, not a guarantee. Codex lead; Antigravity indepe
 | TK-08 | Codex application / feat/applications | 24–42h | TK-05 | single-use approval, manual/verified outcome, event history |
 | TK-09 | Supporting / feat/communications | 24–42h | TK-08 contract | Gmail OAuth/classification, Telegram/email/dash reminders, dedupe |
 | TK-10 | Frontend / feat/workspace | 33–48h | TK-06–09 | resume versions, application board, analytics/settings |
-| TK-11 | Lead / feat/mcp | 48–56h | TK-10 | authenticated API and read-only MCP |
+| TK-11 | Lead / API | 48–56h | TK-10 | authenticated API |
 | TK-12 | QA / test/release | 48–64h | TK-11 | security, accessibility, backups, restore, no hidden failures |
 | TK-13 | Lead / release/v0.1.0 | 64–72h | TK-12 | clean install, versioned RC, release notes and owner sign-off |
 

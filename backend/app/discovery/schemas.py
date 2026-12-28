@@ -68,6 +68,7 @@ class NormalizedOpportunity(BaseModel):
     deadline: datetime | None = None
     first_seen_at: datetime | None = None
     last_seen_at: datetime | None = None
+    best_match: dict | None = None
     listing_status: ListingStatus = "active"
     provenance: list[dict[str, str | None]] = Field(default_factory=list)
 

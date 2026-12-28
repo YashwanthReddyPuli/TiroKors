@@ -4,7 +4,6 @@ Single-owner, India-focused CS and quant internship automation. Python/FastAPI, 
 ```mermaid
 flowchart TD
  UI[React dashboard] --> API[FastAPI REST API]
- MCP[Scoped MCP client] --> API
  API --> DB[(PostgreSQL)]
  API --> Q[Durable task queue]
  Q --> W[Python worker]

@@ -26,6 +26,7 @@ export interface ProvenanceEntry {
 }
 
 export interface NormalizedOpportunity {
+  best_match?: { score: number; resume_id: string; missing: string[] } | null;
   id: string | null;
   external_id: string;
   title: string;
@@ -123,12 +124,15 @@ export interface ManualImportPayload {
 }
 
 export interface NotificationSettings {
+  match_alerts?: boolean;
+  threshold?: number;
   telegram: boolean;
   email: boolean;
   digest: boolean;
 }
 
 export interface Preferences {
+  gmail_jobs?: boolean;
   roles: string[];
   keywords: string[];
   excluded_keywords: string[];

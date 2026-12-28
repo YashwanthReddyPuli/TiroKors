@@ -11,7 +11,7 @@ Draft [PR #40](https://github.com/YashwanthReddyPuli/TiroKors/pull/40) targets `
 | TK-06–07 | #22, #16, #29 | Upload, compare and rank gaps. Review evidence-based local edits, drafts and downloads. Use the reviewed PDF and letter to fill an editable draft or upload your own revision. AI gap ranking is optional. No model writes unverified claims. |
 | TK-08, TK-10 | #23–25, #19, #32–33 | Keep the PostgreSQL tracker and existing settings. Reuse approval checks and analytics components without mounting a duplicate workspace or in-memory submission service. Add insights and exports. Manual submission and outcome confirmation remain distinct. |
 | TK-09 | #18, #30–31 | Share the communications base once. Use encrypted database tokens, read-only Gmail, dashboard notices and optional owner-only transports. Test stores stay out of the production flow. |
-| TK-11 | Codex | Session-protected API and three local read-only MCP tools. No remote MCP authentication or hosted service. |
+| TK-11 | Codex | Session-protected HTTP API only. |
 | TK-12 | #34–37 | Browser journey, privacy checks, performance baseline, operational recovery and isolated database restore checks. Synthetic QA data only outside public discovery. |
 | TK-13 | #38–39 | Updated installation and operator guides. No release or main merge authorized. |
 
@@ -19,26 +19,9 @@ Draft [PR #40](https://github.com/YashwanthReddyPuli/TiroKors/pull/40) targets `
 
 Follow [installation](guides/01-installation.md). Use a fresh project and unique secrets for trials. Back up existing data before applying migrations. The default Compose stack runs PostgreSQL, migrations, API, worker and dashboard. Scheduled discovery, external models and outgoing alerts require opt-in. See [discovery](guides/03-discovery.md), [resumes](guides/04-resumes.md), [Gmail](guides/07-gmail.md), [alerts](guides/08-notifications.md) and [recovery](guides/10-backup-restore.md).
 
-## Trusted client setup
-
-After starting the stack, run `docker compose --profile agents build mcp` from the repository root. Configure the client to use that directory as its working directory. Example for a client supporting JSON stdio configuration:
-
-```json
-{
-  "mcpServers": {
-    "tirokors": {
-      "command": "docker",
-      "args": ["compose", "--profile", "agents", "run", "--rm", "--no-deps", "-T", "mcp"]
-    }
-  }
-}
-```
-
-For Codex use the same command and arguments under `[mcp_servers.tirokors]` with an absolute `cwd` pointing to the checkout. Only allow trusted clients with local Docker access. The service uses the application database credential and sets each transaction read-only. It exposes `internships`, `application_counts` and `due_followups`. Listing text is untrusted. Results can be visible to the client and its model provider.
-
 ## Verification and release gates
 
-- CI installs the backend, migrates a disposable PostgreSQL database, runs pytest and the extra QA suites, checks TypeScript, tests the workspace and builds the UI. Compose smoke checks include document signatures, analytics, MCP calls and backup restoration into a second database. Use only disposable environments for these tests.
+- CI installs the backend, migrates a disposable PostgreSQL database, runs pytest and the extra QA suites, checks TypeScript, tests the workspace and builds the UI. Compose smoke checks include document signatures, analytics and backup restoration into a second database. Use only disposable environments for these tests.
 - Discovery Browser QA exercises the owner flow, repeated imports, responsive layouts, persistence and live public discovery, followed by a synthetic application journey. Public inventory fluctuates. Source success alone establishes no match quality.
 - A [baseline search](https://github.com/YashwanthReddyPuli/TiroKors/actions/runs/52092813696) returned five unrelated titles. After requiring title evidence, a [repeat](https://github.com/YashwanthReddyPuli/TiroKors/actions/runs/52093405753) returned zero on the same 8,463 postings. Use the latest PR checks for current coverage.
 - Before release, validate provider access with owner-approved credentials, Gmail consent and revocation, delivery to a controlled recipient, native Windows Docker Desktop, keyboard and screen-reader behavior, dependency advisories and the final diff against main. Keep unsupported portals manual. No real submissions, recruiter messages, tags or releases during QA.

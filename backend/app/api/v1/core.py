@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -23,9 +24,12 @@ class Alerts(Strict):
     telegram: bool = False
     email: bool = False
     digest: bool = True
+    match_alerts: bool = False
+    threshold: int = Field(85, ge=1, le=100)
 
 
 class Preferences(Strict):
+    gmail_jobs: bool = False
     roles: Terms = list(CS_ROLES)
     keywords: Terms = []
     excluded_keywords: Terms = []
@@ -61,6 +65,20 @@ def patch_preferences(patch: Preferences) -> Preferences:
                 row.settings.get("notifications", {}) | changes["notifications"]
             )
         updated = Preferences.model_validate(row.settings | changes)
+        previous = Preferences.model_validate(row.settings)
+        if updated.gmail_jobs != previous.gmail_jobs:
+            from app.models import MailConnection
+
+            account = db.get(MailConnection, 1, with_for_update=True)
+            if account:
+                account.jobs_cursor = (
+                    {"after": int(datetime.now(UTC).timestamp())} if updated.gmail_jobs else None
+                )
+        notify = updated.notifications
+        if not (notify.telegram and notify.match_alerts):
+            row.alerts_since = None
+        elif row.alerts_since is None:
+            row.alerts_since = datetime.now(UTC)
         row.settings = updated.model_dump()
         return updated
 

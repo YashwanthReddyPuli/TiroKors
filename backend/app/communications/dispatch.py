@@ -108,6 +108,8 @@ async def deliver(now):
                     .where(
                         Notice.created_at >= now - timedelta(days=1),
                         ~Notice.key.startswith("digest:"),
+                        ~Notice.key.startswith("match:"),
+                        ~Notice.key.startswith("search:"),
                     )
                     .with_for_update(skip_locked=True)
                 )
@@ -145,5 +147,50 @@ async def tick():
                 db,
                 "sync-error:" + now.date().isoformat(),
                 "Gmail sync failed. Check the connection in Settings.",
+            )
+    from app.communications.job_mail import sync_jobs
+    from app.shortlist import refresh_matches
+
+    try:
+        async with asyncio.timeout(45):
+            await sync_jobs()
+    except Exception:
+        with get_session_factory().begin() as db:
+            notice(
+                db,
+                "job-mail-error:" + now.date().isoformat(),
+                "Job import paused. Check Gmail and the TiroKors/Jobs label.",
+            )
+    try:
+        telegram = adapters()["telegram"]
+        chat = os.getenv("TELEGRAM_CHAT_ID", "")
+        send = (
+            telegram.connected
+            and chat.isascii()
+            and chat.isdigit()
+            and int(chat) > 0
+            and not is_in_quiet_hours(
+                now, ChannelPreferences(quiet_hours_start_hour=22, quiet_hours_end_hour=7)
+            )
+        )
+        for key, title, body in refresh_matches(now, send):
+            event = NotificationEvent(
+                event_type="high_compatibility_opportunity",
+                idempotency_key=key,
+                title=title,
+                body=body,
+                created_at=now,
+            )
+            receipt = await telegram.send_event(event)
+            with get_session_factory().begin() as db:
+                row = db.get(Notice, key, with_for_update=True)
+                if row:
+                    row.delivery = {"telegram": receipt.status}
+    except Exception:
+        with get_session_factory().begin() as db:
+            notice(
+                db,
+                "match-error:" + now.date().isoformat(),
+                "Shortlist update interrupted. Check worker health.",
             )
     await deliver(now)

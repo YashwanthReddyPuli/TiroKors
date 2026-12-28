@@ -6,7 +6,7 @@ Lead owns changes to this document. Foundation endpoints GET /api/v1/health, /he
 - POST /api/v1/discovery/runs: 202 + task id; GET /api/v1/tasks/{id}: progress/error. POST /api/v1/opportunities/import: manual description/URL (do not fetch arbitrary URLs).
 - GET/PATCH /api/v1/preferences; upload base resume via POST /api/v1/resumes; POST /api/v1/opportunities/{id}/match and /artifacts as asynchronous work.
 - POST /api/v1/applications; POST /api/v1/applications/{id}/approve; confirm submission separately; PATCH status; GET /analytics.
-- Every mutating or personal-data endpoint requires owner authentication. MCP read-only by default with scoped auth, no approval bypass. Errors use HTTP status plus structured details. DB owns canonical truth; retries deduplicate and uncertain external submission becomes NeedsReview.
+- Every mutating or personal-data endpoint requires owner authentication. Errors use HTTP status plus structured details. DB owns canonical truth; retries deduplicate and uncertain external submission becomes NeedsReview.
 ## Data conventions
 UTC timestamps internally, Asia/Kolkata display; currency INR by default, stipend period explicit; unknown != unpaid. Source/external ID unique, canonical dedupe across sources, preserve provenance. Use immutable resume/document versions and audit events. Database migrations owned by backend lead.
 
@@ -36,7 +36,6 @@ Existing owner session and write-header rules apply under /api/v1.
 - GET /analytics accepts ?format=csv or ?format=json for exports. The default is the tracker summary.
 - GET /notifications returns configured, connected and items. Each notice includes message, at and per-channel delivery state.
 - POST /gmail/connect returns a consent URL. POST /gmail/finish receives state and code bound to the initiating session. POST /gmail/disconnect requests revocation. Read-only Gmail signals never mutate applications.
-- MCP is local stdio only. See [trusted client setup](INTEGRATION.md). No public MCP port or remote write API.
 
 ## Discovery role and mode filters
 

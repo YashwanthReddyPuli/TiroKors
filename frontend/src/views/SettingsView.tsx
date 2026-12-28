@@ -135,6 +135,9 @@ export function SettingsView({
   const [aiModel, setAiModel] = useState("");
   const [notifyTelegram, setNotifyTelegram] = useState(false);
   const [notifyEmail, setNotifyEmail] = useState(false);
+  const [gmailJobs, setGmailJobs] = useState(false);
+  const [matchAlerts, setMatchAlerts] = useState(false);
+  const [threshold, setThreshold] = useState("85");
   const [notifyDigest, setNotifyDigest] = useState(true);
 
   const [inbox, setInbox] = useState<NotificationsResponse | null>(null);
@@ -159,6 +162,9 @@ export function SettingsView({
     setAiModel(prefs.ai_model ?? "");
     setNotifyTelegram(Boolean(prefs.notifications?.telegram));
     setNotifyEmail(Boolean(prefs.notifications?.email));
+    setGmailJobs(Boolean(prefs.gmail_jobs));
+    setMatchAlerts(Boolean(prefs.notifications?.match_alerts));
+    setThreshold(String(prefs.notifications?.threshold ?? 85));
     setNotifyDigest(Boolean(prefs.notifications?.digest));
   };
 
@@ -231,6 +237,10 @@ export function SettingsView({
       setError("Enter whole months between 1 and 60, separated by commas.");
       return;
     }
+    if (!Number.isInteger(Number(threshold)) || Number(threshold) < 1 || Number(threshold) > 100) {
+      setError("Enter a whole percentage from 1 to 100 in Notifications.");
+      return;
+    }
     const parsedStipend = Number(stipendMinInr);
     const parsedFreq = Number(frequencyHours);
     if (Number.isNaN(parsedStipend) || parsedStipend < 0) {
@@ -255,12 +265,15 @@ export function SettingsView({
         locations: splitCommaList(locations),
         stipend_min_inr: parsedStipend,
         discovery_frequency_hours: parsedFreq,
+        gmail_jobs: gmailJobs,
         ai_provider: aiProvider.trim(),
         ai_model: aiModel.trim(),
         notifications: {
           telegram: notifyTelegram,
           email: notifyEmail,
           digest: notifyDigest,
+          threshold: Number(threshold),
+          match_alerts: notifyTelegram && matchAlerts,
         },
       });
       hydrate(updated);
@@ -759,6 +772,16 @@ export function SettingsView({
                   Read-only access lets TiroKors suggest interviews from recent
                   emails.
                 </p>
+                <div className="delivery-options">
+                  <label>
+                    <Mail size={18} />
+                    <span>Import new job alerts
+                      <small>In Gmail, filter job emails into the exact label TiroKors/Jobs. Only new, supported listings are imported.</small>
+                    </span>
+                    <input type="checkbox" role="switch" aria-label="Import new job alerts"
+                      checked={gmailJobs} onChange={(e) => setGmailJobs(e.target.checked)} />
+                  </label>
+                </div>
                 {gmailError && (
                   <div className="inline-alert err" role="alert">
                     {gmailError}
@@ -870,6 +893,26 @@ export function SettingsView({
                     </label>
                   ))}
                 </div>
+                {notifyTelegram && (
+                  <>
+                    <div className="delivery-options">
+                      <label>
+                        <Send size={18} />
+                        <span>Private match alerts
+                          <small>Send new matches with role, employer, location, score, resume ID and skill gaps outside the daily digest.</small>
+                        </span>
+                        <input type="checkbox" role="switch" aria-label="Private match alerts"
+                          checked={matchAlerts} onChange={(e) => setMatchAlerts(e.target.checked)} />
+                      </label>
+                    </div>
+                    {matchAlerts && (
+                      <label>Minimum skill coverage (%)
+                        <input type="number" min="1" max="100" step="1" required value={threshold}
+                          onChange={(e) => setThreshold(e.target.value)} />
+                      </label>
+                    )}
+                  </>
+                )}
                 <span className="field-hint">
                   Quiet hours run daily from 10:00 PM to 7:00 AM IST.
                 </span>

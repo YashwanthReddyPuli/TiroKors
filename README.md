@@ -1,7 +1,7 @@
 # TiroKors
 Open-source, self-hosted CS and quant internship dashboard for India. Discover, match, prepare, approve and track — with the human in control.
 
-Use the **feat/discovery-review** branch for the [draft integration](docs/INTEGRATION.md). It includes the discovery dashboard, resume comparison, tailored downloads, application review, interview tracking, analytics exports, optional alerts and a local read-only MCP server. This branch is under review. Submission stays manual.
+Use the **feat/discovery-review** branch for the [draft integration](docs/INTEGRATION.md). It includes the discovery dashboard, resume comparison, tailored downloads, application review, interview tracking, analytics exports and optional alerts. This branch is under review. Submission stays manual.
 
 New profiles search 62 CS categories. Existing profiles can select **Settings → CS only → Save preferences**. All 72 categories remain available for customization. [Choose roles and work modes](docs/guides/03-discovery.md).
 
@@ -34,3 +34,10 @@ Optional gap ranking requires a provider and model ID under Settings. Set the ma
 Open a listing in Discover, choose Prepare application and select a resume. Verify the HTTPS destination and add an optional cover letter. In Applications, review and approve the exact packet. Editing the draft cancels its approval. Submit manually on the official site and record the outcome separately. TiroKors does not transmit the packet. An uncertain outcome needs a verification note before resolution.
 
 Use the board or list to track interviews, offers and follow-ups. Enter times in IST. Due reminders appear on the board. Configure optional [owner alerts](docs/guides/08-notifications.md) under Settings. Removing a resume deletes its extracted text and match jobs. An existing application retains its cover letter, destination, filename, version ID, digest and event history.
+
+### Automatic shortlist
+
+After migrations, run the worker alongside the API. Set AUTO_DISCOVERY=1 for scheduled board searches. About every five minutes the worker checks eligible active or saved internships against all stored resumes locally. At least two recognizable skills are needed. Discover shows the highest skill coverage, with the newest resume winning ties. You can override it before preparing an application. No cloud model call or submission happens in the background.
+
+* In Gmail, create the exact label `TiroKors/Jobs` and filter new job alerts into it. In Settings connect Gmail, switch on **Import new job alerts** and save. Enable after connecting. The import starts at opt-in, independently of interview sync. It handles 20 messages per pass. Supported sender domains are linkedin.com, indeed.com, naukri.com, internshala.com and wellfound.com with matching Google DMARC results. Only direct supported job links and simple layouts work. A plain text card has title, employer, location, optional Skills line and URL on separate lines. HTML cards start with the linked title. Redirects and incomplete cards are skipped. The worker never follows links. Only extracted listing fields and recognized skills are saved. Provider templates still need live verification.
+* Set TELEGRAM_BOT_TOKEN and a positive private TELEGRAM_CHAT_ID locally. In Settings → Notifications enable Telegram and **Private match alerts**, choose a minimum coverage (85% default) and save. New qualifying listings can send role, company, location, score, short resume ID and gaps outside the digest. Quiet hours are 22:00–07:00 IST. Up to five alerts are reserved per pass, once per listing. Uncertain deliveries do not retry automatically. Existing listings are scored without a backlog of alerts. Search counts stay on the dashboard.

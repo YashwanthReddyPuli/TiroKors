@@ -101,6 +101,18 @@ def deduplicate_opportunities(
         if match_idx is not None:
             target = merged[match_idx]
             item.id = target.id
+            if target.source_provider == "gmail" and item.source_provider not in (
+                "gmail",
+                "manual",
+            ):
+                target = item.model_copy(
+                    update={
+                        "first_seen_at": target.first_seen_at,
+                        "listing_status": target.listing_status,
+                        "provenance": list(target.provenance),
+                    }
+                )
+                merged[match_idx] = target
             by_source_ext[src_key] = match_idx
             target.last_seen_at = item.last_seen_at or target.last_seen_at
             # An updated post can correct an old city-only on-site assumption.

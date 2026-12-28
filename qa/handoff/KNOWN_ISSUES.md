@@ -8,7 +8,6 @@
 - **[P1-1] Missing CI Secret & Dependency Vulnerability Gates (`#35`):** `.github/workflows/ci.yml` lacks `gitleaks` and `pip-audit`/`npm audit`.
 - **[P1-2] Tailored PDF/DOCX Generation Not Wired (`#16`, `#29`):** Resume upload/matching exists in `#22`/`#25`, but tailored PDF/DOCX export and cover letter/Q&A generation are still standalone.
 - **[P1-3] Gmail & Notifications Not Wired (`#18`, `#30`, `#31`):** OAuth credential store, sync worker, and Telegram/SMTP scheduler are standalone.
-- **[P1-4] MCP Server (`TK-11`) Not Implemented:** Scheduled for Codex.
 
 ## P2 — Improvements & Polish
 - **[P2-1] `confirm` clears `approved_at` (`applications.py:270`):** `row.approved_at = None` hides `approvalState.approved` after confirmation.

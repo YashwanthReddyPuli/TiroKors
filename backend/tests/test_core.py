@@ -397,3 +397,56 @@ def test_worker_check_in_is_private_and_expires(database, monkeypatch):
         db.get(WorkerStatus, 1).checked_at = datetime.now(UTC) - timedelta(minutes=11)
     stale = client.get(url).json()["worker"]
     assert stale["state"] == "stale" and "providers" not in stale and "telegram" not in stale
+
+
+def test_private_match_reservation(database, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+    from uuid import uuid4
+
+    from sqlalchemy.orm import sessionmaker
+
+    from app import shortlist
+    from app.api.v1 import core
+    from app.discovery import store
+    from app.discovery.normalizer import normalize_posting
+    from app.discovery.schemas import RawPosting
+    from app.models import Resume
+
+    with get_engine().connect() as connection, connection.begin() as outer:
+        sessions = sessionmaker(bind=connection, join_transaction_mode="create_savepoint")
+        for module in (shortlist, core, store):
+            monkeypatch.setattr(module, "get_session_factory", lambda: sessions)
+        core.patch_preferences(
+            Preferences(
+                roles=["Software Engineer (SWE)"],
+                notifications={"telegram": True, "match_alerts": True, "threshold": 100},
+            )
+        )
+        now = datetime.now(UTC)
+        item = normalize_posting(
+            RawPosting(
+                title="Software Engineer Intern",
+                company="Example",
+                location="Delhi, India",
+                description="Python SQL",
+                external_id=uuid4().hex,
+                source_provider="gmail",
+                source_name="Test",
+                source_key="example",
+            ),
+            now,
+        )
+        item.id = str(uuid4())
+        store.merge([item])
+        with sessions.begin() as db:
+            db.add(Resume(name="secret.pdf", digest=uuid4().hex, content="Python SQL"))
+        assert not shortlist.refresh_matches(now, False)
+        assert any(i.id == item.id and i.best_match["score"] == 100 for i in store.listings())
+        calls = shortlist.refresh_matches(now, True)
+        assert any(key == "match:" + item.id for key, _, _ in calls)
+        assert "secret.pdf" not in str(calls)
+        assert not shortlist.refresh_matches(now + timedelta(minutes=5), True)
+        store.set_status(item.id, "dismissed")
+        shortlist.refresh_matches(now)
+        assert not next(i for i in store.listings() if i.id == item.id).best_match
+        outer.rollback()

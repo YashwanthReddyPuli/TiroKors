@@ -41,4 +41,4 @@
    - Communications: `#18` + `#30` + `#31` (wire OAuth credential store, scheduler worker, and notification preferences).
    - Analytics & Workspace: `#32` + `#19` + `#33` (wire `AnalyticsPanel`, `SettingsPanel`, `ResumeLibrary`).
    - Ops, QA & Docs: `#36`, `#34`, `#35`, `#37`, `#38`.
-4. Implement `TK-11` (MCP server) and `TK-12` (full Docker Compose QA run + `gitleaks` / `pip-audit` CI gates).
+4. Implement `TK-12` (full Docker Compose QA run + `gitleaks` / `pip-audit` CI gates).

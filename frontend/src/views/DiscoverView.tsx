@@ -216,6 +216,7 @@ export function DiscoverView({
 
   // Reset per-opportunity transient ranking when selection changes
   useEffect(() => {
+    setResumeChoice("");
     setRanking(null);
     setMatchError("");
   }, [selected?.id]);
@@ -304,7 +305,8 @@ export function DiscoverView({
     }
   };
 
-  const activeResumeId = resumeChoice || resumes?.[0]?.id || "";
+  const recommended = resumes?.find((r) => r.id === selected?.best_match?.resume_id);
+  const activeResumeId = resumeChoice || recommended?.id || resumes?.[0]?.id || "";
   const activeMatch = selected?.id ? matchCache[selected.id] : undefined;
 
   async function handleCompare() {
@@ -642,7 +644,7 @@ export function DiscoverView({
                 const isSelected = selected?.id === opp.id;
                 const oppId = opp.id ?? `${opp.source_provider}:${opp.external_id}`;
                 const stipend = formatCompactStipend(opp);
-                const cachedMatch = opp.id ? matchCache[opp.id] : undefined;
+                const cachedMatch = opp.best_match ?? (opp.id ? matchCache[opp.id] : undefined);
                 const isSaved = opp.listing_status === "saved";
 
                 return (
@@ -881,6 +883,12 @@ export function DiscoverView({
                     )}
                   </div>
 
+                  {recommended && selected.best_match && (
+                    <p className="field-hint">
+                      Best local match · {recommended.name} · {selected.best_match.score}% skill coverage
+                      {selected.best_match.missing.length > 0 && " · Missing " + selected.best_match.missing.slice(0, 3).join(", ")}
+                    </p>
+                  )}
                   {matchError && (
                     <div className="inline-alert err" role="alert">
                       {matchError}

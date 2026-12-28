@@ -61,7 +61,6 @@ jobs:
           curl --fail --retry 5 http://127.0.0.1:8080/api/v1/health
           curl --fail http://127.0.0.1:8080/api/v1/ready
           python scripts/smoke.py
-          docker compose --profile agents run --build --rm --no-deps -T mcp python < scripts/mcp_check.py
           bash scripts/recovery_check.sh
           bash scripts/recovery_check.sh pwsh
           docker compose exec -T worker python -c "import app.discovery.worker"
