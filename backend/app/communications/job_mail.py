@@ -22,7 +22,17 @@ from app.models import MailConnection, Preference
 from app.shortlist import eligible
 
 LABEL = "TiroKors/Jobs"
-ROOTS = ("linkedin.com", "indeed.com", "naukri.com", "internshala.com", "wellfound.com")
+ROOTS = (
+    "linkedin.com",
+    "indeed.com",
+    "naukri.com",
+    "internshala.com",
+    "wellfound.com",
+    "foundit.in",
+    "cutshort.io",
+    "hirist.tech",
+    "unstop.com",
+)
 
 
 def sender(payload):
@@ -62,8 +72,12 @@ def job_url(raw, root):
         "naukri.com": r"/job-listings-[\w-]+-\d+",
         "internshala.com": r"/internship/detail/[\w-]+",
         "wellfound.com": r"/jobs/\d+[\w-]*",
+        "foundit.in": r"/job/(?:[\w-]+-)?\d{5,15}",
+        "cutshort.io": r"/job/[a-zA-Z0-9_-]{6,180}",
+        "hirist.tech": r"/j/[\w-]+-\d{5,15}",
+        "unstop.com": r"/internships/[\w-]+-\d{5,15}",
     }
-    if root in patterns and re.fullmatch(patterns[root] + "/?", url.path):
+    if len(url.path) <= 300 and root in patterns and re.fullmatch(patterns[root] + "/?", url.path):
         return "https://" + url.netloc + url.path
     return None
 
@@ -74,6 +88,7 @@ class Cards(HTMLParser):
         self.root = root
         self.lines = []
         self.skip = 0
+        self.anchor = None
 
     def handle_starttag(self, tag, attrs):
         if tag in ("script", "style", "head"):
@@ -81,14 +96,20 @@ class Cards(HTMLParser):
         if tag == "a" and not self.skip:
             link = job_url(dict(attrs).get("href") or "", self.root)
             self.lines.append(link or "---")
+            self.anchor = [] if link else None
 
     def handle_endtag(self, tag):
+        if tag == "a" and self.anchor is not None:
+            if self.anchor:
+                self.lines.append(" ".join(self.anchor))
+            self.anchor = None
         if tag in ("script", "style", "head"):
             self.skip = max(0, self.skip - 1)
 
     def handle_data(self, data):
         if not self.skip and data.strip() and not data.strip().startswith(("http://", "https://")):
-            self.lines.append(" ".join(data.split()))
+            target = self.anchor if self.anchor is not None else self.lines
+            target.append(" ".join(data.split()))
 
 
 def parts(node, depth=0):
@@ -110,6 +131,7 @@ def cards(kind, body, root):
     if kind == "text/html":
         parser = Cards(root)
         parser.feed(body)
+        parser.close()
         current = None
         fields = []
         for line in parser.lines + ["---"]:
@@ -118,17 +140,23 @@ def cards(kind, body, root):
                     yield current, fields
                 current = job_url(line, root)
                 fields = []
-            elif len(fields) < 4:
+            elif len(fields) < 7:
                 fields.append(line)
     else:
         lines = []
         for line in body.splitlines():
-            if line.strip().startswith("https://"):
-                if link := job_url(line.strip(), root):
-                    yield link, lines[-6:]
+            line = line.strip()
+            url = re.fullmatch(
+                r"(?:(?:apply(?: now)?|view (?:job|internship)|job link|url)\s*:?\s*)?<?(https://[^\s<>]+)>?",
+                line,
+                re.I,
+            )
+            if url:
+                if link := job_url(url[1], root):
+                    yield link, lines[-7:]
                 lines = []
-            elif line.strip():
-                lines.append(line.strip())
+            elif line:
+                lines.append(line)
 
 
 def listing_fields(fields):
@@ -140,8 +168,9 @@ def listing_fields(fields):
         return None
     title, *rest = fields[start:]
     title = re.sub(r"(?i)^(?:role|title|job title):\s*", "", title)
-    if " at " in title:
-        title, employer = title.rsplit(" at ", 1)
+    pieces = re.split(r"(?i)\s+at\s+", title, maxsplit=1)
+    if len(pieces) == 2:
+        title, employer = pieces
         rest.insert(0, employer)
     if not rest:
         return None
@@ -156,10 +185,27 @@ def listing_fields(fields):
     values = [v.strip() for v in (title, employer, location)]
     if not all(re.fullmatch(r"[\w &+.,()/–#-]{1,120}", v) for v in values):
         return None
-    skills = (
-        extract_skills(rest[0]) if rest and re.match(r"(?i)^(?:required )?skills:", rest[0]) else []
-    )
-    return *values, skills
+    description = []
+    mode = None
+    for field in rest[:4]:
+        if re.match(r"(?i)^(?:required |preferred )?skills:", field):
+            skills = extract_skills(field)
+            if skills:
+                prefix = (
+                    "Required skills: " if field.lower().startswith("required ") else "Skills: "
+                )
+                description.append(prefix + ", ".join(skills))
+        elif match := re.fullmatch(
+            r"(?i)(?:work mode:\s*)?(remote|online|hybrid|on[- ]?site)", field
+        ):
+            mode = {"online": "remote", "on-site": "onsite", "on site": "onsite"}.get(
+                match[1].lower(), match[1].lower()
+            )
+        elif match := re.fullmatch(
+            r"(?i)stipend:\s*((?:₹|INR)\s*[0-9,]{1,10}k?\s*(?:/|per )\s*(?:month|year|week))", field
+        ):
+            description.append("Stipend: " + match[1])
+    return *values, "\n".join(description) or None, mode
 
 
 def parse_alert(payload, prefs, now):
@@ -172,13 +218,14 @@ def parse_alert(payload, prefs, now):
             parsed = listing_fields(fields)
             if not parsed:
                 continue
-            title, company, location, skills = parsed
+            title, company, location, description, mode = parsed
             raw = RawPosting(
                 external_id=hashlib.sha256(link.encode()).hexdigest(),
                 title=title,
                 company=company,
                 location=location,
-                description=", ".join(skills) or None,
+                description=description,
+                work_mode_hint=mode,
                 apply_url=link,
                 source_url=link,
                 source_provider="gmail",
@@ -187,7 +234,9 @@ def parse_alert(payload, prefs, now):
             )
             item = normalize_posting(raw, now)
             item.id = str(uuid4())
-            if eligible(item, prefs, now) and (link not in found or skills):
+            if eligible(item, prefs, now) and (
+                link not in found or len(item.required_skills) > len(found[link].required_skills)
+            ):
                 found[link] = item
     return list(found.values())
 

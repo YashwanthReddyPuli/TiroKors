@@ -147,6 +147,7 @@ export function SettingsView({
   const [stipendMinInr, setStipendMinInr] = useState("0");
   const [frequencyHours, setFrequencyHours] = useState("12");
   const [aiProvider, setAiProvider] = useState("gemini");
+  const [embeddingModel, setEmbeddingModel] = useState("");
   const [aiModel, setAiModel] = useState("");
   const [notifyTelegram, setNotifyTelegram] = useState(false);
   const [notifyEmail, setNotifyEmail] = useState(false);
@@ -177,6 +178,7 @@ export function SettingsView({
     setStipendMinInr(String(prefs.stipend_min_inr ?? 0));
     setFrequencyHours(String(prefs.discovery_frequency_hours ?? 12));
     setAiProvider(prefs.ai_provider || "gemini");
+    setEmbeddingModel(prefs.embedding_model ?? "");
     setAiModel(prefs.ai_model ?? "");
     setNotifyTelegram(Boolean(prefs.notifications?.telegram));
     setNotifyEmail(Boolean(prefs.notifications?.email));
@@ -289,6 +291,7 @@ export function SettingsView({
         gmail_jobs: gmailJobs,
         ai_provider: aiProvider.trim(),
         ai_model: aiModel.trim(),
+        embedding_model: embeddingModel.trim(),
         notifications: {
           telegram: notifyTelegram,
           email: notifyEmail,
@@ -770,6 +773,16 @@ export function SettingsView({
                     />
                   </label>
                 </div>
+
+                <label className="field">
+                  <span className="field-label">Ollama embedding model (optional)</span>
+                  <input className="input" value={embeddingModel} maxLength={120}
+                    onChange={(e) => setEmbeddingModel(e.target.value)}
+                    placeholder="Installed embedding model name" />
+                  <span className="field-hint">
+                    Enables an optional semantic comparison in Discover. Only recognized skill names go to Ollama on the server host.
+                  </span>
+                </label>
 
                 {worker && worker.state === "recent" && (
                   <div className="inline-alert">

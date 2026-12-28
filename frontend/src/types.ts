@@ -148,6 +148,7 @@ export interface Preferences {
   discovery_frequency_hours: number;
   ai_provider: string;
   ai_model: string;
+  embedding_model?: string;
   notifications: NotificationSettings;
 }
 
@@ -173,6 +174,11 @@ export interface ResumeItem {
 
 export interface MatchReport {
   required_gaps?: string[];
+  semantic?: {
+    status: "compared" | "unavailable" | "insufficient" | "unconfigured";
+    links?: { experience: string; gap: string; similarity: number }[];
+  };
+  related?: { area: string; experience: string; gap: string; project: boolean }[];
   score: number | null;
   ats: number | null;
   matched: string[];

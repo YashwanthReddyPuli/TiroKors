@@ -46,6 +46,7 @@ class Preferences(Strict):
     )
     discovery_frequency_hours: int = Field(2, ge=1, le=720)
     ai_provider: Literal["gemini", "groq", "openai", "ollama"] = "ollama"
+    embedding_model: str = Field("", max_length=120, pattern=r"^[A-Za-z0-9_./:-]*$")
     ai_model: str = Field("", max_length=150)
     notifications: Alerts = Field(default_factory=Alerts)
 

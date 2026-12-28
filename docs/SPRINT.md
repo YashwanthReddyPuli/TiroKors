@@ -31,3 +31,5 @@ TK-15 in #42 adapts the offline tests from [AGY’s audit](https://github.com/Ya
 TK-16 in #42 adapts [AGY’s provider tests](https://github.com/YashwanthReddyPuli/TiroKors/pull/45) into offline backend CI. A null model must preserve local scoring. Matching imports without Cairo. PDF export still requires Cairo. The worker now reports configuration presence and last check-in to Settings. Live credentials and Windows installation remain unverified.
 
 Draft PR #48 adds local shortlisting, labeled Gmail alerts and opt-in private Telegram summaries. Follow-up work aligns tie-breaking, highlights explicit requirements and handles deleted messages and expired Gmail pages. Live email templates and private delivery remain unverified. TK-21 and TK-23 stay with Antigravity.
+
+PR #48 follow-up adds related project evidence, optional host-side embeddings, nine email link patterns and synthetic Gmail-to-Telegram database integration coverage. Live message formats, owner delivery and installed model quality need owner-environment verification. AGY's company source work remains independent.

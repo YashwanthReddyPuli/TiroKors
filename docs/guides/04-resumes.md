@@ -21,4 +21,12 @@ Choose **Use PDF and cover letter in draft** to save a new local resume snapshot
 
 ## Compare versions
 
-With multiple resumes, **Compare all resumes locally** ranks versions for the selected internship by keyword coverage and then ATS estimate. Choose a result to see matched and missing terms. This comparison never calls an AI provider. Missing job skills give no score. A high score does not predict acceptance.
+With multiple resumes, **Compare all resumes locally** ranks versions for the selected internship by exact skill coverage, fewer explicit requirement gaps, related project evidence, other related skills and then newest upload. Choose a result to see matched and missing terms. This comparison never calls an AI provider. Missing job skills give no score. A high score does not predict acceptance.
+
+### Related experience and embeddings
+
+Discover → Compare skills shows related tools separately from exact evidence. A PyTorch project can break a tie for a TensorFlow internship. TensorFlow remains missing. The local rules cover 25 areas, and sentence-level action cues are estimates. Check the source resume before relying on any suggestion.
+
+For optional vector comparisons, install a compatible embedding model in Ollama on the Docker host. In Settings → AI provider, enter its installed name under **Ollama embedding model** and save. Leave it blank to disable. In Discover, select the Ollama comparison option and click **Compare skills**. The worker calls the host's Ollama embedding API with recognized skill names. Avoid exposing Ollama on the public internet. A cloud VM needs its own reachable model.
+
+Up to three connections with cosine similarity of at least 0.75 are shown. This heuristic varies with the model. It never changes exact matches, ranking or notifications. If the model is unreachable or returns invalid vectors, the local comparison remains available. The separate provider checkbox still controls gap prioritization.

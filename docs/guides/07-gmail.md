@@ -9,3 +9,11 @@ Gmail is optional. Leave its variables blank to use manual interview tracking.
 5. Use **Disconnect Gmail** before changing accounts. If revocation fails, check third-party access in your Google account.
 
 The database retains encrypted OAuth tokens, a sync cursor and compact notices. The worker processes mail for classification without storing raw bodies. There is no Gmail sending tool. Live account validation is pending.
+
+## Automatic job alerts
+
+Create the exact Gmail label `TiroKors/Jobs`. Apply a Gmail filter for future job alerts, connect Gmail, enable **Import new job alerts** in Settings and save. Use the parent label itself. Older emails are excluded. The separate job cursor advances with the database transaction, independently of interview suggestions.
+
+Supported direct link patterns cover LinkedIn, Indeed, Naukri, Internshala, Wellfound, Cutshort, Foundit, Hirist and Unstop. Sender authentication and matching link domains are required. Tracking redirects, attachments and ambiguous locations are skipped. Platform email templates vary. These parsers are tested with synthetic messages, and support for a URL pattern does not establish that a platform sends compatible email.
+
+Plain text cards use separate lines for title, employer, location, optional work mode, skills, stipend and the direct HTTPS listing URL. A linked title can start an HTML card. A card without enough recognized skills can appear in Discover without a score. No job link is fetched or submitted.

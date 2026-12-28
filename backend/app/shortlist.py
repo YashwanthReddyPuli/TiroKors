@@ -17,6 +17,7 @@ from app.discovery.quality.internship import evaluate_internship_eligibility
 from app.discovery.store import load
 from app.matching import rank_key, requirements, score
 from app.models import Application, Notice, Preference, Resume, Shortlist
+from app.related import VERSION
 
 
 def eligible(item, prefs, now):
@@ -103,7 +104,7 @@ def refresh_matches(now, send=False):
                 continue
             required = requirements(item.description)
             signature = hashlib.sha256(
-                json.dumps([skills, required, [r.digest for r in resumes]]).encode()
+                json.dumps([VERSION, skills, required, [r.digest for r in resumes]]).encode()
             ).hexdigest()
             if not match or match.signature != signature:
                 resume, result = best_resume(resumes, skills, required)

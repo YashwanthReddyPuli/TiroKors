@@ -168,12 +168,13 @@ export async function runResumeMatch(
   resumeId: string,
   ai: boolean,
   provider: string | null,
+  embeddingModel?: string,
 ): Promise<MatchReport> {
   const job = await requestJson<{ task_id: string }>(
     `/api/v1/opportunities/${encodeURIComponent(opportunityId)}/match`,
     {
       method: "POST",
-      body: JSON.stringify({ resume_id: resumeId, ai, provider }),
+      body: JSON.stringify({ resume_id: resumeId, ai, provider, embedding_model: embeddingModel }),
     },
   );
   for (let i = 0; i < 120; i++) {

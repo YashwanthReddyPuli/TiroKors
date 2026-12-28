@@ -119,6 +119,8 @@ export function DiscoverView({
   const [resumes, setResumes] = useState<ResumeItem[] | null>(null);
   const [aiProvider, setAiProvider] = useState("");
   const [resumeChoice, setResumeChoice] = useState("");
+  const [embeddingModel, setEmbeddingModel] = useState("");
+  const [semantic, setSemantic] = useState(false);
   const [useAi, setUseAi] = useState(false);
   const [matchingBusy, setMatchingBusy] = useState(false);
   const [matchError, setMatchError] = useState("");
@@ -130,7 +132,7 @@ export function DiscoverView({
       .then((data) => setGroups(data.groups))
       .catch(() => {});
     fetchPreferences(controller.signal)
-      .then((p) => setAiProvider(p.ai_provider))
+      .then((p) => { setAiProvider(p.ai_provider); setEmbeddingModel(p.embedding_model ?? ""); })
       .catch(() => setAiProvider(""));
     return () => controller.abort();
   }, []);
@@ -323,6 +325,7 @@ export function DiscoverView({
         activeResumeId,
         useAi,
         useAi ? aiProvider : null,
+        semantic && embeddingModel ? embeddingModel : undefined,
       );
       setMatchCache((prev) => ({ ...prev, [selected.id!]: { ...report, id: activeResumeId } }));
     } catch (err) {
@@ -959,6 +962,14 @@ export function DiscoverView({
                         </label>
                       )}
 
+                      {embeddingModel && (
+                        <label className="checkbox-row">
+                          <input type="checkbox" disabled={matchingBusy} checked={semantic}
+                            onChange={(e) => setSemantic(e.target.checked)} />
+                          Compare skill names with {embeddingModel} on Ollama
+                        </label>
+                      )}
+
                       {ranking && (
                         <div aria-label="Local resume comparison" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                           {ranking.map((r) => (
@@ -996,6 +1007,28 @@ export function DiscoverView({
                               </div>
                               {!!activeMatch.required_gaps?.length && (
                                 <div>Required gaps · {activeMatch.required_gaps.join(", ")}</div>
+                              )}
+                              {!!activeMatch.related?.length && (
+                                <details>
+                                  <summary>Related experience · {activeMatch.related.length}</summary>
+                                  <p className="field-hint">These connections do not increase skill coverage.</p>
+                                  {activeMatch.related.map((link) => (
+                                    <p key={link.area}>
+                                      {link.area} · {link.experience}{link.project ? " project" : ""} relates to {link.gap}
+                                    </p>
+                                  ))}
+                                </details>
+                              )}
+                              {activeMatch.semantic && (
+                                <div className="field-hint">
+                                  {activeMatch.semantic.status === "compared"
+                                    ? activeMatch.semantic.links?.length
+                                      ? "Possible skill connections · " + activeMatch.semantic.links.map((l) => l.experience + " → " + l.gap).join(", ")
+                                      : "No close semantic connections found."
+                                    : activeMatch.semantic.status === "insufficient"
+                                      ? "Semantic comparison needs both experience and a skill gap."
+                                      : "Ollama embeddings unavailable. Local results are still shown."}
+                                </div>
                               )}
                               {activeMatch.priority.length > 0 && (
                                 <div>

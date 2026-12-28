@@ -226,3 +226,65 @@ def test_invalid_hours(key):
     for bad in [-1, 24, True, "9"]:
         with pytest.raises(ValidationError):
             Preferences(notifications={key: bad})
+
+
+@pytest.mark.parametrize(
+    "domain,path",
+    [
+        ("foundit.in", "/job/test-intern-123456"),
+        ("cutshort.io", "/job/Test-Intern-xYz123"),
+        ("hirist.tech", "/j/test-intern-123456"),
+        ("unstop.com", "/internships/test-intern-123456"),
+        ("linkedin.com", "/jobs/view/123456"),
+        ("indeed.com", "/viewjob?jk=12345678"),
+        ("naukri.com", "/job-listings-test-123456"),
+        ("internshala.com", "/internship/detail/test-123456"),
+        ("wellfound.com", "/jobs/123456-test"),
+    ],
+)
+def test_direct_links_and_labelled_fields(domain, path):
+    link = f"https://{domain}{path}"
+    payload = mail(
+        f"Software Engineer Intern\nExample\nBengaluru, India\nWork mode: Hybrid\nRequired skills: Python, SQL\nStipend: ₹25,000/month\nView job: <{link}>"
+    )
+    for h in payload["headers"]:
+        h["value"] = h["value"].replace("linkedin.com", domain)
+    (item,) = parse_alert(payload, Preferences(), NOW)
+    assert item.work_mode == "hybrid" and item.stipend_min == 25000
+    assert "Required skills: Python, SQL" in item.description
+    assert not parse_alert(payload, Preferences(stipend_min_inr=30000), NOW)
+    assert not job_url(link.replace(domain, domain + ".example.invalid"), domain)
+
+
+def test_split_anchor_multicard_and_attachments():
+    card = f'<a href="{LINK}"><span>Software Engineer</span> <b>Intern</b></a><p>Example</p><p>Pune, India</p><p>Skills: Python, SQL</p>'
+    payload = mail(
+        card + card.replace("12345678", "76543210").replace("Pune, India", "London, UK"),
+        "text/html",
+    )
+    (item,) = parse_alert(payload, Preferences(), NOW)
+    assert item.title == "Software Engineer Intern" and item.location == "Pune, India"
+    payload["filename"] = "ignored.html"
+    assert not parse_alert(payload, Preferences(), NOW)
+
+
+def test_transferable_experience_is_not_exact_coverage():
+    from app.matching import score
+
+    skills = ["Python", "TensorFlow"]
+    resumes = [
+        SimpleNamespace(content=s)
+        for s in ("Python", "Python, Keras", "Trained classifiers using PyTorch and Python")
+    ]
+    winner, report = best_resume(resumes, skills)
+    assert winner is resumes[2] and report["score"] == 50
+    assert report["missing"] == ["TensorFlow"] and report["matched"] == ["Python"]
+    assert report["related"] == [
+        {"area": "Neural networks", "gap": "TensorFlow", "experience": "PyTorch", "project": True}
+    ]
+    assert not score("Python. No experience with PyTorch", skills)["related"]
+    assert (
+        best_resume([SimpleNamespace(content="TensorFlow Python"), *resumes], skills)[1]["score"]
+        == 100
+    )
+    assert not score("Python and JavaScript", ["Java"])["related"]

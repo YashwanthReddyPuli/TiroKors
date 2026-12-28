@@ -71,6 +71,7 @@ class MatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     resume_id: UUID
     ai: bool = False
+    embedding_model: str | None = None
     provider: str | None = None
 
 
@@ -79,6 +80,8 @@ def match(opportunity_id: UUID, body: MatchRequest):
     from app.matching import requirements
 
     prefs = read_preferences()
+    if body.embedding_model and body.embedding_model != prefs.embedding_model:
+        raise HTTPException(409, "Embedding model changed. Refresh and confirm your selection.")
     if body.ai and body.provider != prefs.ai_provider:
         raise HTTPException(409, "Provider changed. Refresh and confirm your selection.")
     with get_session_factory().begin() as db:
@@ -91,6 +94,7 @@ def match(opportunity_id: UUID, body: MatchRequest):
             "required": requirements(opp.description),
             "skills": extract_skills(opp.title + "\n" + (opp.description or "")),
             "provider": prefs.ai_provider if body.ai else None,
+            "embedding_model": body.embedding_model,
             "model": prefs.ai_model if body.ai else "",
         }
         return {"task_id": enqueue(db, "match", "match:" + str(uuid4()), payload)}

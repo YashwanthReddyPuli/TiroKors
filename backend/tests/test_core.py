@@ -461,3 +461,113 @@ def test_private_match_reservation(database, monkeypatch):
         shortlist.refresh_matches(now)
         assert not next(i for i in store.listings() if i.id == item.id).best_match
         outer.rollback()
+
+
+def test_synthetic_job_to_telegram(database, monkeypatch):
+    import asyncio
+    import base64
+    import json
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    import httpx
+    from sqlalchemy.orm import sessionmaker
+
+    from app import shortlist
+    from app.api.v1 import core
+    from app.communications import dispatch, job_mail
+    from app.discovery import store
+    from app.models import MailConnection, Notice, Resume
+
+    sent = []
+    now = int(datetime.now(UTC).timestamp())
+    message = "Software Engineer Intern\nSynthetic Mail\nPune, India\nSkills: Python, SQL, TensorFlow\nhttps://www.linkedin.com/jobs/view/999000123?track=private"
+    payload = {
+        "mimeType": "text/plain",
+        "headers": [
+            {"name": "From", "value": "alerts@linkedin.com"},
+            {
+                "name": "Authentication-Results",
+                "value": "mx.google.com; dmarc=pass header.from=linkedin.com",
+            },
+        ],
+        "body": {"data": base64.urlsafe_b64encode(message.encode()).decode()},
+    }
+
+    async def fake_headers(self, account):
+        return {}
+
+    async def fake_get(self, client, url, headers):
+        req = httpx.Request("GET", url)
+        if req.url.path.endswith("/labels"):
+            data = {"labels": [{"name": job_mail.LABEL, "id": "L"}]}
+        elif req.url.path.endswith("/messages"):
+            data = {"messages": [{"id": "m1"}, {"id": "m2"}]}
+        else:
+            data = {"payload": payload, "labelIds": ["L"], "internalDate": str((now - 120) * 1000)}
+        return httpx.Response(200, json=data, request=req)
+
+    def telegram(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"ok": True})
+
+    async def skip_interviews():
+        return None
+
+    with get_engine().connect() as connection, connection.begin() as outer:
+        sessions = sessionmaker(bind=connection, join_transaction_mode="create_savepoint")
+        for module in (shortlist, core, store, dispatch, job_mail):
+            monkeypatch.setattr(module, "get_session_factory", lambda: sessions)
+        monkeypatch.setattr(dispatch, "sync", skip_interviews)
+        monkeypatch.setattr(
+            job_mail, "gateway", lambda: SimpleNamespace(store=SimpleNamespace(loaded="test"))
+        )
+        monkeypatch.setattr(job_mail.GmailSyncAdapter, "_auth_headers", fake_headers)
+        monkeypatch.setattr(job_mail.GmailSyncAdapter, "_get_json", fake_get)
+        monkeypatch.setenv("TELEGRAM_CHAT_ID", "111")
+        monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "synthetic")
+        tg = dispatch.adapters()["telegram"]
+        tg._transport = httpx.MockTransport(telegram)
+        monkeypatch.setattr(dispatch, "adapters", lambda: {"telegram": tg})
+        core.patch_preferences(
+            Preferences(
+                gmail_jobs=True,
+                roles=["Software Engineer (SWE)"],
+                notifications={
+                    "match_alerts": True,
+                    "telegram": True,
+                    "email": False,
+                    "threshold": 67,
+                    "quiet_start": 0,
+                    "quiet_end": 0,
+                    "digest": True,
+                    "digest_hour": (datetime.now(dispatch.IST).hour + 4) % 24,
+                },
+            )
+        )
+        with sessions.begin() as db:
+            db.merge(
+                MailConnection(
+                    id=1, encrypted="test", cursor="untouched", jobs_cursor={"after": now - 600}
+                )
+            )
+            winner = Resume(
+                id=uuid4(),
+                name="hidden.pdf",
+                digest=uuid4().hex,
+                content="Built PyTorch services using Python and SQL",
+            )
+            uid = winner.id
+            db.add(winner)
+            db.add(Resume(name="alternative.pdf", digest=uuid4().hex, content="Python and SQL"))
+        for _ in range(2):
+            asyncio.run(dispatch.tick())
+        (item,) = [i for i in store.listings() if i.company == "Synthetic Mail"]
+        assert item.best_match["resume_id"] == str(uid) and item.best_match["score"] == 67
+        assert len(sent) == 1 and uid.hex[:8] in sent[0]["text"]
+        assert "hidden.pdf" not in str(sent) and "private" not in str(sent)
+        with sessions() as db:
+            account = db.get(MailConnection, 1)
+            assert account.cursor == "untouched" and account.jobs_cursor["after"] > now - 120
+            assert db.get(Notice, "match:" + item.id).delivery == {"telegram": "delivered"}
+        outer.rollback()

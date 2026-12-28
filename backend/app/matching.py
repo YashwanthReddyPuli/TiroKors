@@ -12,6 +12,7 @@ from app.core.database import get_session_factory
 from app.discovery.normalizer import extract_skills
 from app.documents.tailoring import compute_ats_heuristics
 from app.models import Resume
+from app.related import evidence
 
 ENDPOINTS = {
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
@@ -56,7 +57,13 @@ def requirements(description):
 
 
 def rank_key(report):
-    return (report["score"] or 0, -len(report["required_gaps"]))
+    links = report.get("related", [])
+    return (
+        report["score"] or 0,
+        -len(report["required_gaps"]),
+        sum(link["project"] for link in links),
+        len(links),
+    )
 
 
 def priorities(provider, model, matched, missing, required=()):
@@ -114,6 +121,7 @@ def score(content, skills, provider=None, model="", required=()):
             "priority": [],
             "ai": "insufficient",
             "required_gaps": [],
+            "related": [],
         }
     report = compute_ats_heuristics(resume_text=content, required_skills=skills)
     matched, missing = report.matched_keywords, report.missing_keywords
@@ -126,6 +134,7 @@ def score(content, skills, provider=None, model="", required=()):
         "matched": matched,
         "missing": missing,
         "required_gaps": [s for s in missing if s in required],
+        "related": evidence(content, missing),
         "flags": report.readability_flags,
         "priority": priority,
         "ai": state,
@@ -141,4 +150,9 @@ def match_resume(payload, heartbeat):
     # Rebuild the vocabulary at the outbound boundary. Never forward arbitrary strings.
     skills = extract_skills("\n".join(payload["skills"]))
     required = [s for s in skills if s in payload.get("required", [])]
-    return {"summary": score(content, skills, payload["provider"], payload["model"], required)}
+    report = score(content, skills, payload["provider"], payload["model"], required)
+    if model := payload.get("embedding_model"):
+        from app.semantic import compare
+
+        report["semantic"] = compare(content, report["missing"], model)
+    return {"summary": report}
