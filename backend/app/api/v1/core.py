@@ -32,6 +32,12 @@ class Alerts(Strict):
 
 
 class Preferences(Strict):
+    match_sort: Literal[
+        "match", "newest", "deadline", "stipend", "preferred", "company", "title"
+    ] = "match"
+    match_minimum: int = Field(0, ge=0, le=100)
+    hide_applied: bool = False
+    select_best_resume: bool = True
     gmail_jobs: bool = False
     roles: Terms = list(CS_ROLES)
     keywords: Terms = []

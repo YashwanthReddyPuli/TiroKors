@@ -144,11 +144,13 @@ class DiscoveryService:
         source: str | None = None,
         status: str | None = None,
         india_only: bool = True,
-        sort: str = "newest",
+        sort: str = "match",
+        min_score: int = 0,
+        hide_applied: bool = False,
     ) -> list[NormalizedOpportunity]:
         items = list(self._opportunities)
         if self.use_db:
-            items = store.listings()
+            items = store.listings(hide_applied=hide_applied)
 
         filtered: list[NormalizedOpportunity] = []
         q_lower = q.lower().strip() if q else None
@@ -165,6 +167,8 @@ class DiscoveryService:
             self.get_preferences().get("preferred_skills", []) if sort == "preferred" else []
         )
         for opp in items:
+            if min_score and (not opp.best_match or opp.best_match["score"] < min_score):
+                continue
             if india_only and opp.eligibility_status != "eligible":
                 continue
             if status and opp.listing_status != status:
@@ -205,6 +209,21 @@ class DiscoveryService:
         else:
             filtered.sort(
                 key=lambda o: o.posted_at or o.first_seen_at or datetime.min.replace(tzinfo=UTC),
+                reverse=True,
+            )
+        if sort == "match":
+            filtered.sort(
+                key=lambda item: item.best_match["score"] if item.best_match else -1, reverse=True
+            )
+        elif sort == "deadline":
+            filtered.sort(key=lambda item: item.deadline or datetime.max.replace(tzinfo=UTC))
+        elif sort == "stipend":
+            filtered.sort(
+                key=lambda item: (
+                    (item.stipend_min or item.stipend_max or 0)
+                    if item.currency == "INR" and item.stipend_period == "monthly"
+                    else -1
+                ),
                 reverse=True,
             )
         if preferred:

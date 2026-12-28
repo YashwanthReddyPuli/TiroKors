@@ -23,6 +23,7 @@ import {
   fetchApplications,
   fetchNotifications,
   fetchOpportunities,
+  fetchPreferences,
   fetchSources,
   logout,
   session,
@@ -45,6 +46,7 @@ import type {
   NormalizedOpportunity,
   NotificationsResponse,
   OpportunityFilters,
+  Preferences,
   SectionId,
   ThemePreference,
 } from "./types";
@@ -84,7 +86,7 @@ const initialFilters: OpportunityFilters = {
     source: "",
     status: "",
     india_only: true,
-    sort: "newest",
+    sort: "match",
     stipend_min: "",
     posted_window: "all",
   };
@@ -210,7 +212,25 @@ function WorkspaceShell({
   const [apiOnline, setApiOnline] = useState(true);
   const [healthTick, setHealthTick] = useState(0);
 
+  const [defaults, setDefaults] = useState(initialFilters);
   const [filters, setFilters] = useState<OpportunityFilters>(initialFilters);
+  const applyMatchDefaults = useCallback((prefs: Preferences) => {
+    const next = {
+      ...initialFilters,
+      sort: prefs.match_sort ?? "match",
+      min_score: prefs.match_minimum ?? 0,
+      hide_applied: prefs.hide_applied ?? false,
+    };
+    setDefaults(next);
+    setFilters(current => ({ ...current, sort: next.sort, min_score: next.min_score, hide_applied: next.hide_applied }));
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchPreferences(controller.signal).then(prefs => {
+      if (!controller.signal.aborted) applyMatchDefaults(prefs);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [applyMatchDefaults]);
 
   const [opportunities, setOpportunities] = useState<NormalizedOpportunity[]>([]);
   const [totalOpportunities, setTotalOpportunities] = useState(0);
@@ -366,7 +386,7 @@ function WorkspaceShell({
       try {
         const effectiveFilters =
           section === "saved" ? { ...activeFilters, status: "saved" }
-          : section === "discover" ? activeFilters : initialFilters;
+          : section === "discover" ? activeFilters : { ...initialFilters, sort: "newest" as const };
         const data = await fetchOpportunities(effectiveFilters, signal);
         setOpportunities(data.items);
         setTotalOpportunities(data.total);
@@ -418,7 +438,7 @@ function WorkspaceShell({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [section, filters, loadOpportunities, healthTick]);
+  }, [section, filters, loadOpportunities, healthTick, resumesRefreshKey]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -755,11 +775,11 @@ function WorkspaceShell({
               applications={applications ?? []}
               analytics={analytics}
               onNavigate={(next) => {
-                if (next === "discover" || next === "saved") setFilters(initialFilters);
+                if (next === "discover" || next === "saved") setFilters(defaults);
                 navigate(next);
               }}
               onOpenOpportunity={(id) => {
-                setFilters(initialFilters);
+                setFilters(defaults);
                 setOpenDetail(true);
                 setSelectedOppId(id);
                 navigate("discover");
@@ -914,6 +934,7 @@ function WorkspaceShell({
 
           {section === "settings" && (
             <SettingsView
+              onPreferencesSaved={applyMatchDefaults}
               apiOnline={apiOnline}
               requestedTab={settingsSubRoute}
               themePreference={themePref}

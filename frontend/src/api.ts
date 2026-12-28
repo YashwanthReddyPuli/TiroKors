@@ -189,6 +189,8 @@ export async function fetchOpportunities(
   if (filters.status) params.set("status", filters.status);
   params.set("india_only", String(filters.india_only));
   params.set("sort", filters.sort);
+  if (filters.min_score) params.set("min_score", String(filters.min_score));
+  if (filters.hide_applied) params.set("hide_applied", "true");
 
   return requestJson<OpportunitiesResponse>(`/api/v1/opportunities?${params.toString()}`, {
     signal,
@@ -264,9 +266,9 @@ export const uploadResume = (formData: FormData) =>
 export const deleteResume = (id: string) =>
   requestJson(`/api/v1/resumes/${encodeURIComponent(id)}`, { method: "DELETE" });
 
-export const rankResumesForOpportunity = (opportunityId: string) =>
+export const rankResumesForOpportunity = (opportunityId: string, signal?: AbortSignal) =>
   requestJson<MatchReport[]>(
-    `/api/v1/opportunities/${encodeURIComponent(opportunityId)}/resume-ranking`,
+    `/api/v1/opportunities/${encodeURIComponent(opportunityId)}/resume-ranking`, { signal },
   );
 
 export async function runResumeMatch(

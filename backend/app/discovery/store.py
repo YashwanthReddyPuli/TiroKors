@@ -4,11 +4,13 @@ from uuid import UUID
 
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import defer
 
 from app.core.database import get_session_factory
 from app.discovery.deduplication import deduplicate_opportunities
 from app.discovery.schemas import NormalizedOpportunity
-from app.models import Opportunity, OpportunitySource, Shortlist, Source
+from app.models import Application, Opportunity, OpportunitySource, Shortlist, Source
+from app.rankings import attach, lock_rankings, refresh
 
 
 def load(db):
@@ -18,17 +20,23 @@ def load(db):
     ]
 
 
-def listings():
+def listings(*, hide_applied=False):
     with get_session_factory()() as db:
         items = load(db)
-        matches = {str(m.opportunity_id): m for m in db.scalars(select(Shortlist))}
+        if hide_applied:
+            sent = {
+                str(uid)
+                for uid in db.scalars(
+                    select(Application.opportunity_id).where(Application.outcome == "applied")
+                )
+            }
+            items = [item for item in items if item.id not in sent]
+        matches = {
+            str(m.opportunity_id): m
+            for m in db.scalars(select(Shortlist).options(defer(Shortlist.reports)))
+        }
         for item in items:
-            if best := matches.get(item.id):
-                item.best_match = {
-                    "resume_id": str(best.resume_id),
-                    "score": best.score,
-                    "missing": best.missing,
-                }
+            attach(item, matches.get(item.id))
         return items
 
 
@@ -38,11 +46,13 @@ def set_status(uid, status):
     except ValueError:
         return None
     with get_session_factory().begin() as db:
+        lock_rankings(db)
         row = db.get(Opportunity, key, with_for_update=True)
         if not row or not row.details:
             return None
         row.lifecycle = status
-        return NormalizedOpportunity.model_validate(row.details | {"listing_status": status})
+        item = NormalizedOpportunity.model_validate(row.details | {"listing_status": status})
+        return attach(item, refresh(db, [item]).get(key))
 
 
 def merge(incoming):
@@ -52,6 +62,7 @@ def merge(incoming):
 
 def merge_in_session(db, incoming):
     db.execute(text("SELECT pg_advisory_xact_lock(74005)"))
+    lock_rankings(db)
     result = deduplicate_opportunities(load(db), incoming)
     touched = {item.id for item in incoming}
     for item in result[0]:
@@ -101,4 +112,5 @@ def merge_in_session(db, incoming):
                 set_={"last_seen_at": item.last_seen_at},
             )
         )
+    refresh(db, [item for item in result[0] if item.id in touched])
     return result
