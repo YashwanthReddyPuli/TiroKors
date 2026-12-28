@@ -27,7 +27,7 @@ try {
         $bootstrap = New-LocalSecret
         $id = (New-LocalSecret).Substring(0,12)
         $template = Get-Content .env.example -Raw
-        $config = $template.Replace('REPLACE_WITH_UNIQUE_PASSWORD', $password).Replace('REPLACE_WITH_RANDOM_64_HEX_SECRET', $sessionSecret).Replace('BOOTSTRAP_SECRET=', "BOOTSTRAP_SECRET=$bootstrap")
+        $config = $template.Replace('REPLACE_WITH_UNIQUE_PASSWORD', $password).Replace('SESSION_SECRET=', "SESSION_SECRET=$sessionSecret").Replace('BOOTSTRAP_SECRET=', "BOOTSTRAP_SECRET=$bootstrap")
         $config += "`nCOMPOSE_PROJECT_NAME=tirokors-$id`n"
         $bytes = [Text.Encoding]::ASCII.GetBytes($config)
         $file = [IO.File]::Open($path, 'CreateNew', 'Write', 'None')

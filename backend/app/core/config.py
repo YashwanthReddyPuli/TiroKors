@@ -20,6 +20,20 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     log_level: str = "INFO"
 
+    @field_validator("cookie_secure", mode="before")
+    @classmethod
+    def empty_bool_to_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("session_ttl_hours", "remember_device_days", mode="before")
+    @classmethod
+    def empty_int_to_default(cls, value: object, info) -> object:
+        if isinstance(value, str) and not value.strip():
+            return 12 if info.field_name == "session_ttl_hours" else 30
+        return value
+
     @field_validator("database_url")
     @classmethod
     def valid_database_url(cls, value: SecretStr) -> SecretStr:
