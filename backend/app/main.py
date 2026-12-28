@@ -1,6 +1,9 @@
 """TiroKors discovery API."""
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 from app.api.v1.applications import router as applications_router
 from app.api.v1.core import router as core_router
@@ -17,6 +20,19 @@ app = FastAPI(
     version="0.1.0",
     description="Development foundation for a self-hosted AI and data internship tracker.",
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    # FastAPI's default 422 detail includes raw input, which may be a credential.
+    if request.url.path.startswith("/api/v1/auth/"):
+        return JSONResponse(
+            status_code=422,
+            content={"detail": "Invalid authentication request"},
+            headers={"Cache-Control": "no-store"},
+        )
+    return await request_validation_exception_handler(request, exc)
+
 
 app.include_router(health_router)
 app.include_router(health_router, prefix="/api/v1")

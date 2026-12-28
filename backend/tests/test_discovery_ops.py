@@ -13,18 +13,18 @@ from app.discovery.registry import get_full_source_catalog
 def test_verified_audit_subset():
     audited = audited_boards()
     assert Counter(b.source_type for b in audited) == {
-        "greenhouse": 23,
+        "greenhouse": 22,
         "ashby": 10,
         "lever": 6,
         "smartrecruiters": 12,
     }
     enabled = [s for s in get_full_source_catalog() if s.enabled and s.provider != "manual"]
     ids = {(s.provider, s.external_key.casefold()) for s in enabled}
-    assert len(ids) == len(enabled) >= 127
+    assert len(ids) == len(enabled) >= 126
     assert all((b.source_type, b.verified_board_id.casefold()) in ids for b in audited)
     assert ("smartrecruiters", "phonepelimited") in ids
     assert not ids.intersection(
-        {("greenhouse", x) for x in ("postman", "phonepeindia", "coursera")}
+        {("greenhouse", x) for x in ("postman", "phonepeindia", "coursera", "enterpret")}
     )
 
 

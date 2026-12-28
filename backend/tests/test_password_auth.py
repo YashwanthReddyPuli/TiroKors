@@ -370,3 +370,17 @@ def test_security_actions_share_login_cooldown(auth_db):
         assert client.post(f"/api/v1/auth/{action}", headers=CSRF, json=payload).status_code == 401
     response = client.post("/api/v1/auth/login", headers=CSRF, json={"password": password})
     assert response.status_code == 429
+
+
+@pytest.mark.parametrize(
+    ("endpoint", "field"),
+    [("login", "password"), ("setup", "bootstrap_secret"), ("recovery/redeem", "recovery_code")],
+)
+def test_validation_errors_never_echo_secrets(endpoint, field):
+    secret = secrets.token_hex(150)
+    response = TestClient(app).post(
+        f"/api/v1/auth/{endpoint}", headers=CSRF, json={field: secret}
+    )
+    assert response.status_code == 422
+    assert secret not in response.text
+    assert response.headers["cache-control"] == "no-store"

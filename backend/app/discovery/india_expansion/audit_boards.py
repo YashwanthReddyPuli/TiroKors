@@ -31,7 +31,7 @@ AUDIT_BOARDS = (
         "https://job-boards.greenhouse.io/doordashindia",
         16,
     ),
-    ("greenhouse", "enterpret", "Enterpret", "https://job-boards.greenhouse.io/enterpret", 8),
+    # Enterpret now links to Rippling at https://www.enterpret.com/careers (Greenhouse 404).
     ("greenhouse", "formaaiinc3", "Forma.ai", "https://job-boards.greenhouse.io/formaaiinc3", 2),
     ("greenhouse", "graphcore", "Graphcore", "https://job-boards.greenhouse.io/graphcore", 10),
     ("greenhouse", "groww", "Groww", "https://groww.in/careers", 8),

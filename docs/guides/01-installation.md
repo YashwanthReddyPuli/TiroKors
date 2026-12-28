@@ -17,7 +17,7 @@ docker compose version
 
 ## 2. Clone the Repository
 ```powershell
-git clone --branch integration/india-rc https://github.com/YashwanthReddyPuli/TiroKors.git
+git clone --branch feat/owner-integration https://github.com/YashwanthReddyPuli/TiroKors.git
 cd TiroKors
 ```
 
