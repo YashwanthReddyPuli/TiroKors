@@ -1,7 +1,8 @@
-"""Additive manifest of live-verified India-hiring public ATS boards (verified 2026-12-27)."""
+"""Additive manifest of live-verified India-hiring public ATS boards."""
 
 from __future__ import annotations
 
+from app.discovery.india_expansion.audit_boards import audited_boards
 from app.discovery.india_expansion.schemas import ExpandedSourceMetadata
 from app.discovery.schemas import SourceCapability
 
@@ -513,6 +514,9 @@ for provider, board, employer, title in (
             known_limitations="Internship availability changes over time",
         )
     )
+
+
+INDIA_EXPANSION_MANIFEST.extend(audited_boards())
 
 
 def to_source_capabilities(

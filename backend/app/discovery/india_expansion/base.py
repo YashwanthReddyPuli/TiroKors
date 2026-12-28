@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 import httpx
 
 from app.discovery.base import ConnectorError, redact_sensitive
+from app.discovery.pacing import ProviderGate, retry_delay
 from app.discovery.schemas import RawPosting
 
 EXPANSION_ALLOWED_HOSTS: frozenset[str] = frozenset(
@@ -56,6 +57,7 @@ class BaseExpansionAdapter(ABC):
     ) -> None:
         self.config = config or ExpansionHttpConfig()
         self._transport = transport
+        self.gate: ProviderGate | None = None
 
     @abstractmethod
     async def fetch_postings(
@@ -74,11 +76,13 @@ class BaseExpansionAdapter(ABC):
         ) as client:
             for attempt in range(self.config.max_retries + 1):
                 try:
-                    response = await client.get(url)
+                    response = (
+                        await self.gate.get(client, url) if self.gate else await client.get(url)
+                    )
                     if response.status_code == 429:
-                        retry_after = float(response.headers.get("Retry-After", "1"))
-                        if attempt < self.config.max_retries:
-                            await asyncio.sleep(min(retry_after, 5.0))
+                        retry_after = retry_delay(response.headers.get("Retry-After"))
+                        if attempt < self.config.max_retries and retry_after <= 5:
+                            await asyncio.sleep(retry_after)
                             continue
                         raise ConnectorError("rate_limited", "HTTP 429 rate limit exceeded")
                     if response.status_code == 404:

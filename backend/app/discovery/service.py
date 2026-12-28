@@ -22,7 +22,9 @@ from app.discovery.connectors import (
 )
 from app.discovery.deduplication import deduplicate_opportunities
 from app.discovery.india_expansion import SmartRecruitersAdapter
+from app.discovery.india_expansion.base import ExpansionHttpConfig
 from app.discovery.normalizer import normalize_posting
+from app.discovery.pacing import ProviderGate
 from app.discovery.quality.internship import evaluate_internship_eligibility
 from app.discovery.registry import get_full_source_catalog
 from app.discovery.schemas import (
@@ -88,7 +90,12 @@ class DiscoveryService:
         self._transport = transport
         self.use_db = use_db
         self._connectors: dict[str, BaseConnector] = {
-            "smartrecruiters": SmartRecruitersAdapter(transport=transport),
+            "smartrecruiters": SmartRecruitersAdapter(
+                config=ExpansionHttpConfig(
+                    timeout_seconds=15, max_pages=5, max_retries=self.config.max_retries
+                ),
+                transport=transport,
+            ),
             "greenhouse": GreenhouseConnector(config=self.config, transport=transport),
             "lever": LeverConnector(config=self.config, transport=transport),
             "ashby": AshbyConnector(config=self.config, transport=transport),
@@ -263,6 +270,10 @@ class DiscoveryService:
             and (not providers or s.provider in providers)
         ]
 
+        # Do not let one provider occupy every global slot while queued for pacing.
+        limits = {key: asyncio.Semaphore(2) for key in self._connectors}
+        for connector in self._connectors.values():
+            connector.gate = ProviderGate()
         semaphore = asyncio.Semaphore(self.config.max_concurrency)
         errors: list[DiscoveryRunError] = []
         raw_fetched = 0
@@ -277,9 +288,17 @@ class DiscoveryService:
             nonlocal raw_fetched, internships_kept, india_eligible_kept, succeeded, failed
             connector = self._connectors[cap.provider]
             health = self._health[(cap.provider, cap.external_key)]
-            async with semaphore:
+            async with limits[cap.provider], semaphore:
                 try:
-                    raw_list = await connector.fetch_postings(cap.external_key, cap.display_name)
+                    try:
+                        async with asyncio.timeout(40):
+                            raw_list = await connector.fetch_postings(
+                                cap.external_key, cap.display_name
+                            )
+                    except TimeoutError as exc:
+                        raise ConnectorError(
+                            "timeout", "Board exceeded the 40 second fetch budget"
+                        ) from exc
                     if cap.provider == "smartrecruiters":
                         raw_list, _ = raw_list
                 except ConnectorError as exc:
@@ -341,7 +360,7 @@ class DiscoveryService:
                         if detail_budget:
                             detail_budget -= 1
                             try:
-                                async with semaphore, asyncio.timeout(7):
+                                async with limits[cap.provider], semaphore, asyncio.timeout(7):
                                     raw.description = await connector.description(
                                         cap.external_key, raw.external_id
                                     )

@@ -23,7 +23,7 @@ def test_manifest_has_verified_boards_and_converts_to_capabilities():
     for entry in INDIA_EXPANSION_MANIFEST:
         assert entry.connector_status == "verified"
         assert entry.official_careers_url.startswith("https://")
-        assert entry.verification_date == "2026-12-27"
+        assert entry.verification_date in {"2026-12-27", "2026-12-28"}
         assert entry.india_hiring_evidence
 
     caps = to_source_capabilities()
