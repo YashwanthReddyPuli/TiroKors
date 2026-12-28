@@ -23,8 +23,21 @@ test.describe("Full Application Journey QA (Steps 1–23)", () => {
     }
 
     await page.goto("/");
-    await page.getByLabel("Owner token").fill(OWNER_TOKEN);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    const setupH = page.getByRole("heading", { name: /Set up owner password|Migrate to password login/i });
+    const loginH = page.getByRole("heading", { name: /Sign in to TiroKors/i });
+    await setupH.or(loginH).waitFor({ timeout: 15000 });
+    const qaPass = process.env.QA_TEST_PASSWORD || "tirokors-qa-passphrase-2026";
+    if (await setupH.isVisible()) {
+      await page.locator("#bootstrap-secret").fill(OWNER_TOKEN);
+      await page.locator("#setup-password").fill(qaPass);
+      await page.locator("#setup-confirm").fill(qaPass);
+      await page.getByRole("button", { name: /Create password/i }).click();
+      await page.getByLabel("I have stored these recovery codes securely").check();
+      await page.getByRole("button", { name: "Complete setup" }).click();
+    } else {
+      await page.locator("#login-password").fill(qaPass);
+      await page.getByRole("button", { name: "Sign in" }).click();
+    }
     await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
 
     // 3. Settings configuration
@@ -230,7 +243,7 @@ test.describe("Full Application Journey QA (Steps 1–23)", () => {
     // 23. Logout via mobile drawer and blocked access
     await page.getByRole("button", { name: "Open navigation menu" }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
-    await expect(page.getByRole("heading", { name: "Open your workspace" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in to TiroKors" })).toBeVisible();
     const afterLogout = await page.request.get("/api/v1/applications");
     expect(afterLogout.status()).toBe(401);
   });

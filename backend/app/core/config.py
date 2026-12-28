@@ -11,6 +11,11 @@ class Settings(BaseSettings):
 
     database_url: SecretStr
     owner_token: SecretStr = SecretStr("")
+    session_secret: SecretStr = SecretStr("")
+    bootstrap_secret: SecretStr = SecretStr("")
+    session_ttl_hours: int = 12
+    remember_device_days: int = 30
+    cookie_secure: bool | None = None
     app_name: str = "TiroKors"
     app_version: str = "0.1.0"
     log_level: str = "INFO"

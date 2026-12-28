@@ -7,10 +7,11 @@ http://127.0.0.1:8080
 ```
 TiroKors binds to `127.0.0.1` (loopback only) for single-owner local use.
 
-## 2. Sign In
-1. Enter the `OWNER_TOKEN` from your `.env` file into **Owner token**.
-2. Click **Sign in**.
-3. The topbar displays **API online** when `/api/v1/health` is reachable. Click **Sign out** when finished to revoke your session cookie (`tk_session`).
+## 2. First-Time Setup, Sign In & Recovery
+1. **Fresh installation:** Enter your `BOOTSTRAP_SECRET` (from `.env`) once, choose a strong owner password (minimum 12 characters, passphrases up to 128 characters supported), save the 8 single-use recovery codes shown once, and confirm storage. Setup is permanently disabled afterward.
+2. **Existing `OWNER_TOKEN` deployments:** After upgrading and running migrations (`0009_password_auth`), open the dashboard and enter your existing `OWNER_TOKEN` once as proof of ownership to set your password and generate recovery codes. Legacy `OWNER_TOKEN` Bearer login is disabled afterward.
+3. **Normal sign in:** Enter your password (optionally check **Remember this device for 30 days**; default session is 12 hours).
+4. **Account security & recovery:** Open **Settings → Security** (`/#settings/security`) to change your password, view/revoke active sessions, sign out of all devices, or regenerate recovery codes. If you lose both your password and all recovery codes, run `docker compose exec backend python -m app.core.auth_cli reset-password` on the host machine.
 
 ## 3. Safe Shutdown & Restart
 To stop TiroKors while preserving your PostgreSQL data volume (`pgdata`):

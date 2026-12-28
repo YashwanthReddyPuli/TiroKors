@@ -11,8 +11,6 @@ import {
   LogOut,
   Menu,
   Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   Radio,
   Search,
@@ -30,6 +28,7 @@ import {
   session,
   triggerDiscoveryRun,
   updateOpportunityLifecycle,
+  type SessionStatus,
 } from "./api";
 import { ManualImportModal } from "./components/ManualImportModal";
 import { PrepareWorkflowModal } from "./components/PrepareWorkflowModal";
@@ -90,11 +89,23 @@ const initialFilters: OpportunityFilters = {
     posted_window: "all",
   };
 
-function currentSection(): SectionId {
-  const candidate = window.location.hash.slice(1).toLowerCase();
-  return ALL_SECTIONS.some((item) => item.id === candidate)
+function parseHash(): { section: SectionId; subRoute: string } {
+  const raw = window.location.hash.replace(/^#/, "").trim();
+  const [head = "", ...rest] = raw.split("/");
+  const candidate = head.toLowerCase();
+  const section = ALL_SECTIONS.some((item) => item.id === candidate)
     ? (candidate as SectionId)
     : "discover";
+  return { section, subRoute: rest.join("/").toLowerCase() };
+}
+
+function currentSection(): SectionId {
+  return parseHash().section;
+}
+
+function currentSettingsSubRoute(): string | undefined {
+  const parsed = parseHash();
+  return parsed.section === "settings" && parsed.subRoute ? parsed.subRoute : undefined;
 }
 
 function initialThemePreference(): ThemePreference {
@@ -104,7 +115,7 @@ function initialThemePreference(): ThemePreference {
   } catch {
     // Ignore storage errors.
   }
-  return "system";
+  return "light";
 }
 
 function resolveTheme(pref: ThemePreference): "dark" | "light" {
@@ -115,38 +126,33 @@ function resolveTheme(pref: ThemePreference): "dark" | "light" {
 // Apply the saved palette before rendering the session check and sign-in screen.
 document.documentElement.dataset.theme = resolveTheme(initialThemePreference());
 
-function sidebarKey(theme: "light" | "dark") {
-  return theme === "dark" ? "tirokors-sidebar-collapsed-dark" : "tirokors-sidebar-collapsed";
-}
-
-function initialSidebarCollapsed(theme: "light" | "dark"): boolean {
-  try {
-    const saved = window.localStorage.getItem(sidebarKey(theme));
-    return saved === null ? theme === "dark" : saved === "true";
-  } catch {
-    return false;
-  }
-}
-
 export default function App() {
   const [authState, setAuthState] = useState<"checking" | "locked" | "open">("checking");
+  const [sessionInfo, setSessionInfo] = useState<SessionStatus | null>(null);
+
+  const refreshSession = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const data = await session(signal);
+      if (signal?.aborted) return;
+      setSessionInfo(data);
+      setAuthState(data.authenticated ? "open" : "locked");
+    } catch {
+      if (!signal?.aborted) setAuthState("locked");
+    }
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    const lock = () => setAuthState("locked");
+    const lock = () => {
+      void refreshSession();
+    };
     window.addEventListener("session-ended", lock);
-    session(controller.signal)
-      .then(() => {
-        if (!controller.signal.aborted) setAuthState("open");
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) lock();
-      });
+    void refreshSession(controller.signal);
     return () => {
       controller.abort();
       window.removeEventListener("session-ended", lock);
     };
-  }, []);
+  }, [refreshSession]);
 
   if (authState === "checking") {
     return (
@@ -157,7 +163,14 @@ export default function App() {
   }
 
   if (authState === "locked") {
-    return <LoginView onSuccess={() => setAuthState("open")} />;
+    return (
+      <LoginView
+        sessionStatus={sessionInfo}
+        onSuccess={() => {
+          void refreshSession();
+        }}
+      />
+    );
   }
 
   return (
@@ -165,26 +178,33 @@ export default function App() {
       onLogout={async () => {
         try {
           await logout();
-          setAuthState("locked");
+          await refreshSession();
         } catch {
           window.alert("Could not confirm sign out. Check your connection.");
         }
+      }}
+      onSessionRevoked={() => {
+        void refreshSession();
       }}
     />
   );
 }
 
-function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
+function WorkspaceShell({
+  onLogout,
+  onSessionRevoked,
+}: {
+  onLogout: () => void;
+  onSessionRevoked: () => void;
+}) {
   const [section, setSection] = useState<SectionId>(currentSection);
+  const [settingsSubRoute, setSettingsSubRoute] = useState<string | undefined>(
+    currentSettingsSubRoute,
+  );
   const [themePref, setThemePref] = useState<ThemePreference>(initialThemePreference);
   const [resolvedTheme, setResolvedTheme] = useState<"dark" | "light">(() =>
     resolveTheme(initialThemePreference()),
   );
-  const [sidebarByTheme, setSidebarByTheme] = useState(() => ({
-    light: initialSidebarCollapsed("light"),
-    dark: initialSidebarCollapsed("dark"),
-  }));
-  const sidebarCollapsed = sidebarByTheme[resolvedTheme];
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const [apiOnline, setApiOnline] = useState(true);
@@ -268,27 +288,25 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
     }
   }, [themePref]);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(sidebarKey(resolvedTheme), String(sidebarCollapsed));
-    } catch {
-      // Ignore storage errors.
-    }
-  }, [sidebarCollapsed, resolvedTheme]);
-
-  const navigate = useCallback((next: SectionId) => {
-    if (window.location.hash.slice(1).toLowerCase() !== next) {
-      window.location.hash = next;
+  const navigate = useCallback((next: SectionId, subRoute?: string) => {
+    const targetHash = subRoute ? `${next}/${subRoute}` : next;
+    if (window.location.hash.slice(1).toLowerCase() !== targetHash) {
+      window.location.hash = targetHash;
     } else {
       setSection(next);
+      setSettingsSubRoute(next === "settings" ? subRoute : undefined);
     }
     setMobileNavOpen(false);
   }, []);
 
   useEffect(() => {
     const onHashChange = () => {
-      if (currentSection() !== "discover") setOpenDetail(false);
-      setSection(currentSection());
+      const parsed = parseHash();
+      if (parsed.section !== "discover") setOpenDetail(false);
+      setSection(parsed.section);
+      setSettingsSubRoute(
+        parsed.section === "settings" && parsed.subRoute ? parsed.subRoute : undefined,
+      );
       setMobileNavOpen(false);
       requestAnimationFrame(() => { headingRef.current?.focus(); document.getElementById("main-content")?.scrollTo(0,0); });
     };
@@ -519,9 +537,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
 
   return (
     <div
-      className={`app-shell ${sidebarCollapsed && !mobileNavOpen ? "sidebar-collapsed" : ""} ${
-        mobileNavOpen ? "mobile-nav-open" : ""
-      }`}
+      className={`app-shell ${mobileNavOpen ? "mobile-nav-open" : ""}`}
     >
       <a
         className="skip-link"
@@ -547,15 +563,6 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
               <BrandMark size={26} />
               <span className="brand-wordmark">TiroKors</span>
             </a>
-            <button
-              type="button"
-              className="icon-btn sm"
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              onClick={() => setSidebarByTheme((v) => ({ ...v, [resolvedTheme]: !v[resolvedTheme] }))}
-            >
-              {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
-            </button>
           </div>
 
           <button
@@ -586,7 +593,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
                   aria-label={item.label}
                   className={`nav-item ${isActive ? "active" : ""}`}
                   aria-current={isActive ? "page" : undefined}
-                  title={sidebarCollapsed ? item.label : undefined}
+                  title={item.label}
                 >
                   <span className="nav-item-main">
                     <Icon size={16} strokeWidth={1.75} />
@@ -615,7 +622,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
                   aria-label={item.label}
                   className={`nav-item ${isActive ? "active" : ""}`}
                   aria-current={isActive ? "page" : undefined}
-                  title={sidebarCollapsed ? item.label : undefined}
+                  title={item.label}
                 >
                   <span className="nav-item-main">
                     <Icon size={16} strokeWidth={1.75} />
@@ -908,9 +915,11 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
           {section === "settings" && (
             <SettingsView
               apiOnline={apiOnline}
+              requestedTab={settingsSubRoute}
               themePreference={themePref}
               onChangeTheme={setThemePref}
               onToast={pushToast}
+              onSessionRevoked={onSessionRevoked}
             />
           )}
         </main>

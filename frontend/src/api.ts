@@ -59,16 +59,122 @@ export async function checkHealth(signal?: AbortSignal): Promise<boolean> {
   return true;
 }
 
-export const session = (signal: AbortSignal) =>
-  requestJson<{ authenticated: boolean }>("/api/v1/auth/session", { signal });
+export interface SessionStatus {
+  authenticated: boolean;
+  initialized: boolean;
+  setup_required: boolean;
+  setup_pending_ack: boolean;
+  migration_from_token: boolean;
+  last_login_at: string | null;
+  session_id: string | null;
+}
 
-export const login = (token: string) =>
-  requestJson<{ authenticated: boolean }>("/api/v1/auth/login", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + token },
-  });
+export interface ActiveSessionItem {
+  id: string;
+  is_current: boolean;
+  device: string;
+  remember_device: boolean;
+  created_at: string | null;
+  last_seen_at: string | null;
+  expires_at: string;
+}
+
+export interface SessionsResponse {
+  last_login_at: string | null;
+  password_updated_at: string | null;
+  remaining_recovery_codes: number;
+  sessions: ActiveSessionItem[];
+}
+
+export const session = (signal?: AbortSignal) =>
+  requestJson<SessionStatus>("/api/v1/auth/session", { signal });
+
+export const setupOwner = (
+  bootstrap_secret: string,
+  password: string,
+  confirm_password: string,
+) =>
+  requestJson<{ setup_pending_ack: boolean; ack_token: string; recovery_codes: string[] }>(
+    "/api/v1/auth/setup",
+    {
+      method: "POST",
+      body: JSON.stringify({ bootstrap_secret, password, confirm_password }),
+    },
+  );
+
+export const acknowledgeSetup = (
+  ack_token: string,
+  acknowledged: boolean,
+  remember_device = false,
+) =>
+  requestJson<{ authenticated: boolean; initialized: boolean; session_id: string }>(
+    "/api/v1/auth/setup/acknowledge",
+    {
+      method: "POST",
+      body: JSON.stringify({ ack_token, acknowledged, remember_device }),
+    },
+  );
+
+export const login = (password: string, remember_device = false) =>
+  requestJson<{ authenticated: boolean; session_id: string; remember_device: boolean }>(
+    "/api/v1/auth/login",
+    {
+      method: "POST",
+      body: JSON.stringify({ password, remember_device }),
+    },
+  );
 
 export const logout = () => requestJson("/api/v1/auth/logout", { method: "POST" });
+
+export const changePassword = (
+  current_password: string,
+  new_password: string,
+  confirm_password: string,
+) =>
+  requestJson<{ password_changed: boolean; session_id: string }>(
+    "/api/v1/auth/password/change",
+    {
+      method: "POST",
+      body: JSON.stringify({ current_password, new_password, confirm_password }),
+    },
+  );
+
+export const redeemRecoveryCode = (
+  recovery_code: string,
+  new_password: string,
+  confirm_password: string,
+) =>
+  requestJson<{ authenticated: boolean; session_id: string; remaining_recovery_codes: number }>(
+    "/api/v1/auth/recovery/redeem",
+    {
+      method: "POST",
+      body: JSON.stringify({ recovery_code, new_password, confirm_password }),
+    },
+  );
+
+export const regenerateRecoveryCodes = (current_password: string) =>
+  requestJson<{ recovery_codes: string[] }>("/api/v1/auth/recovery/regenerate", {
+    method: "POST",
+    body: JSON.stringify({ current_password }),
+  });
+
+export const fetchSessions = (signal?: AbortSignal) =>
+  requestJson<SessionsResponse>("/api/v1/auth/sessions", { signal });
+
+export const revokeSession = (sessionId: string) =>
+  requestJson<{ revoked: boolean; session_id: string }>(
+    `/api/v1/auth/sessions/${encodeURIComponent(sessionId)}`,
+    { method: "DELETE" },
+  );
+
+export const revokeAllSessions = (current_password: string) =>
+  requestJson<{ authenticated: boolean; revoked_count: number }>(
+    "/api/v1/auth/sessions/revoke-all",
+    {
+      method: "POST",
+      body: JSON.stringify({ current_password }),
+    },
+  );
 
 export async function fetchOpportunities(
   filters: OpportunityFilters,

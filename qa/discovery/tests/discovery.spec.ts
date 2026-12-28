@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
+import { signInWithPassword } from "./authHelper";
 
 const OWNER_TOKEN = process.env.QA_OWNER_TOKEN || "";
 const COMPOSE_PROJECT = process.env.QA_COMPOSE_PROJECT || "";
@@ -24,15 +25,21 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     expect(prefsUnauth.status()).toBe(401);
 
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Open your workspace" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Sign in to TiroKors|Set up owner password|Migrate to password login/i }),
+    ).toBeVisible();
 
-    // Wrong token surfaces visible alert
-    await page.getByLabel("Owner token").fill("invalid-wrong-token-123");
+    const pw = await signInWithPassword(page, OWNER_TOKEN);
+    await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
+
+    // Sign out and verify invalid password surfaces visible alert
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("heading", { name: "Sign in to TiroKors" })).toBeVisible();
+    await page.locator("#login-password").fill("invalid-wrong-password-123");
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("alert")).toBeVisible();
 
-    // Valid temporary token opens workspace
-    await page.getByLabel("Owner token").fill(OWNER_TOKEN);
+    await page.locator("#login-password").fill(pw);
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
   });
@@ -40,9 +47,7 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
   test("synthetic manual import twice deduplicates, save persists across reload & API restart", async ({
     page,
   }) => {
-    await page.goto("/");
-    await page.getByLabel("Owner token").fill(OWNER_TOKEN);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await signInWithPassword(page, OWNER_TOKEN);
     await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
 
     const syntheticTitle = "QA Synthetic ML Intern";
@@ -97,9 +102,7 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/");
-    await page.getByLabel("Owner token").fill(OWNER_TOKEN);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await signInWithPassword(page, OWNER_TOKEN);
     await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
 
     // Settings persistence (using redesigned Settings secondary sections)
@@ -177,15 +180,13 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     // Sign out from mobile navigation drawer and verify blocked access
     await page.getByRole("button", { name: "Open navigation menu" }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
-    await expect(page.getByRole("heading", { name: "Open your workspace" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in to TiroKors" })).toBeVisible();
     const afterLogout = await page.request.get("/api/v1/opportunities");
     expect(afterLogout.status()).toBe(401);
   });
 
   test("filter a multi-role internship by family, exact role and mode", async ({page}) => {
-    await page.goto("/");
-    await page.getByLabel("Owner token").fill(OWNER_TOKEN);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await signInWithPassword(page, OWNER_TOKEN);
     await expect(page.getByRole("heading",{name:"Discover"})).toBeVisible();
     const title = "Synthetic IoT Firmware Intern";
     const added = await page.request.post("/api/v1/opportunities/import", {
@@ -211,9 +212,7 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
 
   test("live discovery check through UI against enabled verified boards only", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/");
-    await page.getByLabel("Owner token").fill(OWNER_TOKEN);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await signInWithPassword(page, OWNER_TOKEN);
     await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
 
     const reset = await page.request.patch("/api/v1/preferences", {

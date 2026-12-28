@@ -23,10 +23,11 @@ try {
     if (-not (Test-Path -LiteralPath $path)) {
         if ($Action -notin 'Start','Prepare') { throw 'No installation here. Check your folder.' }
         $password = New-LocalSecret
-        $token = New-LocalSecret
+        $sessionSecret = New-LocalSecret
+        $bootstrap = New-LocalSecret
         $id = (New-LocalSecret).Substring(0,12)
         $template = Get-Content .env.example -Raw
-        $config = $template.Replace('REPLACE_WITH_UNIQUE_PASSWORD', $password).Replace('OWNER_TOKEN=', "OWNER_TOKEN=$token")
+        $config = $template.Replace('REPLACE_WITH_UNIQUE_PASSWORD', $password).Replace('REPLACE_WITH_RANDOM_64_HEX_SECRET', $sessionSecret).Replace('BOOTSTRAP_SECRET=', "BOOTSTRAP_SECRET=$bootstrap")
         $config += "`nCOMPOSE_PROJECT_NAME=tirokors-$id`n"
         $bytes = [Text.Encoding]::ASCII.GetBytes($config)
         $file = [IO.File]::Open($path, 'CreateNew', 'Write', 'None')
@@ -35,17 +36,17 @@ try {
     }
     $lines = Get-Content -LiteralPath $path
     $projectLine = @($lines | Where-Object { $_ -match '^COMPOSE_PROJECT_NAME=tirokors-[a-f0-9]{12}$' })
-    $tokenLine = @($lines | Where-Object { $_ -match '^OWNER_TOKEN=[a-f0-9]{64}$' })
-    if ($projectLine.Count -ne 1 -or $tokenLine.Count -ne 1) {
+    $secretLine = @($lines | Where-Object { $_ -match '^(BOOTSTRAP_SECRET|OWNER_TOKEN)=.{16,}$' })
+    if ($projectLine.Count -ne 1 -or $secretLine.Count -lt 1) {
         throw 'Unrecognized .env. No changes made to it. Use a fresh checkout or the original deployment procedure.'
     }
     $project = $projectLine[0].Split('=')[1]
-    $token = $tokenLine[0].Split('=')[1]
+    $token = $secretLine[0].Split('=')[1]
     Write-Host "Compose project $project"
     if ($Action -eq 'Prepare') { return }
     if ($Action -eq 'CopyToken') {
         Set-Clipboard -Value $token
-        Write-Host 'Paste into Owner token, then clear the clipboard.'
+        Write-Host 'Paste into the setup secret field, then clear the clipboard.'
         return
     }
     foreach ($line in $lines) {
@@ -80,30 +81,9 @@ try {
         Start-Sleep -Seconds 2
     }
     if (-not $ready) { throw 'Health or database readiness failed.' }
-    $headers = @{'X-TiroKors'='1'}
-    $auth = @{'X-TiroKors'='1'; Authorization="Bearer $token"}
-    $login = Invoke-RestMethod "$api/auth/login" -Method Post -Headers $auth -SessionVariable tk -MaximumRedirection 0
-    if (-not $login.authenticated) { throw 'Login failed.' }
-    try {
-        $session = Invoke-RestMethod "$api/auth/session" -WebSession $tk
-        $catalog = Invoke-RestMethod "$api/discovery/role-presets" -WebSession $tk
-        $count = $catalog.presets.'All CS + Quant'.Count
-        if (-not $session.authenticated -or $count -ne 72) { throw 'Session or role catalog verification failed.' }
-        Write-Host "Health, database, owner session and $count role filters verified."
-        if ($Discover) {
-            $run = Invoke-RestMethod "$api/discovery/runs" -Method Post -Headers $headers -WebSession $tk
-            $task = $null
-            for ($i=0; $i -lt 150; $i++) {
-                Start-Sleep -Seconds 2
-                $task = Invoke-RestMethod "$api/tasks/$($run.task_id)" -WebSession $tk
-                if ($task.status -in 'failed','completed') { break }
-            }
-            if ($task.status -ne 'completed') { throw 'Search failed or is still pending. Check Sources.' }
-            $task.summary | Select-Object sources_checked,sources_succeeded,sources_failed,raw_fetched,internships_kept,india_eligible_kept,created_count,deduplicated_count | Format-List
-        }
-    } finally {
-        $null = Invoke-RestMethod "$api/auth/logout" -Method Post -Headers $headers -WebSession $tk
-    }
-    Write-Host "Ready at $base. Use -Action CopyToken to sign in."
+    $session = Invoke-RestMethod "$api/auth/session"
+    if ($null -eq $session.authenticated) { throw 'Session endpoint check failed.' }
+    Write-Host "Health, database and auth status verified (initialized=$($session.initialized))."
+    Write-Host "Ready at $base."
     if (-not $NoBrowser) { Start-Process $base }
 } finally { Pop-Location }

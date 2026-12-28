@@ -23,8 +23,10 @@ import {
   Palette,
   Settings,
   Shield,
+  ShieldCheck,
   Terminal,
 } from "lucide-react";
+import { SecuritySettingsPanel } from "../components/SecuritySettingsPanel";
 import {
   connectGmail,
   disconnectGmail,
@@ -64,6 +66,7 @@ type SettingsTab =
   | "ai"
   | "gmail"
   | "notifications"
+  | "security"
   | "privacy"
   | "advanced";
 
@@ -79,6 +82,7 @@ const SETTINGS_NAV: {
   { id: "ai", label: "AI provider", icon: Cpu },
   { id: "gmail", label: "Gmail integration", icon: Mail },
   { id: "notifications", label: "Notifications", icon: Bell },
+  { id: "security", label: "Security", icon: ShieldCheck },
   { id: "privacy", label: "Data and privacy", icon: Shield },
   { id: "advanced", label: "Advanced", icon: Terminal },
 ];
@@ -88,9 +92,13 @@ const callbackParams =
     ? new URLSearchParams(window.location.search)
     : null;
 if (callbackParams) {
-  window.history.replaceState(null, "", "/#settings");
+  window.history.replaceState(null, "", "/#settings/gmail");
 }
 let finishingGmail: Promise<unknown> | undefined;
+
+function resolveSettingsTab(value?: string): SettingsTab {
+  return SETTINGS_NAV.some((item) => item.id === value) ? (value as SettingsTab) : "general";
+}
 
 function HourField({ label, value, update }: {
   label: string; value: number; update: (hour: number) => void;
@@ -109,20 +117,36 @@ function HourField({ label, value, update }: {
 
 interface SettingsViewProps {
   apiOnline: boolean;
+  requestedTab?: string;
   themePreference: ThemePreference;
   onChangeTheme: (next: ThemePreference) => void;
   onToast: (text: string, tone?: "info" | "success" | "error") => void;
+  onSessionRevoked: () => void;
 }
 
 export function SettingsView({
   apiOnline,
+  requestedTab,
   themePreference,
   onChangeTheme,
   onToast,
+  onSessionRevoked,
 }: SettingsViewProps) {
   const [tab, setTab] = useState<SettingsTab>(() =>
-    callbackParams ? "gmail" : "general",
+    callbackParams ? "gmail" : resolveSettingsTab(requestedTab),
   );
+
+  useEffect(() => {
+    setTab(resolveSettingsTab(requestedTab));
+  }, [requestedTab]);
+
+  const selectTab = (next: SettingsTab) => {
+    setTab(next);
+    const target = `settings/${next}`;
+    if (window.location.hash.slice(1).toLowerCase() !== target) {
+      window.location.hash = target;
+    }
+  };
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -350,7 +374,7 @@ export function SettingsView({
             className="select settings-mobile-nav"
             aria-label="Settings section"
             value={tab}
-            onChange={(event) => setTab(event.target.value as SettingsTab)}
+            onChange={(event) => selectTab(event.target.value as SettingsTab)}
           >
             {SETTINGS_NAV.map((item) => (
               <option key={item.id} value={item.id}>
@@ -367,7 +391,7 @@ export function SettingsView({
                   type="button"
                   className={`settings-nav-item ${tab === item.id ? "active" : ""}`}
                   aria-current={tab === item.id ? "page" : undefined}
-                  onClick={() => setTab(item.id)}
+                  onClick={() => selectTab(item.id)}
                 >
                   <Icon size={15} />
                   <span>{item.label}</span>
@@ -1068,6 +1092,12 @@ export function SettingsView({
                   </>
                 )}
               </section>
+            )}
+            {tab === "security" && (
+              <SecuritySettingsPanel
+                onToast={onToast}
+                onSessionRevoked={onSessionRevoked}
+              />
             )}
           </form>
         </div>
