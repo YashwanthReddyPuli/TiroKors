@@ -19,4 +19,4 @@ The build stage compiles the frontend and an unprivileged Nginx container serves
 
 ## Integration contract
 
-The shell requests `GET /api/v1/health` on mount and when the owner requests a new check. Failed, timed out, non-JSON or non-`ok` status responses are reported as unavailable. UI navigation is client-side via URL hash, so refresh retains the chosen section. Add actual discovery/application/resume/settings API clients only after their typed contracts are agreed.
+The shell requests `GET /api/v1/health` on mount and when the owner requests a new check. Failed, timed out, non-JSON or non-`ok` status responses are reported as unavailable. UI navigation is client-side via URL hash, so refresh retains the chosen section. The typed client in `src/api.ts` uses the [local API](../docs/CONTRACTS.md).

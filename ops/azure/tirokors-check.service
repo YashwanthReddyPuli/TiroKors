@@ -1,0 +1,12 @@
+[Unit]
+Description=TiroKors check
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=tkadmin
+UMask=0077
+WorkingDirectory=/opt/tirokors
+ExecStart=/bin/bash ops/azure/check.sh /var/lib/tirokors-backups
+TimeoutStartSec=15min

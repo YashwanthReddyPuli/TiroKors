@@ -1,0 +1,12 @@
+[Unit]
+Description=TiroKors backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=tkadmin
+UMask=0077
+WorkingDirectory=/opt/tirokors
+ExecStart=/bin/bash ops/azure/backup.sh /var/lib/tirokors-backups /etc/tirokors/recipients.txt
+TimeoutStartSec=15min

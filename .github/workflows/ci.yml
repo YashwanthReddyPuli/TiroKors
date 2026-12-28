@@ -7,6 +7,18 @@ permissions:
   contents: read
 jobs:
   backend:
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: tirokors_test
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 12
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:ci-only@127.0.0.1:5432/tirokors_test
+      TIRO_TEST_DATABASE_URL: postgresql+psycopg://postgres:ci-only@127.0.0.1:5432/tirokors_test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -16,8 +28,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y libcairo2 fonts-dejavu-core
       - run: pip install '.[dev]'
+      - run: python ../scripts/check_guides.py
+      - run: alembic upgrade head
       - run: python -m pytest -q
+      - run: python -m pytest -q ../qa/privacy-readiness ../qa/recovery ../qa/performance ../qa/discovery-accuracy
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -32,6 +48,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: node --experimental-strip-types --test src/workspace/workspace.test.mjs
       - run: npm run build
   compose:
     runs-on: ubuntu-latest
@@ -40,12 +57,59 @@ jobs:
       - name: Build and start foundation
         run: |
           cp .env.example .env
+          export SMOKE_TEST_PASSWORD="$(openssl rand -hex 24)"
+          export OWNER_TOKEN="$(openssl rand -hex 32)"
+          export SESSION_SECRET="$(openssl rand -hex 32)"
+          export BOOTSTRAP_SECRET="$(openssl rand -hex 24)"
           docker compose up --build --wait --wait-timeout 180
           curl --fail --retry 5 http://127.0.0.1:8080/api/v1/health
           curl --fail http://127.0.0.1:8080/api/v1/ready
+          python scripts/smoke.py
+          bash scripts/recovery_check.sh
+          bash scripts/recovery_check.sh pwsh
+          docker compose exec -T worker python -c "import app.discovery.worker"
+      - name: Exercise encrypted snapshots and health checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y age
+          bash ops/azure/test-recovery.sh
       - name: Collect service logs
         if: failure()
         run: docker compose logs --no-color
       - name: Tear down
         if: always()
         run: docker compose down -v
+  compose-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check private deployment on native ARM64
+        run: |
+          test "$(uname -m)" = aarch64
+          cp .env.example .env
+          export SMOKE_TEST_PASSWORD="$(openssl rand -hex 24)"
+          export OWNER_TOKEN="$(openssl rand -hex 32)"
+          export SESSION_SECRET="$(openssl rand -hex 32)"
+          export BOOTSTRAP_SECRET="$(openssl rand -hex 24)"
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          export DATABASE_URL="postgresql+psycopg://tirokors:${POSTGRES_PASSWORD}@db:5432/tirokors"
+          docker compose up --build --wait --wait-timeout 240
+          curl --fail --retry 5 http://127.0.0.1:8080/api/v1/ready
+          python3 scripts/smoke.py
+      - name: Remove disposable deployment
+        if: always()
+        run: docker compose down -v
+  azure-template:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile VM template without credentials or provisioning
+        run: |
+          az bicep build --file ops/azure/main.bicep --outfile "$RUNNER_TEMP/tirokors.json"
+          systemd-analyze calendar '*-*-* 02:30:00 Asia/Kolkata'
+          for script in ops/azure/*.sh; do bash -n "$script"; done
+          units="$(mktemp -d)"
+          bash ops/azure/render-units.sh synthetic "$units"
+          for unit in "$units"/*.service; do grep -qx 'User=synthetic' "$unit"; done
+          if bash ops/azure/render-units.sh root "$(mktemp -d)"; then exit 1; fi

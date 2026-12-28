@@ -1,0 +1,88 @@
+"""Local discovery worker. Scheduled network access is opt-in."""
+
+import asyncio
+import logging
+import os
+import time
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+from sqlalchemy import select, text
+
+from app.api.v1.core import read_preferences
+from app.core.database import get_session_factory
+from app.core.queue import enqueue, run_once
+from app.core.worker_status import check_in
+from app.discovery.service import DiscoveryService
+from app.matching import match_resume
+from app.models import Task
+
+
+def request_run(interval_hours=None):
+    with get_session_factory().begin() as db:
+        db.execute(text("SELECT pg_advisory_xact_lock(74006)"))
+        latest = db.scalar(
+            select(Task).where(Task.kind == "discovery").order_by(Task.created_at.desc()).limit(1)
+        )
+        if latest:
+            if latest.status in ("pending", "running"):
+                return latest.id
+            if interval_hours and datetime.now(UTC) < latest.created_at + timedelta(
+                hours=interval_hours
+            ):
+                return latest.id
+        return enqueue(db, "discovery", f"discovery:{uuid4()}", {})
+
+
+def discover(payload, heartbeat):
+    service = DiscoveryService()
+    prefs = read_preferences().model_dump()
+
+    async def execute():
+        async with asyncio.timeout(240):
+            return await service.run_discovery(preferences=prefs)
+
+    result = asyncio.run(execute())
+    if result.created_count:
+        from app.communications.live import notice
+
+        with get_session_factory().begin() as db:
+            notice(
+                db,
+                "search:" + result.run_id,
+                f"{result.created_count} new internship listings in Discover.",
+            )
+    return {
+        "summary": result.model_dump(mode="json"),
+        "sources": [s.model_dump(mode="json") for s in service.list_sources()],
+    }
+
+
+def main():
+    from app.communications.dispatch import tick
+
+    next_tick = 0
+    next_check = 0
+    check_due = 0
+    while True:
+        try:
+            if time.monotonic() >= next_check:
+                next_check = time.monotonic() + 60
+                try:
+                    check_in()
+                except Exception as exc:
+                    logging.warning("Worker check-in failed (%s)", type(exc).__name__)
+            if os.getenv("AUTO_DISCOVERY") == "1" and time.monotonic() >= check_due:
+                request_run(read_preferences().discovery_frequency_hours)
+                check_due = time.monotonic() + 60
+            if time.monotonic() >= next_tick:
+                next_tick = time.monotonic() + 300
+                asyncio.run(tick())
+            run_once({"discovery": discover, "match": match_resume}, get_session_factory())
+        except Exception as exc:
+            logging.error("Worker unavailable (%s)", type(exc).__name__)
+        time.sleep(3)
+
+
+if __name__ == "__main__":
+    main()

@@ -4,11 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tirokors-backend"
-version = "0.1.0"
+version = "1.0.0"
 description = "TiroKors API and database foundation"
 requires-python = ">=3.12"
 dependencies = [
+    "argon2-cffi>=23.1,<26",
     "fastapi>=0.115,<1",
+    "httpx>=0.28,<1",
+    "pypdf>=6.0,<8",
+    "cairocffi>=1.7,<2",
+    "python-docx>=1.1,<2",
+    "python-multipart>=0.0.22,<1",
+    "tzdata>=2024.1",
+    "cryptography>=46",
     "uvicorn>=0.34,<1",
     "pydantic-settings>=2.7,<3",
     "SQLAlchemy>=2.0.36,<2.1",
@@ -17,7 +25,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<10", "httpx>=0.28,<1", "ruff>=0.9,<1"]
+dev = ["pytest>=8,<10", "ruff>=0.9,<1"]
 
 [tool.setuptools.packages.find]
 include = ["app*"]

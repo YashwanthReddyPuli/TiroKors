@@ -2,6 +2,7 @@ name: tirokors
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-tirokors}
       POSTGRES_USER: ${POSTGRES_USER:-tirokors}
@@ -25,6 +26,15 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: ${DATABASE_URL:?Configure DATABASE_URL in .env}
+      GMAIL_CLIENT_ID: ${GMAIL_CLIENT_ID:-}
+      GMAIL_CLIENT_SECRET: ${GMAIL_CLIENT_SECRET:-}
+      GMAIL_ENCRYPTION_KEY: ${GMAIL_ENCRYPTION_KEY:-}
+      OWNER_TOKEN: ${OWNER_TOKEN:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      BOOTSTRAP_SECRET: ${BOOTSTRAP_SECRET:-}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+      REMEMBER_DEVICE_DAYS: ${REMEMBER_DEVICE_DAYS:-30}
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -34,8 +44,51 @@ services:
       timeout: 4s
       retries: 10
     restart: unless-stopped
+  worker:
+    build: ./backend
+    command: ["python", "-m", "app.discovery.worker"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Configure DATABASE_URL in .env}
+      GMAIL_CLIENT_ID: ${GMAIL_CLIENT_ID:-}
+      GMAIL_CLIENT_SECRET: ${GMAIL_CLIENT_SECRET:-}
+      GMAIL_ENCRYPTION_KEY: ${GMAIL_ENCRYPTION_KEY:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      OWNER_EMAIL: ${OWNER_EMAIL:-}
+      WORKER_HEARTBEAT_FILE: /run/tirokors/check-in
+      AUTO_DISCOVERY: ${AUTO_DISCOVERY:-0}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    # This mount is empty on every container start, even with a restored database.
+    tmpfs:
+      - /run/tirokors:mode=1777
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,time,sys; sys.exit(not 0 <= time.time()-os.stat('/run/tirokors/check-in').st_mtime <= 600)"]
+      interval: 30s
+      start_interval: 3s
+      start_period: 30s
+      timeout: 5s
+      retries: 2
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
   frontend:
     build: ./frontend
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/v1/ready"]
+      interval: 15s
+      start_period: 15s
+      start_interval: 3s
+      timeout: 5s
+      retries: 3
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
