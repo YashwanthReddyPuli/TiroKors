@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
+import { signInWithPassword } from "./authHelper";
 
 test("synthetic resume, approval and uncertain manual outcome", async ({page}) => {
   const project = process.env.QA_COMPOSE_PROJECT;
@@ -8,9 +9,7 @@ test("synthetic resume, approval and uncertain manual outcome", async ({page}) =
   const pdf = execFileSync("docker", ["compose","-p",project!,"--env-file",env!,
     "exec","-T","backend","python","-c",
     "import sys; from app.documents import StructuredResume, render_pdf_bytes; sys.stdout.buffer.write(render_pdf_bytes(StructuredResume(candidate_name='Synthetic Candidate',projects=['Synthetic training project using Python'],source_sha256='synthetic')))"]);
-  await page.goto("/");
-  await page.getByLabel("Owner token").fill(process.env.QA_OWNER_TOKEN!);
-  await page.getByRole("button",{name:"Sign in"}).click();
+  await signInWithPassword(page, process.env.QA_OWNER_TOKEN!);
   await page.getByRole("link",{name:"Resumes"}).click();
   await page.getByLabel("Choose resume").setInputFiles({name:"QA.pdf",mimeType:"application/pdf",buffer:pdf});
   await page.getByRole("button",{name:"Add resume"}).click();

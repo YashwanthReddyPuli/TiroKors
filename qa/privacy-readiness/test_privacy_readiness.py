@@ -45,6 +45,7 @@ def test_protected_routes_require_owner_auth_and_csrf_header():
 
 def test_short_owner_token_rejected_without_leaking_secret(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://qa:qa@localhost:5432/qa")
+    monkeypatch.setenv("SESSION_SECRET", "")
     monkeypatch.setenv("OWNER_TOKEN", "short-token")
     from app.core import config as cfg
 
@@ -52,7 +53,8 @@ def test_short_owner_token_rejected_without_leaking_secret(monkeypatch):
     try:
         resp = client.post(
             "/api/v1/auth/login",
-            headers={"Authorization": "Bearer short-token", "X-TiroKors": "1"},
+            headers={"X-TiroKors": "1"},
+            json={"password": "test-invalid-password"},
         )
         assert resp.status_code == 503
         assert "short-token" not in resp.text

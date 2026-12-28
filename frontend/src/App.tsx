@@ -28,6 +28,7 @@ import {
   session,
   triggerDiscoveryRun,
   updateOpportunityLifecycle,
+  type SessionStatus,
 } from "./api";
 import { ManualImportModal } from "./components/ManualImportModal";
 import { PrepareWorkflowModal } from "./components/PrepareWorkflowModal";
@@ -127,23 +128,31 @@ document.documentElement.dataset.theme = resolveTheme(initialThemePreference());
 
 export default function App() {
   const [authState, setAuthState] = useState<"checking" | "locked" | "open">("checking");
+  const [sessionInfo, setSessionInfo] = useState<SessionStatus | null>(null);
+
+  const refreshSession = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const data = await session(signal);
+      if (signal?.aborted) return;
+      setSessionInfo(data);
+      setAuthState(data.authenticated ? "open" : "locked");
+    } catch {
+      if (!signal?.aborted) setAuthState("locked");
+    }
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    const lock = () => setAuthState("locked");
+    const lock = () => {
+      void refreshSession();
+    };
     window.addEventListener("session-ended", lock);
-    session(controller.signal)
-      .then(() => {
-        if (!controller.signal.aborted) setAuthState("open");
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) lock();
-      });
+    void refreshSession(controller.signal);
     return () => {
       controller.abort();
       window.removeEventListener("session-ended", lock);
     };
-  }, []);
+  }, [refreshSession]);
 
   if (authState === "checking") {
     return (
@@ -154,7 +163,14 @@ export default function App() {
   }
 
   if (authState === "locked") {
-    return <LoginView onSuccess={() => setAuthState("open")} />;
+    return (
+      <LoginView
+        sessionStatus={sessionInfo}
+        onSuccess={() => {
+          void refreshSession();
+        }}
+      />
+    );
   }
 
   return (
@@ -162,18 +178,29 @@ export default function App() {
       onLogout={async () => {
         try {
           await logout();
-          setAuthState("locked");
+          await refreshSession();
         } catch {
           window.alert("Could not confirm sign out. Check your connection.");
         }
+      }}
+      onSessionRevoked={() => {
+        void refreshSession();
       }}
     />
   );
 }
 
-function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
+function WorkspaceShell({
+  onLogout,
+  onSessionRevoked,
+}: {
+  onLogout: () => void;
+  onSessionRevoked: () => void;
+}) {
   const [section, setSection] = useState<SectionId>(currentSection);
-  const [settingsSubRoute, setSettingsSubRoute] = useState<string | undefined>(currentSettingsSubRoute);
+  const [settingsSubRoute, setSettingsSubRoute] = useState<string | undefined>(
+    currentSettingsSubRoute,
+  );
   const [themePref, setThemePref] = useState<ThemePreference>(initialThemePreference);
   const [resolvedTheme, setResolvedTheme] = useState<"dark" | "light">(() =>
     resolveTheme(initialThemePreference()),
@@ -892,6 +919,7 @@ function WorkspaceShell({ onLogout }: { onLogout: () => void }) {
               themePreference={themePref}
               onChangeTheme={setThemePref}
               onToast={pushToast}
+              onSessionRevoked={onSessionRevoked}
             />
           )}
         </main>

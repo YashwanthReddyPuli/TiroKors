@@ -12,7 +12,7 @@ from app.core.config import get_settings
 from app.core.database import get_engine, get_session_factory
 from app.core.queue import claim, enqueue, transition
 from app.main import app
-from app.models import Task
+from app.models import OwnerAuth, OwnerRecoveryCode, OwnerSession, Task
 
 
 @pytest.mark.parametrize(
@@ -37,13 +37,45 @@ def database(monkeypatch):
         pytest.skip("Needs a dedicated migrated PostgreSQL test database")
     monkeypatch.setenv("DATABASE_URL", url)
     token = secrets.token_urlsafe(32)
-    monkeypatch.setenv("OWNER_TOKEN", token)
+    monkeypatch.setenv("SESSION_SECRET", token)
+    monkeypatch.setenv("BOOTSTRAP_SECRET", token)
+    monkeypatch.setenv("OWNER_TOKEN", "")
     get_settings.cache_clear()
     get_engine.cache_clear()
+    with get_session_factory().begin() as db:
+        from sqlalchemy import delete
+
+        db.execute(delete(OwnerSession))
+        db.execute(delete(OwnerRecoveryCode))
+        db.execute(delete(OwnerAuth))
     yield token
+    with get_session_factory().begin() as db:
+        from sqlalchemy import delete
+
+        db.execute(delete(OwnerSession))
+        db.execute(delete(OwnerRecoveryCode))
+        db.execute(delete(OwnerAuth))
     get_engine().dispose()
     get_engine.cache_clear()
     get_settings.cache_clear()
+
+
+def _setup_and_login(client: TestClient, bootstrap: str, password: str = "synthetic-owner-pass-2026"):
+    prefix = "" if str(client.base_url).endswith("/api/v1/") else "/api/v1/"
+    headers = {"X-TiroKors": "1"}
+    setup = client.post(
+        prefix + "auth/setup",
+        headers=headers,
+        json={"bootstrap_secret": bootstrap, "password": password, "confirm_password": password},
+    )
+    assert setup.status_code == 200
+    ack = client.post(
+        prefix + "auth/setup/acknowledge",
+        headers=headers,
+        json={"ack_token": setup.json()["ack_token"], "acknowledged": True},
+    )
+    assert ack.status_code == 200
+    return client.post(prefix + "auth/login", headers=headers, json={"password": password})
 
 
 def test_owner(database):
@@ -52,10 +84,12 @@ def test_owner(database):
     headers = {"X-TiroKors": "1"}
     assert client.get(endpoint).status_code == 401
     assert (
-        client.post("/api/v1/auth/login", headers={"Authorization": "Bearer invalid"}).status_code
-        == 401
+        client.post(
+            "/api/v1/auth/login", headers=headers, json={"password": "invalid-password-123"}
+        ).status_code
+        == 403
     )
-    response = client.post("/api/v1/auth/login", headers={"Authorization": "Bearer " + database})
+    response = _setup_and_login(client, database)
     assert response.status_code == 200 and "HttpOnly" in response.headers["set-cookie"]
     cookie = client.cookies.get("tk_session")
     assert client.patch(endpoint, json={}).status_code == 403
@@ -167,10 +201,7 @@ def test_discovery_flow(database, monkeypatch):
     from app.discovery.service import DiscoveryService
 
     client = TestClient(app, base_url="http://testserver/api/v1/", headers={"X-TiroKors": "1"})
-    assert (
-        client.post("auth/login", headers={"Authorization": "Bearer " + database}).status_code
-        == 200
-    )
+    assert _setup_and_login(client, database).status_code == 200
     company = "Synthetic " + secrets.token_hex(8)
     payload = dict(
         title="Data Science Intern",
@@ -204,10 +235,7 @@ def test_resume_flow(database):
     from app.matching import match_resume
 
     client = TestClient(app, base_url="http://testserver/api/v1/", headers={"X-TiroKors": "1"})
-    assert (
-        client.post("auth/login", headers={"Authorization": "Bearer " + database}).status_code
-        == 200
-    )
+    assert _setup_and_login(client, database).status_code == 200
     assert client.post("resumes", files={"file": ("bad.pdf", b"bad")}).status_code == 422
     ids = []
     for skill in ["Python", "PyTorch"]:
@@ -252,10 +280,7 @@ def test_application_lifecycle(database):
 
     client = TestClient(app, base_url="http://testserver/api/v1/", headers={"X-TiroKors": "1"})
     assert client.get("applications").status_code == 401
-    assert (
-        client.post("auth/login", headers={"Authorization": "Bearer " + database}).status_code
-        == 200
-    )
+    assert _setup_and_login(client, database).status_code == 200
     with get_session_factory().begin() as db:
         resume = Resume(
             name="Synthetic.pdf", digest=secrets.token_hex(32), content="Synthetic resume"
@@ -389,7 +414,7 @@ def test_worker_check_in_is_private_and_expires(database, monkeypatch):
     client = TestClient(app)
     url = "/api/v1/notifications"
     assert client.get(url).status_code == 401
-    client.post("/api/v1/auth/login", headers={"Authorization": "Bearer " + database})
+    _setup_and_login(client, database)
     marker = secrets.token_hex(20)
     for name in ("GROQ_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
         monkeypatch.setenv(name, marker)

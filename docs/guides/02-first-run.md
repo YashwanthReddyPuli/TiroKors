@@ -7,13 +7,11 @@ http://127.0.0.1:8080
 ```
 TiroKors binds to `127.0.0.1` (loopback only) for single-owner local use.
 
-## 2. Sign In and Workspace Defaults
-1. Enter the `OWNER_TOKEN` from your `.env` file into **Owner token**.
-2. Click **Sign in**.
-3. The topbar displays **API online** when `/api/v1/health` is reachable. Click **Sign out** when finished to revoke your session cookie (`tk_session`).
-4. In a fresh browser profile (when `tirokors-theme` is not yet set in `localStorage`), TiroKors defaults to **Light** mode with a unified light palette across all workspace and Settings views. Switch to **Dark** or **System** anytime under **Settings → Appearance** (`/#settings/appearance`).
-5. Deep-linked routes are supported for primary views (`/#overview`, `/#discover`, `/#saved`, `/#applications`, `/#interviews`, `/#resumes`, `/#analytics`, `/#notifications`, `/#settings`) and individual Settings tabs (`/#settings/general`, `/#settings/appearance`, `/#settings/discovery`, `/#settings/roles`, `/#settings/ai`, `/#settings/gmail`, `/#settings/notifications`, `/#settings/privacy`, `/#settings/advanced`).
-6. On desktop screens, the navigation sidebar rests as a compact `68px` icon rail and expands smoothly to `224px` when hovered or navigated by keyboard focus; on smaller viewports (`<= 820px`), open it from the topbar menu button.
+## 2. First-Time Setup, Sign In & Recovery
+1. **Fresh installation:** Enter your `BOOTSTRAP_SECRET` (from `.env`) once, choose a strong owner password (minimum 12 characters, passphrases up to 128 characters supported), save the 8 single-use recovery codes shown once, and confirm storage. Setup is permanently disabled afterward.
+2. **Existing `OWNER_TOKEN` deployments:** After upgrading and running migrations (`0009_password_auth`), open the dashboard and enter your existing `OWNER_TOKEN` once as proof of ownership to set your password and generate recovery codes. Legacy `OWNER_TOKEN` Bearer login is disabled afterward.
+3. **Normal sign in:** Enter your password (optionally check **Remember this device for 30 days**; default session is 12 hours).
+4. **Account security & recovery:** Open **Settings → Security** (`/#settings/security`) to change your password, view/revoke active sessions, sign out of all devices, or regenerate recovery codes. If you lose both your password and all recovery codes, run `docker compose exec backend python -m app.core.auth_cli reset-password` on the host machine.
 
 ## 3. Safe Shutdown & Restart
 To stop TiroKors while preserving your PostgreSQL data volume (`pgdata`):

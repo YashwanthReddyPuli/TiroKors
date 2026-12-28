@@ -25,9 +25,20 @@ def call(path, body=None, **headers):
 
 
 if __name__ == "__main__":
-    assert call("auth/login", {}, Authorization="Bearer " + os.environ["OWNER_TOKEN"])[
-        "authenticated"
-    ]
+    bootstrap = os.environ.get("BOOTSTRAP_SECRET") or os.environ["OWNER_TOKEN"]
+    password = os.environ.get("SMOKE_TEST_PASSWORD") or "test-example-smoke-pass"
+    status = call("auth/session")
+    if status.get("setup_required"):
+        setup = call(
+            "auth/setup",
+            {"bootstrap_secret": bootstrap, "password": password, "confirm_password": password},
+        )
+        assert setup["setup_pending_ack"]
+        assert call(
+            "auth/setup/acknowledge",
+            {"ack_token": setup["ack_token"], "acknowledged": True},
+        )["authenticated"]
+    assert call("auth/login", {"password": password})["authenticated"]
     assert call("auth/session")["authenticated"]
     data = {
         "title": "Data Science Intern",

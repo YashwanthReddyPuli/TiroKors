@@ -23,8 +23,10 @@ import {
   Palette,
   Settings,
   Shield,
+  ShieldCheck,
   Terminal,
 } from "lucide-react";
+import { SecuritySettingsPanel } from "../components/SecuritySettingsPanel";
 import {
   connectGmail,
   disconnectGmail,
@@ -64,6 +66,7 @@ type SettingsTab =
   | "ai"
   | "gmail"
   | "notifications"
+  | "security"
   | "privacy"
   | "advanced";
 
@@ -79,6 +82,7 @@ const SETTINGS_NAV: {
   { id: "ai", label: "AI provider", icon: Cpu },
   { id: "gmail", label: "Gmail integration", icon: Mail },
   { id: "notifications", label: "Notifications", icon: Bell },
+  { id: "security", label: "Security", icon: ShieldCheck },
   { id: "privacy", label: "Data and privacy", icon: Shield },
   { id: "advanced", label: "Advanced", icon: Terminal },
 ];
@@ -91,6 +95,10 @@ if (callbackParams) {
   window.history.replaceState(null, "", "/#settings/gmail");
 }
 let finishingGmail: Promise<unknown> | undefined;
+
+function resolveSettingsTab(value?: string): SettingsTab {
+  return SETTINGS_NAV.some((item) => item.id === value) ? (value as SettingsTab) : "general";
+}
 
 function HourField({ label, value, update }: {
   label: string; value: number; update: (hour: number) => void;
@@ -107,16 +115,13 @@ function HourField({ label, value, update }: {
   );
 }
 
-function resolveSettingsTab(value?: string): SettingsTab {
-  return SETTINGS_NAV.some((item) => item.id === value) ? (value as SettingsTab) : "general";
-}
-
 interface SettingsViewProps {
   apiOnline: boolean;
   requestedTab?: string;
   themePreference: ThemePreference;
   onChangeTheme: (next: ThemePreference) => void;
   onToast: (text: string, tone?: "info" | "success" | "error") => void;
+  onSessionRevoked: () => void;
 }
 
 export function SettingsView({
@@ -125,6 +130,7 @@ export function SettingsView({
   themePreference,
   onChangeTheme,
   onToast,
+  onSessionRevoked,
 }: SettingsViewProps) {
   const [tab, setTab] = useState<SettingsTab>(() =>
     callbackParams ? "gmail" : resolveSettingsTab(requestedTab),
@@ -1086,6 +1092,12 @@ export function SettingsView({
                   </>
                 )}
               </section>
+            )}
+            {tab === "security" && (
+              <SecuritySettingsPanel
+                onToast={onToast}
+                onSessionRevoked={onSessionRevoked}
+              />
             )}
           </form>
         </div>
