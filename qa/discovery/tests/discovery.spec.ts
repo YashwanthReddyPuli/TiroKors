@@ -13,7 +13,7 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     }
   });
 
-  test("unauthenticated API routes are blocked, invalid token shows error, and owner login succeeds", async ({
+  test("unauthenticated API routes are blocked, invalid password shows error, and owner login succeeds", async ({
     page,
     request,
   }) => {

@@ -15,6 +15,6 @@ docker compose down -v
 ```
 
 To remove the repository and local configuration completely:
-1. Delete `.env` (contains your local `POSTGRES_PASSWORD` and `OWNER_TOKEN`).
+1. Delete `.env` (contains your local `POSTGRES_PASSWORD` and authentication secrets).
 2. Delete the cloned `TiroKors` folder.
 3. Separately delete any private backups in `D:\TiroKorsBackups\` if no longer needed.

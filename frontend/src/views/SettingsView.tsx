@@ -996,7 +996,7 @@ export function SettingsView({
               <section className="surface-panel" aria-label="Data and privacy">
                 <h3>Data export & local privacy</h3>
                 <p style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-                  Your owner token, resumes, Gmail OAuth tokens, and application
+                  Your password hash, resumes, Gmail OAuth tokens, and application
                   records stay on your TiroKors server. No credentials or personal
                   documents are stored in browser localStorage.
                 </p>

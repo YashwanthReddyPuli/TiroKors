@@ -191,6 +191,29 @@ def _verify_password(stored_hash: str, candidate: str) -> bool:
         return False
 
 
+def _record_failure(db, row: OwnerAuth, now: datetime) -> None:
+    row.failed_attempts += 1
+    cooldown = _cooldown_for_failures(row.failed_attempts)
+    if cooldown:
+        row.cooldown_until = now + cooldown
+    # Persist the counter before the caller raises HTTPException.
+    db.commit()
+
+
+def _reauthenticate(db, password: str) -> OwnerAuth:
+    row = db.get(OwnerAuth, 1, with_for_update=True)
+    if not row or not row.setup_completed:
+        raise HTTPException(401, "Owner login required")
+    now = datetime.now(UTC)
+    _check_cooldown(row, now)
+    if not _verify_password(row.password_hash, password):
+        _record_failure(db, row, now)
+        raise HTTPException(401, "Current password is incorrect")
+    row.failed_attempts = 0
+    row.cooldown_until = None
+    return row
+
+
 def _issue_session(
     db,
     request: Request,
@@ -266,7 +289,9 @@ def session_status(request: Request):
         initialized = bool(auth_row and auth_row.setup_completed)
         setup_pending_ack = bool(auth_row and not auth_row.setup_completed)
         migration_from_token = bool(
-            not initialized and not get_settings().bootstrap_secret.get_secret_value().strip() and get_settings().owner_token.get_secret_value().strip()
+            not initialized
+            and not get_settings().bootstrap_secret.get_secret_value().strip()
+            and get_settings().owner_token.get_secret_value().strip()
         )
         token = request.cookies.get(COOKIE)
         if token and initialized:
@@ -420,15 +445,8 @@ def login(request: Request, response: Response, payload: LoginRequest | None = N
         _check_cooldown(auth_row, now)
 
         if not _verify_password(auth_row.password_hash, payload.password):
-            auth_row.failed_attempts += 1
-            cooldown = _cooldown_for_failures(auth_row.failed_attempts)
-            if cooldown:
-                auth_row.cooldown_until = now + cooldown
-            return_exc = HTTPException(401, "Invalid credentials")
-            # Commit failure counter before raising
-            db.flush()
-            db.commit()
-            raise return_exc
+            _record_failure(db, auth_row, now)
+            raise HTTPException(401, "Invalid credentials")
 
         if _PH.check_needs_rehash(auth_row.password_hash):
             auth_row.password_hash = _PH.hash(payload.password)
@@ -466,9 +484,7 @@ def change_password(payload: ChangePasswordRequest, request: Request, response: 
 
     now = datetime.now(UTC)
     with get_session_factory().begin() as db:
-        auth_row = db.get(OwnerAuth, 1, with_for_update=True)
-        if not auth_row or not _verify_password(auth_row.password_hash, payload.current_password):
-            raise HTTPException(401, "Current password is incorrect")
+        auth_row = _reauthenticate(db, payload.current_password)
 
         auth_row.password_hash = _PH.hash(payload.new_password)
         auth_row.password_updated_at = now
@@ -509,12 +525,7 @@ def redeem_recovery_code(payload: RedeemRecoveryRequest, request: Request, respo
             .with_for_update()
         )
         if not rec:
-            auth_row.failed_attempts += 1
-            cooldown = _cooldown_for_failures(auth_row.failed_attempts)
-            if cooldown:
-                auth_row.cooldown_until = now + cooldown
-            db.flush()
-            db.commit()
+            _record_failure(db, auth_row, now)
             raise HTTPException(401, "Invalid recovery code")
 
         rec.used_at = now
@@ -548,9 +559,7 @@ def regenerate_recovery_codes(payload: ReauthRequest, request: Request):
     new_codes = _generate_recovery_codes()
 
     with get_session_factory().begin() as db:
-        auth_row = db.get(OwnerAuth, 1, with_for_update=True)
-        if not auth_row or not _verify_password(auth_row.password_hash, payload.current_password):
-            raise HTTPException(401, "Current password is incorrect")
+        _reauthenticate(db, payload.current_password)
         db.execute(delete(OwnerRecoveryCode))
         for code in new_codes:
             db.add(OwnerRecoveryCode(code_digest=digest(code), created_at=now))
@@ -613,9 +622,7 @@ def revoke_session(session_id: Annotated[UUID, ...], request: Request):
 def revoke_all_sessions(payload: ReauthRequest, request: Request, response: Response):
     _require_owner_session(request)
     with get_session_factory().begin() as db:
-        auth_row = db.get(OwnerAuth, 1, with_for_update=True)
-        if not auth_row or not _verify_password(auth_row.password_hash, payload.current_password):
-            raise HTTPException(401, "Current password is incorrect")
+        _reauthenticate(db, payload.current_password)
         revoked = db.execute(delete(OwnerSession)).rowcount or 0
     response.delete_cookie(COOKIE, path="/api")
     return {"authenticated": False, "revoked_count": revoked}

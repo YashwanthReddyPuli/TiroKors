@@ -1,7 +1,7 @@
 # TiroKors
 Open-source, self-hosted CS and quant internship dashboard for India. Discover, match, prepare, approve and track — with the human in control.
 
-Use the **feat/discovery-review** branch for the [draft integration](docs/INTEGRATION.md). It includes the discovery dashboard, resume comparison, tailored downloads, application review, interview tracking, analytics exports and optional alerts. This branch is under review. Submission stays manual.
+Use the **feat/owner-integration** branch for the [draft integration](docs/INTEGRATION.md). It includes the discovery dashboard, resume comparison, tailored downloads, application review, interview tracking, analytics exports and optional alerts. This branch is under review. Submission stays manual.
 
 New profiles search 62 CS categories. Existing profiles can select **Settings → CS only → Save preferences**. All 72 categories remain available for customization. [Choose roles and work modes](docs/guides/03-discovery.md).
 
@@ -11,7 +11,7 @@ After signing in, use manual import or run discovery. Only enabled, verified boa
 
 ## Local Docker setup
 Prerequisites: Git, Docker with Compose v2. Copy `.env.example` to `.env` and set a unique long PostgreSQL password and matching URL-encoded DATABASE_URL. Never commit .env.
-Set OWNER_TOKEN in .env to a random secret generated with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Login stays disabled without it. See docs/CONTRACTS.md for the API and session flow.
+Generate two independent values with `python -c "import secrets; print(secrets.token_urlsafe(32))"` run twice. Set `SESSION_SECRET` and `BOOTSTRAP_SECRET` in your private .env. Use the setup secret once to create your password and save eight recovery codes. See [upgrades and recovery](docs/guides/02-first-run.md).
 ```sh
 docker compose up --build --wait
 ```

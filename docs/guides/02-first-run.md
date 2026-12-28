@@ -13,6 +13,8 @@ TiroKors binds to `127.0.0.1` (loopback only) for single-owner local use.
 3. **Normal sign in:** Enter your password (optionally check **Remember this device for 30 days**; default session is 12 hours).
 4. **Account security & recovery:** Open **Settings → Security** (`/#settings/security`) to change your password, view/revoke active sessions, sign out of all devices, or regenerate recovery codes. If you lose both your password and all recovery codes, run `docker compose exec backend python -m app.core.auth_cli reset-password` on the host machine.
 
+Back up the database and keep the matching .env separately in secure storage. Recovery codes depend on the exact SESSION_SECRET (or OWNER_TOKEN on legacy installations without SESSION_SECRET). Preserve that key across upgrades and restores. Restoring an older backup can restore an old password or previously used codes. Change the password and regenerate codes after restoring.
+
 ## 3. Safe Shutdown & Restart
 To stop TiroKors while preserving your PostgreSQL data volume (`pgdata`):
 ```powershell

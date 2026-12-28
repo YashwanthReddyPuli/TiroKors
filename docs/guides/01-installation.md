@@ -27,23 +27,26 @@ Copy `.env.example` to `.env` (never commit `.env` to Git):
 Copy-Item .env.example .env
 ```
 
-Generate a random PostgreSQL password and a 32+ character `OWNER_TOKEN` in PowerShell:
+Generate a random PostgreSQL password and two independent secrets privately in PowerShell:
 ```powershell
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 $b1 = New-Object byte[] 24; $rng.GetBytes($b1)
 $b2 = New-Object byte[] 24; $rng.GetBytes($b2)
 $pgPass = [Convert]::ToBase64String($b1) -replace "[^a-zA-Z0-9]", "a"
-$ownerTok = [Convert]::ToBase64String($b2) -replace "[^a-zA-Z0-9]", "b"
+$b3 = New-Object byte[] 32; $rng.GetBytes($b3)
+$sessionKey = [Convert]::ToBase64String($b2) -replace "[^a-zA-Z0-9]", "b"
 Write-Host "POSTGRES_PASSWORD=$pgPass"
-Write-Host "OWNER_TOKEN=$ownerTok"
+Write-Host "SESSION_SECRET=$sessionKey"
+Write-Host "BOOTSTRAP_SECRET=$([BitConverter]::ToString($b3).Replace('-',''))"
 ```
-Paste those values into `.env` so `POSTGRES_PASSWORD`, `DATABASE_URL`, and `OWNER_TOKEN` match:
+Paste those values into `.env` so `POSTGRES_PASSWORD`, `DATABASE_URL`, `SESSION_SECRET` and `BOOTSTRAP_SECRET` are configured:
 ```ini
 POSTGRES_DB=tirokors
 POSTGRES_USER=tirokors
 POSTGRES_PASSWORD=<generated-pg-password>
 DATABASE_URL=postgresql+psycopg://tirokors:<generated-pg-password>@db:5432/tirokors
-OWNER_TOKEN=<generated-owner-token>
+SESSION_SECRET=<session-key>
+BOOTSTRAP_SECRET=<setup-secret>
 AUTO_DISCOVERY=0
 ```
 

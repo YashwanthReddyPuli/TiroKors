@@ -1,7 +1,7 @@
 name: Windows bootstrap
 on:
   pull_request:
-    branches: [integration/india-rc]
+    branches: [integration/india-rc, feat/discovery-ops]
 permissions:
   contents: read
 jobs:
@@ -19,6 +19,9 @@ jobs:
           $lines = Get-Content .env
           $pass = ($lines -match '^POSTGRES_PASSWORD=')[0].Split('=')[1]
           if ($pass.Length -ne 64 -or $lines -notcontains "DATABASE_URL=postgresql+psycopg://tirokors:$pass@db:5432/tirokors") { throw 'DB mismatch' }
+          $session = $lines -match '^SESSION_SECRET=[a-f0-9]{64}$'
+          $setup = $lines -match '^BOOTSTRAP_SECRET=[a-f0-9]{64}$'
+          if ($session.Count -ne 1 -or $setup.Count -ne 1 -or $session[0].Split('=')[1] -eq $setup[0].Split('=')[1]) { throw 'Invalid setup secrets' }
           Set-Content .env 'foreign configuration'
           $blocked = $false
           try { ./scripts/local.ps1 -Action Prepare } catch { $blocked = $true }
@@ -27,9 +30,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Start, verify login, discover once and stop
+      - name: Start, verify anonymous session status and stop
         shell: pwsh
         run: |
-          ./scripts/local.ps1 -Discover -NoBrowser
+          ./scripts/local.ps1 -NoBrowser
           ./scripts/local.ps1 -Action Status
           ./scripts/local.ps1 -Action Stop

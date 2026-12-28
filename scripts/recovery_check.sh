@@ -16,6 +16,6 @@ else
 fi
 docker compose -p "$target" up --wait db
 restore
-check="$(docker compose -p "$target" exec -T db psql -U tirokors -d tirokors -tAc "SELECT (SELECT count(*) FROM applications),(SELECT count(*) FROM resumes),(SELECT count(*) FROM owner_sessions),(SELECT count(*) FROM mail_connection)")"
-test "$check" = '1|1|0|0'
+check="$(docker compose -p "$target" exec -T db psql -U tirokors -d tirokors -tAc "SELECT (SELECT count(*) FROM applications),(SELECT count(*) FROM resumes),(SELECT count(*) FROM owner_sessions),(SELECT count(*) FROM mail_connection),(SELECT count(*) FROM owner_auth WHERE setup_completed),(SELECT count(*) FROM owner_recovery_codes WHERE used_at IS NULL)")"
+test "$check" = '1|1|0|0|1|8'
 if restore; then exit 1; fi

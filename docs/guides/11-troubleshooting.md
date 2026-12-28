@@ -8,9 +8,9 @@
 - **Cause:** Another local service is bound to `127.0.0.1:8080`.
 - **Fix:** Stop the conflicting local process (`Get-NetTCPConnection -LocalPort 8080`) before starting TiroKors.
 
-## 3. `503 Configure OWNER_TOKEN in the server environment`
-- **Cause:** `OWNER_TOKEN` in `.env` is missing or shorter than 32 characters.
-- **Fix:** Set a 32+ character random `OWNER_TOKEN` in `.env` and run `docker compose up -d`.
+## 3. Setup or sign-in returns 503
+- Check SESSION_SECRET (at least 32 random characters) and BOOTSTRAP_SECRET for a fresh installation.
+- On upgrades restore the original .env including the legacy OWNER_TOKEN if used. Run `docker compose up -d`.
 
 ## 4. `503 {"status":"not_ready","database":"unavailable"}`
 - **Cause:** PostgreSQL is still starting or `DATABASE_URL` in `.env` does not match `POSTGRES_PASSWORD`.

@@ -320,9 +320,16 @@ def test_expired_session_rejected_and_legacy_owner_token_migration(monkeypatch):
         assert status["setup_required"] is True
         assert status["migration_from_token"] is True
 
+        prior_digest = digest(secrets.token_hex(32))
+        with get_session_factory().begin() as db:
+            db.add(OwnerSession(digest=prior_digest, expires_at=datetime.now(UTC) + timedelta(hours=1)))
+
         # Migrate using OWNER_TOKEN as proof of ownership
         _complete_setup(client, legacy_token, "test-migrated-owner-pass")
         assert client.get("/api/v1/preferences").json()["ai_provider"] == "gemini"
+
+        with get_session_factory().begin() as db:
+            assert db.get(OwnerSession, prior_digest) is None
 
         # Legacy Bearer login remains disabled even if OWNER_TOKEN still set in env
         assert (
@@ -350,3 +357,16 @@ def test_expired_session_rejected_and_legacy_owner_token_migration(monkeypatch):
         get_engine().dispose()
         get_engine.cache_clear()
         get_settings.cache_clear()
+
+def test_security_actions_share_login_cooldown(auth_db):
+    client = TestClient(app)
+    password = secrets.token_hex(24)
+    _complete_setup(client, auth_db, password)
+    for action in ["recovery/regenerate", "sessions/revoke-all"] * 2 + ["password/change"]:
+        payload = {"current_password": "incorrect-password"}
+        if action == "password/change":
+            new = secrets.token_hex(24)
+            payload.update(new_password=new, confirm_password=new)
+        assert client.post(f"/api/v1/auth/{action}", headers=CSRF, json=payload).status_code == 401
+    response = client.post("/api/v1/auth/login", headers=CSRF, json={"password": password})
+    assert response.status_code == 429

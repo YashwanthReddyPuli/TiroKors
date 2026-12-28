@@ -17,17 +17,19 @@ set -eu
 umask 077
 test ! -e .env
 password=$(openssl rand -hex 32)
-owner=$(openssl rand -hex 32)
+session=$(openssl rand -hex 32)
+bootstrap=$(openssl rand -hex 32)
 sed -e "s/REPLACE_WITH_UNIQUE_PASSWORD/$password/g" \
-    -e "s/^OWNER_TOKEN=.*/OWNER_TOKEN=$owner/" \
-    -e 's/^AUTO_DISCOVERY=.*/AUTO_DISCOVERY=1/' .env.example > .env
-unset password owner
+    -e "s/^SESSION_SECRET=.*/SESSION_SECRET=$session/" \
+    -e "s/^BOOTSTRAP_SECRET=.*/BOOTSTRAP_SECRET=$bootstrap/" \
+    -e 's/^AUTO_DISCOVERY=.*/AUTO_DISCOVERY=0/' .env.example > .env
+unset password session bootstrap
 docker compose up -d --build --wait --wait-timeout 240
 docker compose ps -a
 curl -fsS http://127.0.0.1:8080/api/v1/ready
 ```
 
-Keep the owner token from the private .env in your password manager. Never post it in chat, screenshots or logs. Confirm the migration exited successfully and the database, backend, frontend and worker are running. Scheduled discovery starts with the default filters until you save your own.
+Store a separate secure copy of .env for recovery. Never post it in chat, screenshots or logs. Confirm the migration exited successfully and the database, backend, frontend and worker are running. After verifying preferences and backups, set AUTO_DISCOVERY=1 and rerun the Compose startup command to schedule discovery.
 
 ## Access from Windows
 
@@ -37,7 +39,7 @@ Stop any local service using port 8080 first. In PowerShell, substitute your SSH
 ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8080:127.0.0.1:8080 user@server
 ```
 
-Keep that session open while using [the dashboard](http://127.0.0.1:8080). Sign in with the server owner token. Check the worker status in Settings. For Gmail use that exact address and register the callback http://127.0.0.1:8080/gmail-return in your OAuth client. The browser must be on the device running the tunnel. A server-side Ollama connection cannot use a laptop that is powered off. Local skill scoring needs no provider.
+Keep that session open while using [the dashboard](http://127.0.0.1:8080). Follow [first-time password setup](guides/02-first-run.md) using the server BOOTSTRAP_SECRET. Check the worker status in Settings. For Gmail use that exact address and register the callback http://127.0.0.1:8080/gmail-return in your OAuth client. The browser must be on the device running the tunnel. A server-side Ollama connection cannot use a laptop that is powered off. Local skill scoring needs no provider.
 
 Configure integrations in the server .env as needed, then run `docker compose up -d --wait`. Enable the desired channels and quiet hours in Settings. Keep enrollment and application approvals manual. Close the SSH session when finished.
 

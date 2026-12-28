@@ -3,7 +3,6 @@
 param(
     [ValidateSet('Start','Stop','Status','CopyToken','Prepare')]
     [string]$Action = 'Start',
-    [switch]$Discover,
     [switch]$NoBrowser
 )
 $ErrorActionPreference = 'Stop'
@@ -41,10 +40,10 @@ try {
         throw 'Unrecognized .env. No changes made to it. Use a fresh checkout or the original deployment procedure.'
     }
     $project = $projectLine[0].Split('=')[1]
-    $token = $secretLine[0].Split('=')[1]
     Write-Host "Compose project $project"
     if ($Action -eq 'Prepare') { return }
     if ($Action -eq 'CopyToken') {
+        $token = ($secretLine[0] -split '=', 2)[1]
         Set-Clipboard -Value $token
         Write-Host 'Paste into the setup secret field, then clear the clipboard.'
         return
