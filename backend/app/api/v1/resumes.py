@@ -76,6 +76,8 @@ class MatchRequest(BaseModel):
 
 @router.post("/opportunities/{opportunity_id}/match", status_code=202)
 def match(opportunity_id: UUID, body: MatchRequest):
+    from app.matching import requirements
+
     prefs = read_preferences()
     if body.ai and body.provider != prefs.ai_provider:
         raise HTTPException(409, "Provider changed. Refresh and confirm your selection.")
@@ -86,6 +88,7 @@ def match(opportunity_id: UUID, body: MatchRequest):
         payload = {
             "resume_id": str(body.resume_id),
             "opportunity_id": str(opp.id),
+            "required": requirements(opp.description),
             "skills": extract_skills(opp.title + "\n" + (opp.description or "")),
             "provider": prefs.ai_provider if body.ai else None,
             "model": prefs.ai_model if body.ai else "",
@@ -111,24 +114,25 @@ def remove(resume_id: UUID):
 @router.get("/opportunities/{opportunity_id}/resume-ranking")
 def rank_resumes(opportunity_id: UUID):
     """Compare snapshots locally, with no saved task or external model calls."""
-    from app.matching import score
+    from app.matching import rank_key, requirements, score
 
     with get_session_factory()() as db:
         opp = db.get(Opportunity, opportunity_id)
         if not opp:
             raise HTTPException(404, "Opportunity unavailable")
         skills = extract_skills(opp.title + "\n" + (opp.description or ""))
+        required = requirements(opp.description)
         results = []
         rows = db.scalars(
             select(Resume)
-            .order_by(Resume.created_at.desc(), Resume.id)
+            .order_by(Resume.created_at.desc(), Resume.id.desc())
             .execution_options(yield_per=10)
         )
         for row in rows:
-            result = score(row.content, skills)
+            result = score(row.content, skills, required=required)
             results.append(dict(id=row.id, name=row.name, **result))
     return sorted(
         results,
-        key=lambda r: (r["score"] or 0, r["ats"] or 0),
+        key=rank_key,
         reverse=True,
     )

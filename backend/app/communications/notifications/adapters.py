@@ -75,6 +75,8 @@ class TelegramBotAdapter:
         assert self.bot_token is not None
         url = f"https://api.telegram.org/bot{self.bot_token.get_secret_value()}/sendMessage"
         payload = {"chat_id": self.chat_id, "text": f"{event.title}\n\n{event.body}"}
+        if event.event_type == "high_compatibility_opportunity":
+            payload["link_preview_options"] = {"is_disabled": True}
         attempts = 0
 
         async with httpx.AsyncClient(timeout=10.0, transport=self._transport) as client:

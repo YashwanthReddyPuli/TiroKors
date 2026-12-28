@@ -162,6 +162,7 @@ async def tick():
                 "Job import paused. Check Gmail and the TiroKors/Jobs label.",
             )
     try:
+        now = datetime.now(UTC)
         telegram = adapters()["telegram"]
         chat = os.getenv("TELEGRAM_CHAT_ID", "")
         send = (

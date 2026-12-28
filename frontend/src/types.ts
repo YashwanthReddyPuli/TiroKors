@@ -169,6 +169,7 @@ export interface ResumeItem {
 }
 
 export interface MatchReport {
+  required_gaps?: string[];
   score: number | null;
   ats: number | null;
   matched: string[];

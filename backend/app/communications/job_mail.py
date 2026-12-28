@@ -87,7 +87,7 @@ class Cards(HTMLParser):
             self.skip = max(0, self.skip - 1)
 
     def handle_data(self, data):
-        if not self.skip and data.strip():
+        if not self.skip and data.strip() and not data.strip().startswith(("http://", "https://")):
             self.lines.append(" ".join(data.split()))
 
 
@@ -125,10 +125,41 @@ def cards(kind, body, root):
         for line in body.splitlines():
             if line.strip().startswith("https://"):
                 if link := job_url(line.strip(), root):
-                    yield link, lines[-4:]
+                    yield link, lines[-6:]
                 lines = []
             elif line.strip():
                 lines.append(line.strip())
+
+
+def listing_fields(fields):
+    """Accept bounded job cards, omitting preambles and unrelated footer text."""
+    start = next(
+        (i for i, line in enumerate(fields) if re.search(r"(?i)\bintern(?:ship)?\b", line)), None
+    )
+    if start is None:
+        return None
+    title, *rest = fields[start:]
+    title = re.sub(r"(?i)^(?:role|title|job title):\s*", "", title)
+    if " at " in title:
+        title, employer = title.rsplit(" at ", 1)
+        rest.insert(0, employer)
+    if not rest:
+        return None
+    employer = re.sub(r"(?i)^company:\s*", "", rest.pop(0))
+    split = re.split(r"\s+[·•|]\s+", employer, maxsplit=1)
+    if len(split) == 2:
+        employer, location = split
+    elif rest:
+        location = re.sub(r"(?i)^location:\s*", "", rest.pop(0))
+    else:
+        return None
+    values = [v.strip() for v in (title, employer, location)]
+    if not all(re.fullmatch(r"[\w &+.,()/–#-]{1,120}", v) for v in values):
+        return None
+    skills = (
+        extract_skills(rest[0]) if rest and re.match(r"(?i)^(?:required )?skills:", rest[0]) else []
+    )
+    return *values, skills
 
 
 def parse_alert(payload, prefs, now):
@@ -138,16 +169,10 @@ def parse_alert(payload, prefs, now):
     found = {}
     for kind, body in parts(payload):
         for link, fields in cards(kind, body, root):
-            if len(fields) < 3 or not all(
-                re.fullmatch(r"[\w &+.,()/–#-]{1,120}", v) for v in fields[:3]
-            ):
+            parsed = listing_fields(fields)
+            if not parsed:
                 continue
-            title, company, location = fields[:3]
-            skills = (
-                extract_skills(fields[3])
-                if len(fields) > 3 and fields[3].lower().startswith("skills:")
-                else []
-            )
+            title, company, location, skills = parsed
             raw = RawPosting(
                 external_id=hashlib.sha256(link.encode()).hexdigest(),
                 title=title,
@@ -183,18 +208,34 @@ async def read_page(client, adapter, headers, cursor, prefs, now):
     params = {"labelIds": label, "q": f"after:{after} before:{before}", "maxResults": 20}
     if cursor.get("page"):
         params["pageToken"] = cursor["page"]
-    page = await get("/messages", **params)
+    try:
+        page = await get("/messages", **params)
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code != 400 or "pageToken" not in params:
+            raise
+        # Resume the same fixed interval from its first page. Imports are idempotent.
+        del params["pageToken"]
+        page = await get("/messages", **params)
     items = []
     for entry in page.get("messages", []):
         if not re.fullmatch("[a-zA-Z0-9_-]+", entry["id"]):
             continue
-        msg = await get("/messages/" + entry["id"], format="full")
+        try:
+            msg = await get("/messages/" + entry["id"], format="full")
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 404:
+                continue
+            raise
         if label not in msg.get("labelIds", []) or {"SPAM", "TRASH", "SENT", "DRAFT"}.intersection(
             msg["labelIds"]
         ):
             continue
         if after * 1000 < int(msg["internalDate"]) < before * 1000:
-            items.extend(parse_alert(msg["payload"], prefs, now))
+            try:
+                items.extend(parse_alert(msg.get("payload", {}), prefs, now))
+            except (ValueError, AssertionError, UnicodeError):
+                # Isolate malformed MIME and HTML without logging private content.
+                continue
     token = page.get("nextPageToken")
     return items, (
         {"after": after, "before": before, "page": token} if token else {"after": before - 1}

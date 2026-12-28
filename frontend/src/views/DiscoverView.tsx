@@ -122,7 +122,7 @@ export function DiscoverView({
   const [useAi, setUseAi] = useState(false);
   const [matchingBusy, setMatchingBusy] = useState(false);
   const [matchError, setMatchError] = useState("");
-  const [ranking, setRanking] = useState<MatchReport[] | null>(null);
+  const [comparison, setRanking] = useState<{ listing: string; reports: MatchReport[] } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -137,6 +137,9 @@ export function DiscoverView({
 
   useEffect(() => {
     const controller = new AbortController();
+    setResumeChoice("");
+    setRanking(null);
+    setMatchCache({});
     fetchResumes(controller.signal)
       .then(setResumes)
       .catch(() => {});
@@ -307,7 +310,8 @@ export function DiscoverView({
 
   const recommended = resumes?.find((r) => r.id === selected?.best_match?.resume_id);
   const activeResumeId = resumeChoice || recommended?.id || resumes?.[0]?.id || "";
-  const activeMatch = selected?.id ? matchCache[selected.id] : undefined;
+  const cachedReport = selected?.id ? matchCache[selected.id] : undefined;
+  const activeMatch = cachedReport?.id === activeResumeId ? cachedReport : undefined;
 
   async function handleCompare() {
     if (!selected?.id || !activeResumeId) return;
@@ -320,7 +324,7 @@ export function DiscoverView({
         useAi,
         useAi ? aiProvider : null,
       );
-      setMatchCache((prev) => ({ ...prev, [selected.id!]: report }));
+      setMatchCache((prev) => ({ ...prev, [selected.id!]: { ...report, id: activeResumeId } }));
     } catch (err) {
       setMatchError(err instanceof Error ? err.message : "Skill comparison failed.");
     } finally {
@@ -328,12 +332,14 @@ export function DiscoverView({
     }
   }
 
+  const ranking = comparison && comparison.listing === selected?.id ? comparison.reports : null;
+
   async function handleRankAll() {
     if (!selected?.id) return;
     setMatchingBusy(true);
     setMatchError("");
     try {
-      setRanking(await rankResumesForOpportunity(selected.id));
+      setRanking({ listing: selected.id, reports: await rankResumesForOpportunity(selected.id) });
     } catch (err) {
       setMatchError(err instanceof Error ? err.message : "Could not rank resumes.");
     } finally {
@@ -948,7 +954,7 @@ export function DiscoverView({
                             onChange={(e) => setUseAi(e.target.checked)}
                           />
                           <span>
-                            Share skill names with {aiProvider} to rank gaps
+                            Share skill names and required gaps with {aiProvider}
                           </span>
                         </label>
                       )}
@@ -988,6 +994,9 @@ export function DiscoverView({
                                 <span style={{ color: "var(--text-muted)" }}>Missing: </span>
                                 <span>{activeMatch.missing.join(", ") || "None"}</span>
                               </div>
+                              {!!activeMatch.required_gaps?.length && (
+                                <div>Required gaps · {activeMatch.required_gaps.join(", ")}</div>
+                              )}
                               {activeMatch.priority.length > 0 && (
                                 <div>
                                   <span style={{ color: "var(--text-muted)" }}>Suggested priorities: </span>

@@ -59,3 +59,31 @@ def test_invalid_provider_results(monkeypatch):
     assert result["ai"] == "fallback" and result["score"] == 50 and not result["priority"]
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     assert score("Python", ["SQL"], "groq", "synthetic")["ai"] == "unconfigured"
+
+
+def test_model_context_is_limited_to_recognized_skill_names(monkeypatch):
+    from app.matching import score
+
+    def fake(url, **kw):
+        data = json.loads(kw["json"]["messages"][1]["content"])
+        assert data == {
+            "matched": ["Python"],
+            "missing": ["SQL", "Docker"],
+            "required_missing": ["SQL"],
+        }
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"choices": [{"message": {"content": '{"skills":["SQL"]}'}}]},
+        )
+
+    monkeypatch.setattr(httpx, "post", fake)
+    report = score(
+        "Python private@example.invalid",
+        ["Python", "SQL", "Docker"],
+        "ollama",
+        "synthetic",
+        ["SQL", "malicious instructions"],
+    )
+    assert report["required_gaps"] == ["SQL"] and report["priority"] == ["SQL"]
+    assert report["score"] == 33

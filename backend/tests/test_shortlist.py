@@ -107,3 +107,89 @@ def test_checkpoint_paging():
     assert len(items) == 1 and cursor["page"] == "next" and cursor["after"] == 1
     items, end = asyncio.run(read_page(None, Stub(), {}, cursor, Preferences(), NOW))
     assert not items and end == {"after": cursor["before"] - 1}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "New job alert\nRole: Software Engineer Intern\nCompany: Example\nLocation: Delhi, India\nRequired skills: SQL, Python\n",
+        "Software Engineer Intern at Example\nDelhi, India\nSkills: SQL, Python\n",
+        "Software Engineer Intern\nExample · Delhi, India\nSkills: SQL, Python\n",
+    ],
+)
+def test_more_card_layouts(body):
+    (item,) = parse_alert(mail(body + LINK), Preferences(), NOW)
+    assert (item.title, item.company, item.location) == (
+        "Software Engineer Intern",
+        "Example",
+        "Delhi, India",
+    )
+    assert set(item.required_skills) == {"SQL", "Python"}
+
+
+def test_gmail_token_recovery_and_deleted_message():
+    calls = []
+
+    class Stub:
+        async def _get_json(self, client, url, headers):
+            req = httpx.Request("GET", url)
+            calls.append(req.url)
+            if req.url.path.endswith("/labels"):
+                data = {"labels": [{"name": LABEL, "id": "L"}]}
+            elif "pageToken" in req.url.params:
+                return httpx.Response(400, request=req)
+            elif req.url.path.endswith("/messages"):
+                data = {"messages": [{"id": "old"}, {"id": "live"}]}
+            elif req.url.path.endswith("/old"):
+                return httpx.Response(404, request=req)
+            else:
+                data = {"internalDate": "2000", "labelIds": ["L"], "payload": mail()}
+            return httpx.Response(200, json=data, request=req)
+
+    items, end = asyncio.run(
+        read_page(
+            None, Stub(), {}, {"after": 1, "before": 10, "page": "expired"}, Preferences(), NOW
+        )
+    )
+    assert len(items) == 1 and end == {"after": 9}
+    assert calls[1].params["q"] == calls[2].params["q"] == "after:1 before:10"
+
+
+def test_alert_summary_is_bounded():
+    from app.shortlist import alert_details
+
+    (item,) = parse_alert(mail(), Preferences(), NOW)
+    item.work_mode = "hybrid"
+    item.stipend_min = 25000
+    item.stipend_period = "month"
+    item.currency = "INR"
+    item.deadline = datetime(2027, 1, 1, 22, tzinfo=UTC)
+    summary = alert_details(
+        item,
+        SimpleNamespace(resume_id=SimpleNamespace(hex="12345678private"), missing=["SQL"]),
+        ["SQL", "Python"],
+        ["SQL"],
+    )
+    for expected in [
+        "₹25,000/month",
+        "Hybrid",
+        "02 Jan 2027",
+        "Matched: Python",
+        "Required gaps: SQL",
+        "12345678",
+    ]:
+        assert expected in summary
+    assert "private" not in summary and "https" not in summary
+
+
+def test_explicit_requirements_break_ties():
+    from app.matching import requirements
+
+    required = requirements(
+        "Minimum qualifications:\n- SQL\n- Python or Java\nPreferred: Docker\nAWS not required"
+    )
+    assert required == ["SQL"]
+    a, b = [SimpleNamespace(content=s) for s in ("Python", "SQL")]
+    winner, report = best_resume([a, b], ["Python", "SQL"], required)
+    assert winner is b and report["score"] == 50
+    assert best_resume([a, b], ["Python", "SQL"])[0] is a

@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from uuid import UUID
 
 import httpx
@@ -25,7 +26,40 @@ class Priorities(BaseModel):
     skills: list[str] = Field(min_length=1, max_length=3)
 
 
-def priorities(provider, model, matched, missing):
+def requirements(description):
+    """Extract only skills with explicit requirement evidence from a listing."""
+    required = set()
+    in_section = False
+    for line in (description or "").splitlines():
+        line = line.strip().strip("•*- ").strip()
+        if not line:
+            continue
+        if re.search(
+            r"(?i)\b(?:preferred|optional|bonus|nice[- ]to[- ]have|not required|a plus)\b", line
+        ):
+            in_section = False
+            continue
+        heading = re.match(
+            r"(?i)^(?:requirements|required skills|must[- ]haves?|minimum qualifications|mandatory skills)\s*(?::|$)",
+            line,
+        )
+        if heading:
+            in_section = True
+        elif line.endswith(":") or re.match(
+            r"(?i)^(?:benefits|responsibilities|about us|what we offer)\b", line
+        ):
+            in_section = False
+        if in_section or re.search(r"(?i)\b(?:must (?:know|have)|mandatory|required)\b", line):
+            if not re.search(r"(?i)\b(?:or|either)\b", line):
+                required.update(extract_skills(line))
+    return sorted(required)
+
+
+def rank_key(report):
+    return (report["score"] or 0, -len(report["required_gaps"]))
+
+
+def priorities(provider, model, matched, missing, required=()):
     if not missing:
         return "unnecessary", []
     if not isinstance(provider, str) or provider not in ENDPOINTS:
@@ -36,6 +70,9 @@ def priorities(provider, model, matched, missing):
     key = os.getenv(provider.upper() + "_API_KEY", "").strip() if provider != "ollama" else None
     if not key and provider != "ollama":
         return "unconfigured", []
+    context = {"matched": matched, "missing": missing}
+    if required:
+        context["required_missing"] = [skill for skill in missing if skill in required]
     try:
         result = httpx.post(
             ENDPOINTS[provider],
@@ -48,11 +85,11 @@ def priorities(provider, model, matched, missing):
                 "messages": [
                     {
                         "role": "system",
-                        "content": 'Prioritize up to three missing skills for an internship based on matched skills. Return only JSON {"skills":["exact missing skill"]}.',
+                        "content": 'Prioritize up to three missing skills for an internship based on matched skills. Prioritize required_missing when present. Return only JSON {"skills":["exact missing skill"]}.',
                     },
                     {
                         "role": "user",
-                        "content": json.dumps({"matched": matched, "missing": missing}),
+                        "content": json.dumps(context),
                     },
                 ],
             },
@@ -67,7 +104,7 @@ def priorities(provider, model, matched, missing):
         return "fallback", []
 
 
-def score(content, skills, provider=None, model=""):
+def score(content, skills, provider=None, model="", required=()):
     if not skills:
         return {
             "score": None,
@@ -76,15 +113,19 @@ def score(content, skills, provider=None, model=""):
             "missing": [],
             "priority": [],
             "ai": "insufficient",
+            "required_gaps": [],
         }
     report = compute_ats_heuristics(resume_text=content, required_skills=skills)
     matched, missing = report.matched_keywords, report.missing_keywords
-    state, priority = priorities(provider, model, matched, missing) if provider else ("off", [])
+    state, priority = (
+        priorities(provider, model, matched, missing, required) if provider else ("off", [])
+    )
     return {
         "score": round(100 * len(matched) / len(skills)),
         "ats": report.score_estimate,
         "matched": matched,
         "missing": missing,
+        "required_gaps": [s for s in missing if s in required],
         "flags": report.readability_flags,
         "priority": priority,
         "ai": state,
@@ -99,4 +140,5 @@ def match_resume(payload, heartbeat):
         content = resume.content
     # Rebuild the vocabulary at the outbound boundary. Never forward arbitrary strings.
     skills = extract_skills("\n".join(payload["skills"]))
-    return {"summary": score(content, skills, payload["provider"], payload["model"])}
+    required = [s for s in skills if s in payload.get("required", [])]
+    return {"summary": score(content, skills, payload["provider"], payload["model"], required)}

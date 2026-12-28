@@ -899,7 +899,7 @@ export function SettingsView({
                       <label>
                         <Send size={18} />
                         <span>Private match alerts
-                          <small>Send new matches with role, employer, location, score, resume ID and skill gaps outside the daily digest.</small>
+                          <small>Send role details, stipend, deadline, score, resume ID and skill highlights outside the daily digest.</small>
                         </span>
                         <input type="checkbox" role="switch" aria-label="Private match alerts"
                           checked={matchAlerts} onChange={(e) => setMatchAlerts(e.target.checked)} />

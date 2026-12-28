@@ -15,7 +15,7 @@ from app.discovery.catalog import CS_ROLES, categories_for
 from app.discovery.normalizer import extract_skills
 from app.discovery.quality.internship import evaluate_internship_eligibility
 from app.discovery.store import load
-from app.matching import score
+from app.matching import rank_key, requirements, score
 from app.models import Application, Notice, Preference, Resume, Shortlist
 
 
@@ -43,12 +43,41 @@ def eligible(item, prefs, now):
     )
 
 
-def best_resume(resumes, skills):
-    return max(((r, score(r.content, skills)) for r in resumes), key=lambda pair: pair[1]["score"])
+def best_resume(resumes, skills, required=()):
+    return max(
+        ((r, score(r.content, skills, required=required)) for r in resumes),
+        key=lambda pair: rank_key(pair[1]),
+    )
 
 
 def safe(value):
     return re.sub(r"[^\w +#&(),/-]", " ", value or "")[:80].strip()
+
+
+def alert_details(item, match, skills, required):
+    details = [safe(item.location)]
+    if item.work_mode != "unknown":
+        details.append(item.work_mode.capitalize())
+    if (
+        item.currency == "INR"
+        and item.stipend_min
+        and item.stipend_period in {"month", "year", "week"}
+    ):
+        details.append(f"₹{item.stipend_min:,}/{item.stipend_period}")
+    if item.deadline:
+        from app.communications.notifications.scheduler import IST
+
+        details.append("Apply by " + item.deadline.astimezone(IST).strftime("%d %b %Y"))
+    lines = [" · ".join(filter(None, details)), f"Resume {match.resume_id.hex[:8]}"]
+    matched = [s for s in skills if s not in match.missing]
+    if matched:
+        lines.append("Matched: " + ", ".join(matched[:4]))
+    gaps = [s for s in match.missing if s in required]
+    if match.missing:
+        lines.append(
+            ("Required gaps: " if gaps else "Gaps: ") + ", ".join((gaps or match.missing)[:3])
+        )
+    return "\n".join(lines)
 
 
 def refresh_matches(now, send=False):
@@ -72,16 +101,17 @@ def refresh_matches(now, send=False):
                 if match:
                     db.delete(match)
                 continue
+            required = requirements(item.description)
             signature = hashlib.sha256(
-                json.dumps([skills, [r.digest for r in resumes]]).encode()
+                json.dumps([skills, required, [r.digest for r in resumes]]).encode()
             ).hexdigest()
             if not match or match.signature != signature:
-                resume, result = best_resume(resumes, skills)
+                resume, result = best_resume(resumes, skills, required)
                 match = match or Shortlist(opportunity_id=uid)
                 match.resume_id = resume.id
                 match.signature = signature
                 match.score = result["score"]
-                match.missing = result["missing"]
+                match.missing = sorted(result["missing"], key=lambda s: s not in required)
                 db.add(match)
             if (
                 not send
@@ -99,8 +129,7 @@ def refresh_matches(now, send=False):
                 key=key, message=message, delivery={"telegram": "outcome_unknown"}
             )
             if db.scalar(stmt.on_conflict_do_nothing().returning(Notice.key)):
-                body = f"{safe(item.location)} · Resume {match.resume_id.hex[:8]}"
-                if match.missing:
-                    body += "\nGaps: " + ", ".join(match.missing[:3])
+                body = alert_details(item, match, skills, required)
+
                 pending.append((key, message, body + "\nReview in TiroKors → Discover"))
     return pending
