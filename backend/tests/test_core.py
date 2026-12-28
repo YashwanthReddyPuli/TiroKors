@@ -74,7 +74,18 @@ def test_owner(database):
         == 200
     )
     assert client.patch(endpoint, headers=headers, json={"unknown": True}).status_code == 422
+    schedule = {"quiet_start": 23, "quiet_end": 8, "digest_hour": 0}
+    assert (
+        client.patch(endpoint, headers=headers, json={"notifications": schedule}).status_code == 200
+    )
+    assert (
+        client.patch(
+            endpoint, headers=headers, json={"notifications": {"quiet_end": 24}}
+        ).status_code
+        == 422
+    )
     saved = client.get(endpoint).json()
+    assert schedule.items() <= saved["notifications"].items()
     assert saved["roles"] == ["Agentic AI"]
     assert saved["notifications"]["email"] and saved["notifications"]["telegram"]
     assert client.post("/api/v1/auth/logout", headers=headers).status_code == 200

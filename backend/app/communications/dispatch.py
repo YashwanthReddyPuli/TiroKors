@@ -83,14 +83,24 @@ def reminders(now):
                 )
 
 
+def delivery_due(now, prefs, *, private_match=False):
+    quiet = ChannelPreferences(
+        quiet_hours_start_hour=prefs.quiet_start, quiet_hours_end_hour=prefs.quiet_end
+    )
+    if is_in_quiet_hours(now, quiet):
+        return False
+    if private_match or not prefs.digest:
+        return True
+    local = now.astimezone(IST)
+    scheduled = local.replace(hour=prefs.digest_hour, minute=0, second=0, microsecond=0)
+    hour = prefs.quiet_end if is_in_quiet_hours(scheduled, quiet) else prefs.digest_hour
+    return local.hour == hour
+
+
 async def deliver(now):
     prefs = read_preferences().notifications
     local = now.astimezone(IST)
-    if is_in_quiet_hours(
-        now, ChannelPreferences(quiet_hours_start_hour=22, quiet_hours_end_hour=7)
-    ):
-        return
-    if prefs.digest and local.hour != 9:
+    if not delivery_due(now, prefs):
         return
     for channel, adapter in adapters().items():
         if not getattr(prefs, channel) or not adapter.connected:
@@ -170,9 +180,7 @@ async def tick():
             and chat.isascii()
             and chat.isdigit()
             and int(chat) > 0
-            and not is_in_quiet_hours(
-                now, ChannelPreferences(quiet_hours_start_hour=22, quiet_hours_end_hour=7)
-            )
+            and delivery_due(now, read_preferences().notifications, private_match=True)
         )
         for key, title, body in refresh_matches(now, send):
             event = NotificationEvent(
@@ -194,4 +202,4 @@ async def tick():
                 "match-error:" + now.date().isoformat(),
                 "Shortlist update interrupted. Check worker health.",
             )
-    await deliver(now)
+    await deliver(datetime.now(UTC))

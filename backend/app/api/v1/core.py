@@ -24,6 +24,9 @@ class Alerts(Strict):
     telegram: bool = False
     email: bool = False
     digest: bool = True
+    digest_hour: int = Field(9, ge=0, le=23)
+    quiet_start: int = Field(22, ge=0, le=23)
+    quiet_end: int = Field(7, ge=0, le=23)
     match_alerts: bool = False
     threshold: int = Field(85, ge=1, le=100)
 

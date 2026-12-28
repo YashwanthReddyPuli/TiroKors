@@ -129,6 +129,9 @@ export interface NotificationSettings {
   telegram: boolean;
   email: boolean;
   digest: boolean;
+  digest_hour?: number;
+  quiet_start?: number;
+  quiet_end?: number;
 }
 
 export interface Preferences {

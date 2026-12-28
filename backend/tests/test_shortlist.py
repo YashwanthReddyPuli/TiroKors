@@ -193,3 +193,36 @@ def test_explicit_requirements_break_ties():
     winner, report = best_resume([a, b], ["Python", "SQL"], required)
     assert winner is b and report["score"] == 50
     assert best_resume([a, b], ["Python", "SQL"])[0] is a
+
+
+@pytest.mark.parametrize(
+    "start,end,digest,hour,routine,private",
+    [
+        (22, 7, 9, 22, False, False),
+        (22, 7, 9, 7, False, True),
+        (22, 7, 9, 9, True, True),
+        (23, 8, 0, 8, True, True),
+        (23, 8, 23, 0, False, False),
+        (12, 15, 13, 15, True, True),
+        (12, 15, 13, 14, False, False),
+        (0, 0, 0, 0, True, True),
+    ],
+)
+def test_delivery_schedule_ist(start, end, digest, hour, routine, private):
+    from app.communications.dispatch import IST, delivery_due
+
+    prefs = Preferences(
+        notifications={"digest_hour": digest, "quiet_start": start, "quiet_end": end}
+    ).notifications
+    instant = datetime(2026, 12, 1, hour, 5, tzinfo=IST).astimezone(UTC)
+    assert delivery_due(instant, prefs) is routine
+    assert delivery_due(instant, prefs, private_match=True) is private
+    prefs.digest = False
+    assert delivery_due(instant, prefs) is private
+
+
+@pytest.mark.parametrize("key", ["digest_hour", "quiet_start", "quiet_end"])
+def test_invalid_hours(key):
+    for bad in [-1, 24, True, "9"]:
+        with pytest.raises(ValidationError):
+            Preferences(notifications={key: bad})

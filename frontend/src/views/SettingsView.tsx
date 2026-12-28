@@ -92,6 +92,21 @@ if (callbackParams) {
 }
 let finishingGmail: Promise<unknown> | undefined;
 
+function HourField({ label, value, update }: {
+  label: string; value: number; update: (hour: number) => void;
+}) {
+  return (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      <select className="select" value={value} onChange={(event) => update(Number(event.target.value))}>
+        {Array.from({ length: 24 }, (_, hour) => (
+          <option key={hour} value={hour}>{String(hour).padStart(2, "0")}:00</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 interface SettingsViewProps {
   apiOnline: boolean;
   themePreference: ThemePreference;
@@ -138,6 +153,9 @@ export function SettingsView({
   const [gmailJobs, setGmailJobs] = useState(false);
   const [matchAlerts, setMatchAlerts] = useState(false);
   const [threshold, setThreshold] = useState("85");
+  const [digestHour, setDigestHour] = useState(9);
+  const [quietStart, setQuietStart] = useState(22);
+  const [quietEnd, setQuietEnd] = useState(7);
   const [notifyDigest, setNotifyDigest] = useState(true);
 
   const [inbox, setInbox] = useState<NotificationsResponse | null>(null);
@@ -165,6 +183,9 @@ export function SettingsView({
     setGmailJobs(Boolean(prefs.gmail_jobs));
     setMatchAlerts(Boolean(prefs.notifications?.match_alerts));
     setThreshold(String(prefs.notifications?.threshold ?? 85));
+    setDigestHour(prefs.notifications?.digest_hour ?? 9);
+    setQuietStart(prefs.notifications?.quiet_start ?? 22);
+    setQuietEnd(prefs.notifications?.quiet_end ?? 7);
     setNotifyDigest(Boolean(prefs.notifications?.digest));
   };
 
@@ -272,6 +293,9 @@ export function SettingsView({
           telegram: notifyTelegram,
           email: notifyEmail,
           digest: notifyDigest,
+          digest_hour: digestHour,
+          quiet_start: quietStart,
+          quiet_end: quietEnd,
           threshold: Number(threshold),
           match_alerts: notifyTelegram && matchAlerts,
         },
@@ -856,7 +880,7 @@ export function SettingsView({
                     [
                       [
                         "Daily digest",
-                        "9 AM IST",
+                        "Group routine updates into one message per channel",
                         Clock,
                         notifyDigest,
                         setNotifyDigest,
@@ -906,15 +930,27 @@ export function SettingsView({
                       </label>
                     </div>
                     {matchAlerts && (
-                      <label>Minimum skill coverage (%)
-                        <input type="number" min="1" max="100" step="1" required value={threshold}
+                      <label className="field">
+                        <span className="field-label">Minimum skill coverage (%)</span>
+                        <input className="input" type="number" min="1" max="100" step="1" required value={threshold}
                           onChange={(e) => setThreshold(e.target.value)} />
                       </label>
                     )}
                   </>
                 )}
+                <div className="delivery-timing">
+                  {notifyDigest && <HourField label="Digest time" value={digestHour} update={setDigestHour} />}
+                  <HourField label="Quiet from" value={quietStart} update={setQuietStart} />
+                  <HourField label="Quiet until" value={quietEnd} update={setQuietEnd} />
+                </div>
                 <span className="field-hint">
-                  Quiet hours run daily from 10:00 PM to 7:00 AM IST.
+                  All times are IST. {quietStart === quietEnd
+                    ? "Quiet hours are off."
+                    : "Set both quiet times to the same hour to turn them off."}
+                  {notifyDigest && (quietStart < quietEnd
+                    ? digestHour >= quietStart && digestHour < quietEnd
+                    : quietStart !== quietEnd && (digestHour >= quietStart || digestHour < quietEnd))
+                    && " Your digest will wait until quiet hours end."}
                 </span>
               </section>
             )}
@@ -924,7 +960,7 @@ export function SettingsView({
                 <h3>Data export & local privacy</h3>
                 <p style={{ fontSize: 13, color: "var(--text-secondary)" }}>
                   Your owner token, resumes, Gmail OAuth tokens, and application
-                  records stay on your local machine. No credentials or personal
+                  records stay on your TiroKors server. No credentials or personal
                   documents are stored in browser localStorage.
                 </p>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
