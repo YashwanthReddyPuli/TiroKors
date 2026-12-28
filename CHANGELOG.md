@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.0.0-rc.1 · Unreleased
+## 1.0.0 · 2026-12-28
 
-First integrated candidate for a single-owner, local Docker installation.
+First stable release of TiroKors for a single owner running Docker locally.
 
 ### Daily workflow
 
@@ -26,4 +26,4 @@ Back up the original project and keep the matching private environment file. Mig
 
 - A sleeping laptop pauses background jobs. Source availability, email formats and provider quotas vary.
 - Document extraction requires readable text and can lose layout. Review claims and formatting before using any draft.
-- Current tests use disposable accounts and synthetic data except for public board reads. Native Docker Desktop on the owner's Windows laptop and live owner contacts still need final verification.
+- Current tests use disposable accounts and synthetic data except for public board reads. The owner confirmed local verification. Check each optional integration with your own account before relying on alerts.

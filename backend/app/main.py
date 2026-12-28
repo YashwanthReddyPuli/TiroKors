@@ -41,7 +41,7 @@ app.include_router(health_router, prefix="/api/v1")
 
 @app.get("/api/v1/status", tags=["health"])
 def status() -> dict[str, str]:
-    return {"service": "tirokors-api", "version": app.version, "stage": "release-candidate"}
+    return {"service": "tirokors-api", "version": app.version, "stage": "stable"}
 
 
 app.include_router(owner_router, prefix="/api/v1")

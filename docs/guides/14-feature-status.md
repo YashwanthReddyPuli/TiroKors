@@ -1,6 +1,6 @@
 # What works locally
 
-The [release candidate](../../CHANGELOG.md) builds on [the local integration](https://github.com/YashwanthReddyPuli/TiroKors/pull/54). See the candidate pull request checks for the latest commit. Local use requires Docker Desktop or Docker Engine and Compose.
+The [v1.0.0 release](../../CHANGELOG.md) builds on [the local integration](https://github.com/YashwanthReddyPuli/TiroKors/pull/54). See [the release review](https://github.com/YashwanthReddyPuli/TiroKors/pull/55) for test evidence. Local use requires Docker Desktop or Docker Engine and Compose.
 
 | Area | Implemented | Limits |
 | --- | --- | --- |

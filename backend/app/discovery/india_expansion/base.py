@@ -42,7 +42,7 @@ class ExpansionHttpConfig:
     max_pages: int = 5
     page_size: int = 100
     max_concurrency: int = 5
-    user_agent: str = "TiroKors/1.0.0-rc.1 (+https://github.com/YashwanthReddyPuli/TiroKors)"
+    user_agent: str = "TiroKors/1.0.0 (+https://github.com/YashwanthReddyPuli/TiroKors)"
 
 
 class BaseExpansionAdapter(ABC):

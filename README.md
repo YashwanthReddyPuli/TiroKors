@@ -1,12 +1,12 @@
 # TiroKors
 
-[![CI](https://github.com/YashwanthReddyPuli/TiroKors/actions/workflows/ci.yml/badge.svg?branch=release/v1.0.0-rc.1)](https://github.com/YashwanthReddyPuli/TiroKors/actions/workflows/ci.yml)
+[![CI](https://github.com/YashwanthReddyPuli/TiroKors/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YashwanthReddyPuli/TiroKors/actions/workflows/ci.yml)
 [![License MIT](https://img.shields.io/badge/license-MIT-245ce3)](LICENSE)
 ![Docker Compose](https://img.shields.io/badge/Docker-Compose-1769aa)
 
 A single-owner dashboard for finding computer science and quant internships in India. Search employer feeds, compare your resumes, prepare a tailored application and track interviews from one local workspace.
 
-**[1.0.0-rc.1 · Unreleased](CHANGELOG.md)** · [Windows setup](WINDOWS.md) · [Feature status](docs/guides/14-feature-status.md) · [Backup and restore](docs/guides/10-backup-restore.md) · [MIT license](LICENSE)
+**[v1.0.0](https://github.com/YashwanthReddyPuli/TiroKors/releases/tag/v1.0.0)** · **[Changelog](CHANGELOG.md)** · [Windows setup](WINDOWS.md) · [Feature status](docs/guides/14-feature-status.md) · [Backup and restore](docs/guides/10-backup-restore.md) · [MIT license](LICENSE)
 
 ![Discover with a selected machine learning internship and resume comparison](docs/images/discover.png)
 
@@ -24,7 +24,7 @@ A single-owner dashboard for finding computer science and quant internships in I
 For a **new installation**, start Docker Desktop in Linux container mode. Run these commands in PowerShell from a folder where you keep private projects. Git and PowerShell 5.1 or later are required. Docker supplies the application runtimes.
 
 ```powershell
-git clone --branch release/v1.0.0-rc.1 https://github.com/YashwanthReddyPuli/TiroKors.git TiroKors-Local
+git clone --branch main https://github.com/YashwanthReddyPuli/TiroKors.git TiroKors-Local
 cd TiroKors-Local
 .\scripts\local.ps1
 ```

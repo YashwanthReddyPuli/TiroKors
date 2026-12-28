@@ -1,0 +1,108 @@
+name: Publish TiroKors v1.0.0
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-v1.yml]
+permissions: {}
+jobs:
+  release:
+    # Only the first merge from the reviewed pre-release main revision can publish.
+    if: github.repository == 'YashwanthReddyPuli/TiroKors' && github.event.before == '03030d8adec4e59931f98c14b1af27ab3d70fb86'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify merge parents and publish the tested tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^1)" = '03030d8adec4e59931f98c14b1af27ab3d70fb86'
+          test "$(git rev-parse HEAD^{tree})" = "$(git rev-parse HEAD^2^{tree})"
+          git merge-base --is-ancestor 6e095c540be88029dd689d48a9c487f932e666f4 HEAD^2
+          test "$(gh api "repos/$GITHUB_REPOSITORY/pulls/55" --jq .head.sha)" = "$(git rev-parse HEAD^2)"
+          grep -Fxq '__version__ = "1.0.0"' backend/app/__init__.py
+          test "$(jq -r .version frontend/package.json)" = 1.0.0
+          tag=v1.0.0
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            if git rev-parse --verify -q "refs/tags/$tag" >/dev/null; then
+              test "$(git rev-parse "$tag^{commit}")" = "$GITHUB_SHA"
+            fi
+            sed '1,4d' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+            printf '\n[Windows setup](https://github.com/%s/blob/v1.0.0/WINDOWS.md) · [Documentation](https://github.com/%s/tree/v1.0.0/docs)\n' "$GITHUB_REPOSITORY" "$GITHUB_REPOSITORY" >> "$RUNNER_TEMP/notes.md"
+            gh release create "$tag" --target "$GITHUB_SHA" --latest --title 'TiroKors v1.0.0' --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          gh release view "$tag" --json url,isDraft,isPrerelease,tagName | tee "$RUNNER_TEMP/published.json"
+          jq -e '.tagName == "v1.0.0" and (.isDraft == false) and (.isPrerelease == false)' "$RUNNER_TEMP/published.json"
+          git fetch origin tag "$tag"
+          test "$(git rev-parse "$tag^{commit}")" = "$GITHUB_SHA"
+      - name: Retire only unchanged and fully merged development branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Allow the maintainer to close superseded reviews. Keep any branch in active use.
+          for attempt in {1..30}; do
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '.[] | .base.ref, .head.ref' > "$RUNNER_TEMP/open"
+            if ! test -s "$RUNNER_TEMP/open"; then break; fi
+            sleep 8
+          done
+          while read -r sha name; do
+            ref="refs/heads/$name"
+            if grep -Fxq "$name" "$RUNNER_TEMP/open" || ! git merge-base --is-ancestor "$sha" HEAD; then
+              echo "Retained $name"
+              continue
+            fi
+            if test "$(git ls-remote --heads origin "$ref" | cut -f1)" = "$sha"; then
+              git push --force-with-lease="$ref:$sha" origin ":$ref" || echo "::warning::Retained $name"
+            fi
+          done <<'BRANCHES'
+          f43c329c6bfe8c932e145774db3ec99226d283f3 feat/discovery
+          f8239227a8a685a9328aa7ddb88a8c911ae04700 feat/frontend
+          5d9f8a39ef9e88cbca663ca06cc579887d247bc5 feat/documents
+          9aa9b915c642bce459e09f729011309983419ab3 feat/backend-core
+          9e4164e96b7bec9b5e79286a6d25b5e5dfe6099c feat/communications
+          c506635f607ebb8f63df9c512d536d5f27dfeb71 feat/workspace
+          9f2dcb969048152f1183a146d91f26d42a415f87 test/discovery
+          839d3bd3b1b65c94fb7d71b4f60b96333c8c9de0 qa/discovery-browser
+          5110d6c839967be086a3a94005059d345fd5d9fb feat/matching
+          85123dc30a029602d5e5df9720148dec02029b8e feat/application-approval
+          166ea484f681474c55fbcd516b639292dec9dda1 feat/application-analytics
+          d9f7cb0f1a6fc8789f74c9f15a230d6a7e7ec854 feat/applications
+          a477e42ca6128b540ef4c04ce28d755f88d04006 qa/discovery-accuracy
+          57bc16ca88a185a39615ed38993fd3dcd150537e feat/discovery-india-expansion
+          0534af2bb7fac0bc706f2e07e75bcc6e27746179 feat/discovery-quality
+          580390003b33221c564235dc8c0cfa8ecb5ee385 feat/document-quality
+          4e82114bfa73efd7cc5f0e89db65b6712f65993b feat/gmail-adapters
+          cb5a4fa96b656b429e2c4ac2b6776d249416f585 feat/notification-adapters
+          67e9ea7c14ca0305b5aeb44be8dcf658717acf61 feat/analytics-insights
+          5d4ac6e151aa695ddc3df900e3fba2576d99b962 feat/workspace-polish
+          a47d8122048527b4aa8329f096438ed2e31d7bd1 qa/application-journey
+          2ecbc75677e26ad118ffde916e0a46eac37a24ac qa/privacy-readiness
+          198ae353b109b6dd313f4e55abacb8f04814da68 feat/local-recovery
+          a6b203dcc72f2f1c1ff2ee3dafb7f10a02fd4662 qa/performance
+          1fc4e73861cc6326975c2ab8c006dcfbddff6a51 docs/user-guides
+          96d12d5d4d3d55eeb36d76e93df69cd6b5ab5716 qa/agent-handoff
+          cec205af17e65daf8b421743aef3464f4f72cdf4 integration/india-rc
+          8eb425273d89121c721df6ffe30e98e25f0ae0da ops/windows-bootstrap
+          87022b4e2e0140ec7e642fba8ce0a6826342b98c feat/discovery-review
+          4e993f9e6a8abd41e9fc4f3233e51becfbd23ea0 feat/premium-ui-redesign
+          6ce15327dc37956ac507c4f5e78ac64f5bd0401e feat/workspace-refinement
+          9e7d6a8ded446a5d2e71b51988aa884412baf016 feat/automatic-shortlist
+          450468dfa0be63b9bc79cab6b97a9df3bc9036b0 feat/discovery-ops
+          f797b49c946052a015f35cd302373ac8c1260008 feat/owner-integration
+          3c0054c4c9bce384882974f53f271c4444202386 fix/local-workflow
+          03030d8adec4e59931f98c14b1af27ab3d70fb86 feat/mcp
+          03030d8adec4e59931f98c14b1af27ab3d70fb86 release/v0.1.0
+          03030d8adec4e59931f98c14b1af27ab3d70fb86 test/release
+          BRANCHES
+          rc=refs/heads/release/v1.0.0-rc.1
+          tip=$(git rev-parse HEAD^2)
+          if ! grep -Fxq "${rc#refs/heads/}" "$RUNNER_TEMP/open" && test "$(git ls-remote --heads origin "$rc" | cut -f1)" = "$tip"; then
+            git push --force-with-lease="$rc:$tip" origin ":$rc"
+          fi

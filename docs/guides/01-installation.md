@@ -19,7 +19,7 @@ docker compose version
 
 ## 2. Clone the Repository
 ```powershell
-git clone --branch release/v1.0.0-rc.1 https://github.com/YashwanthReddyPuli/TiroKors.git
+git clone --branch main https://github.com/YashwanthReddyPuli/TiroKors.git
 cd TiroKors
 ```
 
