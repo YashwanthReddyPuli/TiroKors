@@ -1,7 +1,7 @@
 name: Windows bootstrap
 on:
   pull_request:
-    branches: [integration/india-rc, feat/discovery-ops, feat/owner-integration]
+    branches: [main, integration/india-rc, feat/discovery-ops, feat/owner-integration]
 permissions:
   contents: read
 jobs:

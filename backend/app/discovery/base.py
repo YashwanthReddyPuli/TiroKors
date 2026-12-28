@@ -52,7 +52,7 @@ class ConnectorConfig:
     max_retries: int = 2
     backoff_base_seconds: float = 0.5
     max_concurrency: int = 5
-    user_agent: str = "TiroKors/0.1.0 (+https://github.com/YashwanthReddyPuli/TiroKors)"
+    user_agent: str = "TiroKors/1.0.0-rc.1 (+https://github.com/YashwanthReddyPuli/TiroKors)"
 
 
 class ConnectorError(Exception):

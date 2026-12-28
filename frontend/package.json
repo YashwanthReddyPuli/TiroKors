@@ -1,12 +1,12 @@
 {
   "name": "tirokors-frontend",
-  "version": "0.1.0",
+  "version": "1.0.0-rc.1",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node notices.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -1,3 +1,5 @@
+> Historical QA snapshot from an earlier branch. See [current feature status](../../docs/guides/14-feature-status.md) before acting on these findings.
+
 # TiroKors — AGY Final Engineering Handoff
 
 **Audit Branch:** `qa/agent-handoff` (based on `origin/feat/applications` `d9f7cb0`)

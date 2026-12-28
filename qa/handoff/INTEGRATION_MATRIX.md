@@ -1,3 +1,5 @@
+> Historical QA snapshot from an earlier branch. See [current feature status](../../docs/guides/14-feature-status.md) before acting on these findings.
+
 # Duplicate Implementation & Integration Matrix
 
 ## Explicit Overlap & Superseded PR Analysis

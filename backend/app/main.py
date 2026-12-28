@@ -5,6 +5,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app import __version__
 from app.api.v1.applications import router as applications_router
 from app.api.v1.core import router as core_router
 from app.api.v1.discovery import router as discovery_router
@@ -17,7 +18,7 @@ from app.core.owner import router as owner_router
 
 app = FastAPI(
     title="TiroKors",
-    version="0.1.0",
+    version=__version__,
     description="Local CS and quant internship discovery, resume matching and application tracking for India.",
 )
 
@@ -40,7 +41,7 @@ app.include_router(health_router, prefix="/api/v1")
 
 @app.get("/api/v1/status", tags=["health"])
 def status() -> dict[str, str]:
-    return {"service": "tirokors-api", "version": app.version, "stage": "discovery"}
+    return {"service": "tirokors-api", "version": app.version, "stage": "release-candidate"}
 
 
 app.include_router(owner_router, prefix="/api/v1")

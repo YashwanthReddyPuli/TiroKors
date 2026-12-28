@@ -1,3 +1,5 @@
+> Historical QA snapshot from an earlier branch. See [current feature status](../../docs/guides/14-feature-status.md) before acting on these findings.
+
 # Known Issues & Prioritized Findings
 
 ## P0 — Prevents Safe Basic Operation / Release Blockers

@@ -5,6 +5,8 @@ from functools import lru_cache
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app import __version__
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -17,7 +19,7 @@ class Settings(BaseSettings):
     remember_device_days: int = 30
     cookie_secure: bool | None = None
     app_name: str = "TiroKors"
-    app_version: str = "0.1.0"
+    app_version: str = __version__
     log_level: str = "INFO"
 
     @field_validator("cookie_secure", mode="before")

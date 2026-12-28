@@ -1,3 +1,5 @@
+> Historical QA snapshot from an earlier branch. See [current feature status](../../docs/guides/14-feature-status.md) before acting on these findings.
+
 # Defensive Privacy & Configuration Validation Report
 
 **Target Branch:** `origin/feat/applications` (`d9f7cb0`, PR #25)
