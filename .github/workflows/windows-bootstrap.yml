@@ -1,7 +1,7 @@
 name: Windows bootstrap
 on:
   pull_request:
-    branches: [integration/india-rc, feat/discovery-ops]
+    branches: [integration/india-rc, feat/discovery-ops, feat/owner-integration]
 permissions:
   contents: read
 jobs:
@@ -30,9 +30,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Start, verify anonymous session status and stop
+      - name: Verify local startup, owner setup, backup and persistence across a full restart
         shell: pwsh
         run: |
           ./scripts/local.ps1 -NoBrowser
           ./scripts/local.ps1 -Action Status
+          ./scripts/local.ps1 -Action Check
+          $env:BOOTSTRAP_SECRET = ((Get-Content .env -Raw) -split '\r?\n' -match '^BOOTSTRAP_SECRET=')[0].Split('=')[1]
+          $env:SMOKE_TEST_PASSWORD = [guid]::NewGuid().ToString()
+          python scripts/smoke.py
+          if ($LASTEXITCODE) { throw 'Disposable owner journey failed' }
+          Remove-Item Env:BOOTSTRAP_SECRET
+          $dest = Join-Path $env:RUNNER_TEMP 'private backups'
+          ./scripts/local.ps1 -Action Backup -BackupRoot $dest
+          $manifest = Get-ChildItem $dest -Filter manifest.json -Recurse
+          if (!$manifest -or (Get-Content $manifest.FullName -Raw | ConvertFrom-Json).compose_project -notlike 'tirokors-????????????') { throw 'Unexpected backup project' }
+          ./scripts/local.ps1 -Action Stop
+          $blocked = $false
+          try { ./scripts/local.ps1 -Action Check } catch { $blocked = $true }
+          if (!$blocked) { throw 'Check accepted stopped services' }
+          (Get-Content .env) -replace '^BOOTSTRAP_SECRET=.*$', 'BOOTSTRAP_SECRET=' | Set-Content .env
+          ./scripts/local.ps1 -NoBrowser
+          python -c "import os,sys; sys.path.insert(0,'scripts'); from smoke import call; assert not call('auth/session')['setup_required']; assert call('auth/login',{'password':os.environ['SMOKE_TEST_PASSWORD']})['authenticated']; assert call('opportunities?q=Synthetic')['total']==1; assert call('notifications')['worker']['state']=='recent'"
+          if ($LASTEXITCODE) { throw 'Login or persistence failed after restart' }
           ./scripts/local.ps1 -Action Stop

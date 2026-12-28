@@ -1,8 +1,9 @@
 #Requires -Version 5.1
 [CmdletBinding()]
 param(
-    [ValidateSet('Start','Stop','Status','CopyToken','Prepare')]
+    [ValidateSet('Start','Stop','Status','CopyToken','Prepare','Check','Backup')]
     [string]$Action = 'Start',
+    [string]$BackupRoot = (Join-Path $HOME 'TiroKorsBackups'),
     [switch]$NoBrowser
 )
 $ErrorActionPreference = 'Stop'
@@ -35,15 +36,21 @@ try {
     }
     $lines = Get-Content -LiteralPath $path
     $projectLine = @($lines | Where-Object { $_ -match '^COMPOSE_PROJECT_NAME=tirokors-[a-f0-9]{12}$' })
-    $secretLine = @($lines | Where-Object { $_ -match '^(BOOTSTRAP_SECRET|OWNER_TOKEN)=.{16,}$' })
-    if ($projectLine.Count -ne 1 -or $secretLine.Count -lt 1) {
+    $secretLine = @($lines | Where-Object { $_ -match '^BOOTSTRAP_SECRET=.+$' })
+    $legacy = @($lines | Where-Object { $_ -match '^OWNER_TOKEN=.+$' })
+    $signing = @($lines | Where-Object { $_ -match '^SESSION_SECRET=.+$' })
+    if (!$secretLine.Count) { $secretLine = $legacy }
+    if (!$signing.Count) { $signing = $legacy }
+    if ($projectLine.Count -ne 1 -or $signing.Count -ne 1 -or
+        ($signing[0] -split '=', 2)[1].Trim().Length -lt 32 -or $secretLine.Count -gt 1) {
         throw 'Unrecognized .env. No changes made to it. Use a fresh checkout or the original deployment procedure.'
     }
     $project = $projectLine[0].Split('=')[1]
     Write-Host "Compose project $project"
     if ($Action -eq 'Prepare') { return }
     if ($Action -eq 'CopyToken') {
-        $token = ($secretLine[0] -split '=', 2)[1]
+        if (!$secretLine.Count) { throw 'No setup secret. Use password login for an initialized account.' }
+        $token = ($secretLine[0] -split '=', 2)[1].Trim()
         Set-Clipboard -Value $token
         Write-Host 'Paste into the setup secret field, then clear the clipboard.'
         return
@@ -54,15 +61,33 @@ try {
             if (Test-Path "Env:$name") { throw "Shell overrides $name. Use a clean terminal." }
         }
     }
+    if (!(Get-Command docker -ErrorAction SilentlyContinue)) { throw 'Install and start Docker Desktop with Linux containers.' }
     $engine = docker info --format '{{.OSType}}'
     if ($LASTEXITCODE -ne 0 -or $engine -ne 'linux') { throw 'Start Docker Desktop in Linux container mode.' }
     Invoke-LocalCompose config --quiet
     if ($Action -eq 'Stop') { Invoke-LocalCompose stop; return }
+    if ($Action -eq 'Backup') {
+        if ($PSVersionTable.PSVersion -lt [version]'7.4') { throw 'Run Backup with PowerShell 7.4 or newer (pwsh).' }
+        $dest = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BackupRoot)
+        $repo = (Get-Location).Path
+        if ($dest -eq $repo -or $dest.StartsWith($repo + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Choose a private backup directory outside the repository.'
+        }
+        & ./ops/recovery/backup.ps1 -ComposeProject $project -OutputRoot $dest -EnvFile $path
+        return
+    }
     if ($Action -eq 'Start') {
         Invoke-LocalCompose up -d --build --wait --wait-timeout 300
     }
     Invoke-LocalCompose ps -a
     if ($Action -eq 'Status') { return }
+    $healthy = @(Invoke-LocalCompose ps --status running --services)
+    foreach ($service in 'db','backend','frontend','worker') {
+        if ($healthy -notcontains $service) { throw "Service $service is not running. Run scripts/local.ps1 -Action Start." }
+        $container = Invoke-LocalCompose ps -q $service
+        $state = docker inspect --format '{{.State.Health.Status}}' $container
+        if ($LASTEXITCODE -ne 0 -or $state -ne 'healthy') { throw "Service $service is not healthy. Check docker compose ps -a." }
+    }
     $binding = Invoke-LocalCompose port frontend 8080
     if ($binding -ne '127.0.0.1:8080') { throw 'Unexpected dashboard binding. Login cancelled.' }
     $base = 'http://127.0.0.1:8080'
@@ -82,7 +107,13 @@ try {
     if (-not $ready) { throw 'Health or database readiness failed.' }
     $session = Invoke-RestMethod "$api/auth/session"
     if ($null -eq $session.authenticated) { throw 'Session endpoint check failed.' }
-    Write-Host "Health, database and auth status verified (initialized=$($session.initialized))."
+    if ($session.setup_required) {
+        if (!$secretLine.Count -or ($secretLine[0] -split '=', 2)[1].Trim().Length -lt 16) {
+            throw 'Setup requires a valid BOOTSTRAP_SECRET or the original legacy OWNER_TOKEN.'
+        }
+        Write-Host 'First login: run .\scripts\local.ps1 -Action CopyToken, paste into setup, choose a password and save the recovery codes.'
+    } else { Write-Host 'Use your owner password to sign in.' }
+    Write-Host 'Database, worker, dashboard and authentication checks passed.'
     Write-Host "Ready at $base."
-    if (-not $NoBrowser) { Start-Process $base }
+    if ($Action -eq 'Start' -and -not $NoBrowser) { Start-Process $base }
 } finally { Pop-Location }

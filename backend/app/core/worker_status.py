@@ -2,6 +2,7 @@
 
 import os
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from sqlalchemy.dialects.postgresql import insert
 
@@ -37,6 +38,11 @@ def check_in():
             .values(id=1, **values)
             .on_conflict_do_update(index_elements=["id"], set_=values)
         )
+
+    # Publish liveness only after the database transaction has committed.
+    marker = os.getenv("WORKER_HEARTBEAT_FILE")
+    if marker:
+        Path(marker).touch()
 
 
 def snapshot(db):

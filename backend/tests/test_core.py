@@ -407,7 +407,7 @@ def test_encrypted_storage_and_one_time_delivery(database, monkeypatch):
     assert len(sent) == 1 and "Synthetic" not in sent[0]
 
 
-def test_worker_check_in_is_private_and_expires(database, monkeypatch):
+def test_worker_check_in_is_private_and_expires(database, monkeypatch, tmp_path):
     from app.core.worker_status import check_in
     from app.models import WorkerStatus
 
@@ -420,7 +420,10 @@ def test_worker_check_in_is_private_and_expires(database, monkeypatch):
         monkeypatch.setenv(name, marker)
     monkeypatch.setenv("SMTP_PASSWORD", " ")
     monkeypatch.setenv("AUTO_DISCOVERY", "1")
+    heartbeat = tmp_path / "heartbeat"
+    monkeypatch.setenv("WORKER_HEARTBEAT_FILE", str(heartbeat))
     check_in()
+    assert heartbeat.read_bytes() == b""
     response = client.get(url)
     assert marker not in response.text
     status = response.json()["worker"]

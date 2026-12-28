@@ -2,6 +2,7 @@ name: tirokors
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-tirokors}
       POSTGRES_USER: ${POSTGRES_USER:-tirokors}
@@ -58,10 +59,21 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       OWNER_EMAIL: ${OWNER_EMAIL:-}
+      WORKER_HEARTBEAT_FILE: /run/tirokors/check-in
       AUTO_DISCOVERY: ${AUTO_DISCOVERY:-0}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    # This mount is empty on every container start, even with a restored database.
+    tmpfs:
+      - /run/tirokors:mode=1777
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,time,sys; sys.exit(not 0 <= time.time()-os.stat('/run/tirokors/check-in').st_mtime <= 600)"]
+      interval: 30s
+      start_interval: 3s
+      start_period: 30s
+      timeout: 5s
+      retries: 2
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -70,6 +82,13 @@ services:
     restart: unless-stopped
   frontend:
     build: ./frontend
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/v1/ready"]
+      interval: 15s
+      start_period: 15s
+      start_interval: 3s
+      timeout: 5s
+      retries: 3
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
