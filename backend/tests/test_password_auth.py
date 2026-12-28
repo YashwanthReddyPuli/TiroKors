@@ -321,7 +321,7 @@ def test_expired_session_rejected_and_legacy_owner_token_migration(monkeypatch):
         assert status["migration_from_token"] is True
 
         # Migrate using OWNER_TOKEN as proof of ownership
-        _complete_setup(client, legacy_token, "migrated-owner-password-2026")
+        _complete_setup(client, legacy_token, "test-migrated-owner-pass")
         assert client.get("/api/v1/preferences").json()["ai_provider"] == "gemini"
 
         # Legacy Bearer login remains disabled even if OWNER_TOKEN still set in env

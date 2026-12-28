@@ -26,7 +26,7 @@ test.describe("Full Application Journey QA (Steps 1–23)", () => {
     const setupH = page.getByRole("heading", { name: /Set up owner password|Migrate to password login/i });
     const loginH = page.getByRole("heading", { name: /Sign in to TiroKors/i });
     await setupH.or(loginH).waitFor({ timeout: 15000 });
-    const qaPass = process.env.QA_TEST_PASSWORD || "tirokors-qa-passphrase-2026";
+    const qaPass = process.env.QA_TEST_PASSWORD || "test-example-passphrase-1";
     if (await setupH.isVisible()) {
       await page.locator("#bootstrap-secret").fill(OWNER_TOKEN);
       await page.locator("#setup-password").fill(qaPass);

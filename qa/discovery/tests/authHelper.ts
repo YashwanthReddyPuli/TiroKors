@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-const DEFAULT_QA_PASSWORD = process.env.QA_TEST_PASSWORD || "tirokors-qa-passphrase-2026";
+const DEFAULT_QA_PASSWORD = process.env.QA_TEST_PASSWORD || "test-example-passphrase-1";
 
 export async function signInWithPassword(page: Page, bootstrapSecret: string): Promise<string> {
   await page.goto("/");

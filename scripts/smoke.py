@@ -26,7 +26,7 @@ def call(path, body=None, **headers):
 
 if __name__ == "__main__":
     bootstrap = os.environ.get("BOOTSTRAP_SECRET") or os.environ["OWNER_TOKEN"]
-    password = os.environ.get("SMOKE_TEST_PASSWORD") or "synthetic-smoke-passphrase-2026"
+    password = os.environ.get("SMOKE_TEST_PASSWORD") or "test-example-smoke-pass"
     status = call("auth/session")
     if status.get("setup_required"):
         setup = call(

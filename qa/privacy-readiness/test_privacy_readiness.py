@@ -54,7 +54,7 @@ def test_short_owner_token_rejected_without_leaking_secret(monkeypatch):
         resp = client.post(
             "/api/v1/auth/login",
             headers={"X-TiroKors": "1"},
-            json={"password": "synthetic-password-123"},
+            json={"password": "test-invalid-password"},
         )
         assert resp.status_code == 503
         assert "short-token" not in resp.text
