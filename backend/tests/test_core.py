@@ -60,7 +60,9 @@ def database(monkeypatch):
     get_settings.cache_clear()
 
 
-def _setup_and_login(client: TestClient, bootstrap: str, password: str = "synthetic-owner-pass-2026"):
+def _setup_and_login(
+    client: TestClient, bootstrap: str, password: str = "synthetic-owner-pass-2026"
+):
     prefix = "" if str(client.base_url).endswith("/api/v1/") else "/api/v1/"
     headers = {"X-TiroKors": "1"}
     setup = client.post(
@@ -345,6 +347,10 @@ def test_application_lifecycle(database):
         follow_up_at="2020-01-01T10:00:00+05:30",
     )
     assert client.patch(path, json=meeting).status_code == 200
+    assert opp["id"] in {r["id"] for r in client.get("opportunities").json()["items"]}
+    assert opp["id"] not in {
+        r["id"] for r in client.get("opportunities?hide_applied=true").json()["items"]
+    }
     stats = client.get("analytics").json()
     assert first["id"] in stats["upcoming"] and first["id"] in stats["due"]
     assert stats["summary"]["interview_conversion_rate"] > 0
@@ -599,3 +605,74 @@ def test_synthetic_job_to_telegram(database, monkeypatch):
             assert account.cursor == "untouched" and account.jobs_cursor["after"] > now - 120
             assert db.get(Notice, "match:" + item.id).delivery == {"telegram": "delivered"}
         outer.rollback()
+
+
+def test_persistent_rankings(database, monkeypatch):
+    from io import BytesIO
+    from uuid import UUID
+
+    from docx import Document
+
+    from app import rankings
+    from app.models import Shortlist
+
+    client = TestClient(app, base_url="http://testserver/api/v1/", headers={"X-TiroKors": "1"})
+    _setup_and_login(client, database)
+    prefix = "Ranking" + secrets.token_hex(5)
+
+    def listing(skills):
+        response = client.post(
+            "opportunities/import",
+            json={
+                "title": "Software Engineer Intern",
+                "company": prefix + secrets.token_hex(3),
+                "location": "India",
+                "description": skills,
+            },
+        )
+        assert response.status_code == 201
+        return response.json()["id"]
+
+    def upload(name, skills):
+        buf = BytesIO()
+        doc = Document()
+        doc.add_paragraph("Synthetic student project experience with " + skills)
+        doc.save(buf)
+        return client.post("resumes", files={"file": (name, buf.getvalue())}).json()["id"]
+
+    def listings(**params):
+        return client.get("opportunities", params={"q": prefix, **params}).json()["items"]
+
+    # Keep this fixture independent of other resumes in the shared test database.
+    original = rankings.snapshots
+    monkeypatch.setattr(
+        rankings, "snapshots", lambda db: [r for r in original(db) if r.name.startswith(prefix)]
+    )
+    first = listing("Python SQL")
+    other = listing("React SQL Git")
+    unscored = listing("Work on internal projects")
+    zero = listing("Docker Kubernetes")
+    py = upload(prefix + "-py.docx", "Python SQL")
+    js = upload(prefix + "-js.docx", "React Git")
+    assert [r["id"] for r in listings()] == [first, other, zero, unscored]
+    assert [r["best_match"]["score"] for r in listings(min_score=1)] == [100, 67]
+    assert listings()[0]["best_match"]["resume_id"] == py
+    assert listings()[1]["best_match"]["resume_id"] == js
+    assert listings()[-1]["best_match"] is None
+    assert listings(sort="newest")[0]["id"] == zero
+    with get_session_factory()() as db:
+        assert [r["score"] for r in db.get(Shortlist, UUID(first)).reports] == [100, 0]
+    with monkeypatch.context() as m:
+        m.setattr(rankings, "score", lambda *a, **k: pytest.fail("recomputed cached report"))
+        for _ in range(2):
+            assert listings()[0]["best_match"]["score"] == 100
+            assert client.get(f"opportunities/{other}/resume-ranking").json()[0]["id"] == js
+    assert client.get("opportunities?min_score=101").status_code == 422
+    assert client.patch("preferences", json={"match_minimum": 80, "match_sort": "match"}).is_success
+    assert client.get("preferences").json()["match_minimum"] == 80
+    assert client.patch("preferences", json={"match_minimum": 0}).is_success
+    assert client.delete("resumes/" + py).status_code == 200
+    assert listings()[0]["id"] == other
+    assert next(r for r in listings() if r["id"] == first)["best_match"]["score"] == 0
+    assert client.delete("resumes/" + js).status_code == 200
+    assert all(r["best_match"] is None for r in listings())

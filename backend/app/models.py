@@ -241,3 +241,4 @@ class Shortlist(Base):
     signature: Mapped[str] = mapped_column(String(64))
     score: Mapped[int] = mapped_column(Integer)
     missing: Mapped[list] = mapped_column(JSON)
+    reports: Mapped[list | None] = mapped_column(JSON)

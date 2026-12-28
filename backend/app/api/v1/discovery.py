@@ -54,7 +54,9 @@ def list_opportunities(
     source: str | None = Query(default=None, max_length=64),
     status: str | None = Query(default=None, max_length=32),
     india_only: bool = Query(default=True),
-    sort: str = Query(default="newest"),
+    sort: str = Query(default="match"),
+    min_score: int = Query(default=0, ge=0, le=100),
+    hide_applied: bool = False,
 ) -> OpportunitiesResponse:
     service = get_discovery_service()
     items = service.list_opportunities(
@@ -66,6 +68,8 @@ def list_opportunities(
         status=status,
         india_only=india_only,
         sort=sort,
+        min_score=min_score,
+        hide_applied=hide_applied,
     )
     return OpportunitiesResponse(items=items, total=len(items))
 

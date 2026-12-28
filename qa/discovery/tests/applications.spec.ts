@@ -20,7 +20,9 @@ test("synthetic resume, approval and uncertain manual outcome", async ({page}) =
   expect(listing.ok()).toBeTruthy();
   await page.getByRole("link",{name:"Discover"}).click();
   await page.getByRole("option",{name:/Synthetic Python Internship/}).click();
-  await page.getByRole("button",{name:"Compare skills"}).click();
+  await expect(page.getByText(/50% match · ATS/)).toBeVisible();
+  await page.reload();
+  await page.getByRole("option",{name:/Synthetic Python Internship/}).click();
   await expect(page.getByText(/50% match · ATS/)).toBeVisible();
   await expect(page.getByLabel("Listing warnings")).toContainText("Do not pay");
 
@@ -42,7 +44,7 @@ test("synthetic resume, approval and uncertain manual outcome", async ({page}) =
   await page.getByRole("button", { name: "Done" }).click();
 
   // Tailored PDF was registered in Resumes; compare all versions locally in Discover
-  await page.getByRole("button",{name:"Compare all resumes locally"}).click();
+  // Returning from the modal should automatically load both persisted scores.
   await expect(page.getByLabel("Local resume comparison").getByRole("button")).toHaveCount(2);
 
   await page.getByRole("link", { name: "Applications" }).click();

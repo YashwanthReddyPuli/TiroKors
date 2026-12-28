@@ -113,11 +113,12 @@ export function DiscoverView({
   const [groups, setGroups] = useState<Record<string, string[]>>({});
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const [mobileShowDetail, setMobileShowDetail] = useState(initialShowDetail);
-  const [matchCache, setMatchCache] = useState<Record<string, MatchReport>>({});
+  const [matchCache, setMatchCache] = useState<Record<string, MatchReport & { revision?: string }>>({});
 
   // Quick inline resume match state for selected opportunity
   const [resumes, setResumes] = useState<ResumeItem[] | null>(null);
   const [aiProvider, setAiProvider] = useState("");
+  const [selectBest, setSelectBest] = useState(true);
   const [resumeChoice, setResumeChoice] = useState("");
   const [embeddingModel, setEmbeddingModel] = useState("");
   const [semantic, setSemantic] = useState(false);
@@ -132,7 +133,7 @@ export function DiscoverView({
       .then((data) => setGroups(data.groups))
       .catch(() => {});
     fetchPreferences(controller.signal)
-      .then((p) => { setAiProvider(p.ai_provider); setEmbeddingModel(p.embedding_model ?? ""); })
+      .then((p) => { setSelectBest(p.select_best_resume !== false); setAiProvider(p.ai_provider); setEmbeddingModel(p.embedding_model ?? ""); })
       .catch(() => setAiProvider(""));
     return () => controller.abort();
   }, []);
@@ -224,7 +225,7 @@ export function DiscoverView({
     setResumeChoice("");
     setRanking(null);
     setMatchError("");
-  }, [selected?.id]);
+  }, [selected?.id, selected?.best_match?.revision]);
 
   const knownRoles = useMemo(() => new Set(Object.values(groups).flat()), [groups]);
   const extraCategories = useMemo(
@@ -249,7 +250,9 @@ export function DiscoverView({
     (filters.source ? 1 : 0) +
     (filters.stipend_min ? 1 : 0) +
     (filters.posted_window && filters.posted_window !== "all" ? 1 : 0) +
-    (filters.sort !== "newest" ? 1 : 0) +
+    (filters.min_score ? 1 : 0) +
+    (filters.hide_applied ? 1 : 0) +
+    (filters.sort !== "match" ? 1 : 0) +
     (!filters.india_only ? 1 : 0);
 
   const hasActiveFilters =
@@ -268,7 +271,7 @@ export function DiscoverView({
       source: "",
       status: mode === "saved" ? "saved" : "",
       india_only: true,
-      sort: "newest",
+      sort: "match",
       stipend_min: "",
       posted_window: "all",
     });
@@ -310,10 +313,27 @@ export function DiscoverView({
     }
   };
 
+  const listingId = selected?.id;
+  const revision = selected?.best_match?.revision;
+  const ranking = comparison && comparison.listing === listingId ? comparison.reports : null;
+  useEffect(() => {
+    if (!listingId || !resumes?.length || !revision) return;
+    const controller = new AbortController();
+    rankResumesForOpportunity(listingId, controller.signal)
+      .then((reports) => {
+        if (!controller.signal.aborted) setRanking({ listing: listingId, reports });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setMatchError("Could not load saved comparisons. Try comparing again.");
+      });
+    return () => controller.abort();
+  }, [listingId, revision, resumes]);
+
   const recommended = resumes?.find((r) => r.id === selected?.best_match?.resume_id);
-  const activeResumeId = resumeChoice || recommended?.id || resumes?.[0]?.id || "";
+  const activeResumeId = resumeChoice || (selectBest && recommended?.id) || resumes?.[0]?.id || "";
   const cachedReport = selected?.id ? matchCache[selected.id] : undefined;
-  const activeMatch = cachedReport?.id === activeResumeId ? cachedReport : undefined;
+  const activeMatch = cachedReport?.id === activeResumeId && cachedReport.revision === revision
+    ? cachedReport : ranking?.find((report) => report.id === activeResumeId);
 
   async function handleCompare() {
     if (!selected?.id || !activeResumeId) return;
@@ -327,7 +347,7 @@ export function DiscoverView({
         useAi ? aiProvider : null,
         semantic && embeddingModel ? embeddingModel : undefined,
       );
-      setMatchCache((prev) => ({ ...prev, [selected.id!]: { ...report, id: activeResumeId } }));
+      setMatchCache((prev) => ({ ...prev, [selected.id!]: { ...report, id: activeResumeId, revision } }));
     } catch (err) {
       setMatchError(err instanceof Error ? err.message : "Skill comparison failed.");
     } finally {
@@ -335,7 +355,7 @@ export function DiscoverView({
     }
   }
 
-  const ranking = comparison && comparison.listing === selected?.id ? comparison.reports : null;
+
 
   async function handleRankAll() {
     if (!selected?.id) return;
@@ -536,6 +556,17 @@ export function DiscoverView({
               </label>
 
               <label className="field">
+                <span className="field-label">Minimum match (%)</span>
+                <input className="input" type="number" min={0} max={100} placeholder="Any"
+                  value={filters.min_score || ""}
+                  onChange={(e) => onFiltersChange({ ...filters, min_score: Math.min(100, Math.max(0, Math.trunc(Number(e.target.value)))) })} />
+              </label>
+              <label className="checkbox-row">
+                <input type="checkbox" checked={!!filters.hide_applied}
+                  onChange={(e) => onFiltersChange({ ...filters, hide_applied: e.target.checked })} />
+                Hide already applied
+              </label>
+              <label className="field">
                 <span className="field-label">Sort order</span>
                 <select
                   className="select"
@@ -548,6 +579,9 @@ export function DiscoverView({
                     })
                   }
                 >
+                  <option value="match">Best match first</option>
+                  <option value="deadline">Closest deadline</option>
+                  <option value="stipend">Highest monthly stipend</option>
                   <option value="newest">Newest first</option>
                   <option value="preferred">Preferred skills first</option>
                   <option value="company">Company A–Z</option>
@@ -581,6 +615,8 @@ export function DiscoverView({
           {filters.role && <span className="badge">{filters.role.replace("group:", "")}</span>}
           {filters.work_mode && <span className="badge">{modeLabels[filters.work_mode as NormalizedOpportunity["work_mode"]] ?? filters.work_mode}</span>}
           {filters.location && <span className="badge">Location: {filters.location}</span>}
+          {!!filters.min_score && <span className="badge">Match ≥ {filters.min_score}%</span>}
+          {filters.hide_applied && <span className="badge">Already applied hidden</span>}
           {filters.stipend_min && <span className="badge tabular">Min ₹{Number(filters.stipend_min).toLocaleString("en-IN")}</span>}
           {filters.source && <span className="badge">Source: {filters.source}</span>}
           {!filters.india_only && <span className="badge">All regions</span>}
@@ -591,6 +627,7 @@ export function DiscoverView({
         <section className="discover-list-col" aria-label="Opportunity list">
           <div className="list-col-meta">
             <span className="tabular">
+              {filters.sort === "match" && !!resumes?.length && "Best match · "}
               {loading
                 ? "Loading listings..."
                 : `${visibleOpportunities.length}${visibleOpportunities.length !== total ? ` of ${total}` : ""} ${total === 1 ? "listing" : "listings"}`}
@@ -653,7 +690,7 @@ export function DiscoverView({
                 const isSelected = selected?.id === opp.id;
                 const oppId = opp.id ?? `${opp.source_provider}:${opp.external_id}`;
                 const stipend = formatCompactStipend(opp);
-                const cachedMatch = opp.best_match ?? (opp.id ? matchCache[opp.id] : undefined);
+                const cachedMatch = opp.best_match;
                 const isSaved = opp.listing_status === "saved";
 
                 return (
@@ -936,7 +973,7 @@ export function DiscoverView({
                         >
                           {matchingBusy ? "Comparing..." : "Compare skills"}
                         </button>
-                        {resumes.length > 1 && (
+                        {resumes.length > 1 && !ranking && (
                           <button
                             type="button"
                             className="btn btn-secondary"
@@ -970,7 +1007,7 @@ export function DiscoverView({
                         </label>
                       )}
 
-                      {ranking && (
+                      {ranking && ranking.length > 1 && (
                         <div aria-label="Local resume comparison" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                           {ranking.map((r) => (
                             <button
@@ -980,7 +1017,7 @@ export function DiscoverView({
                               aria-pressed={activeResumeId === r.id}
                               onClick={() => {
                                 if (r.id) setResumeChoice(r.id);
-                                setMatchCache((prev) => ({ ...prev, [selected.id!]: r }));
+                                setMatchCache((prev) => ({ ...prev, [selected.id!]: { ...r, revision } }));
                               }}
                             >
                               {r.name} · {r.score === null ? "No skills" : `${r.score}% · ATS ${r.ats}`}

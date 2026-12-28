@@ -57,9 +57,11 @@ GET /api/v1/discovery/role-presets returns presets and groups as maps of labels 
 
 ## Listing review and resume comparison
 
+GET /api/v1/opportunities defaults to sort=match, with newest first for ties and unscored rows last. Other choices include newest, company, title, deadline, stipend (monthly INR) and preferred. A positive min_score (0–100) excludes lower and unscored matches. hide_applied=true omits confirmed submissions. The dashboard reads match_sort, match_minimum, hide_applied and select_best_resume from preferences. These defaults leave all scores visible, show submitted listings and preselect the best resume.
+
 GET /api/v1/opportunities accepts sort=preferred. The preferred_skills field then contains the owner's matching terms. Listings include review_warnings. Application records expose reviewWarnings from the exact draft. Changing warning evidence that alters the warnings invalidates approval of the old draft.
 
-GET /api/v1/opportunities/{id}/resume-ranking returns local per-version score, ATS estimate, matched and missing terms, flags, ID and filename. The endpoint requires an owner session. It does not persist scores, disclose resume text or call external models. Preparing from the preview reuses the existing PDF download and resume upload endpoints. Saving and approving remain separate actions.
+GET /api/v1/opportunities/{id}/resume-ranking returns local per-version score, ATS estimate, matched and missing terms, flags, ID and filename. The endpoint requires an owner session. Migration 0010 adds shortlist.reports. Active and saved opportunities with recognized skills retain the ordered local reports in PostgreSQL. The list exposes only the winning summary and an opaque revision. Imports, resume changes and the periodic worker refresh the cache. Existing installations backfill on the next worker pass. The endpoint does not disclose resume text or call external models. Preparing from the preview reuses the existing PDF download and resume upload endpoints. Saving and approving remain separate actions.
 
 Migration 0007 adds one transient worker_status record, excluded from backups. Owner-only GET /api/v1/notifications adds worker.state (waiting, recent, stale), checked_at when available, and only for recent check-ins, boolean auto_discovery, email, telegram and providers (gemini, groq, openai). No secrets, destinations or connectivity probes. Clients must not treat configuration presence as successful delivery.
 

@@ -26,7 +26,7 @@ export interface ProvenanceEntry {
 }
 
 export interface NormalizedOpportunity {
-  best_match?: { score: number; resume_id: string; missing: string[] } | null;
+  best_match?: { revision?: string; score: number; resume_id: string; missing: string[] } | null;
   id: string | null;
   external_id: string;
   title: string;
@@ -135,6 +135,10 @@ export interface NotificationSettings {
 }
 
 export interface Preferences {
+  match_sort?: OpportunityFilters["sort"];
+  match_minimum?: number;
+  select_best_resume?: boolean;
+  hide_applied?: boolean;
   gmail_jobs?: boolean;
   roles: string[];
   keywords: string[];
@@ -160,7 +164,9 @@ export interface OpportunityFilters {
   source: string;
   status: string;
   india_only: boolean;
-  sort: "newest" | "company" | "title" | "preferred";
+  min_score?: number;
+  hide_applied?: boolean;
+  sort: "match" | "deadline" | "stipend" | "newest" | "company" | "title" | "preferred";
   stipend_min?: string;
   posted_window?: "all" | "24h" | "7d" | "30d";
 }

@@ -62,6 +62,7 @@ type SettingsTab =
   | "general"
   | "appearance"
   | "discovery"
+  | "matching"
   | "roles"
   | "ai"
   | "gmail"
@@ -79,6 +80,7 @@ const SETTINGS_NAV: {
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "discovery", label: "Discovery", icon: Compass },
   { id: "roles", label: "Roles and skills", icon: ListFilter },
+  { id: "matching", label: "Matching", icon: Layers },
   { id: "ai", label: "AI provider", icon: Cpu },
   { id: "gmail", label: "Gmail integration", icon: Mail },
   { id: "notifications", label: "Notifications", icon: Bell },
@@ -116,6 +118,7 @@ function HourField({ label, value, update }: {
 }
 
 interface SettingsViewProps {
+  onPreferencesSaved: (prefs: Preferences) => void;
   apiOnline: boolean;
   requestedTab?: string;
   themePreference: ThemePreference;
@@ -125,6 +128,7 @@ interface SettingsViewProps {
 }
 
 export function SettingsView({
+  onPreferencesSaved,
   apiOnline,
   requestedTab,
   themePreference,
@@ -176,6 +180,10 @@ export function SettingsView({
   const [notifyTelegram, setNotifyTelegram] = useState(false);
   const [notifyEmail, setNotifyEmail] = useState(false);
   const [gmailJobs, setGmailJobs] = useState(false);
+  const [matchSort, setMatchSort] = useState<Preferences["match_sort"]>("match");
+  const [minimum, setMinimum] = useState(0);
+  const [hideApplied, setHideApplied] = useState(false);
+  const [selectBest, setSelectBest] = useState(true);
   const [matchAlerts, setMatchAlerts] = useState(false);
   const [threshold, setThreshold] = useState("85");
   const [digestHour, setDigestHour] = useState(9);
@@ -207,6 +215,10 @@ export function SettingsView({
     setNotifyTelegram(Boolean(prefs.notifications?.telegram));
     setNotifyEmail(Boolean(prefs.notifications?.email));
     setGmailJobs(Boolean(prefs.gmail_jobs));
+    setMatchSort(prefs.match_sort ?? "match");
+    setMinimum(prefs.match_minimum ?? 0);
+    setHideApplied(prefs.hide_applied ?? false);
+    setSelectBest(prefs.select_best_resume !== false);
     setMatchAlerts(Boolean(prefs.notifications?.match_alerts));
     setThreshold(String(prefs.notifications?.threshold ?? 85));
     setDigestHour(prefs.notifications?.digest_hour ?? 9);
@@ -302,6 +314,10 @@ export function SettingsView({
     setSaving(true);
     try {
       const updated = await patchPreferences({
+        match_sort: matchSort,
+        match_minimum: minimum,
+        hide_applied: hideApplied,
+        select_best_resume: selectBest,
         roles: chosen,
         work_modes: modes,
         duration_months: durations,
@@ -328,6 +344,7 @@ export function SettingsView({
         },
       });
       hydrate(updated);
+      onPreferencesSaved(updated);
       setSavedNotice("Preferences saved.");
     } catch (err) {
       setError(
@@ -749,6 +766,48 @@ export function SettingsView({
                     placeholder="PyTorch, FastAPI, LangGraph"
                   />
                 </div>
+              </section>
+            )}
+
+            {tab === "matching" && (
+              <section className="surface-panel" aria-label="Matching settings">
+                <h3>Resume matching</h3>
+                <p className="setting-copy">
+                  TiroKors compares every resume locally when listings or resumes change.
+                  Scores show skill coverage. Listings without recognized skills appear last.
+                </p>
+                <div className="grid-2">
+                  <label className="field">
+                    <span className="field-label">Default sort order</span>
+                    <select className="select" value={matchSort}
+                      onChange={e => setMatchSort(e.target.value as Preferences["match_sort"])}>
+                      <option value="match">Best match first</option>
+                      <option value="newest">Newest first</option>
+                      <option value="deadline">Closest deadline</option>
+                      <option value="stipend">Highest monthly stipend</option>
+                      <option value="preferred">Preferred skills first</option>
+                      <option value="company">Company A–Z</option>
+                      <option value="title">Title A–Z</option>
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Minimum match (%)</span>
+                    <input type="number" className="input" min="0" max="100" step="1"
+                      value={minimum || ""} placeholder="Any"
+                      onChange={e => setMinimum(Number(e.target.value))} />
+                  </label>
+                  <label className="checkbox-row">
+                    <input type="checkbox" checked={selectBest} onChange={e => setSelectBest(e.target.checked)} />
+                    Preselect the highest-scoring resume
+                  </label>
+                  <label className="checkbox-row">
+                    <input type="checkbox" checked={hideApplied} onChange={e => setHideApplied(e.target.checked)} />
+                    Hide already applied
+                  </label>
+                </div>
+                <p className="setting-copy">
+                  You can override the resume before preparing a draft. Manage private match alerts in Notifications.
+                </p>
               </section>
             )}
 

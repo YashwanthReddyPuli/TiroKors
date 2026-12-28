@@ -13,8 +13,10 @@ from app.api.v1.core import read_preferences
 from app.core.database import get_session_factory
 from app.core.queue import enqueue
 from app.discovery.normalizer import extract_skills
+from app.discovery.store import load
 from app.documents.extractor import MAX_UPLOAD_BYTES, DocumentExtractionError, extract_document_text
-from app.models import Opportunity, Resume, Task
+from app.models import Opportunity, Resume, Shortlist, Task
+from app.rankings import compare, lock_rankings, refresh, snapshots
 
 router = APIRouter(tags=["resumes"])
 
@@ -62,8 +64,10 @@ def upload(file: UploadFile):
     ):
         raise HTTPException(422, "Use a text-based resume with 25 to 200,000 characters")
     with get_session_factory().begin() as db:
+        lock_rankings(db)
         stmt = insert(Resume).values(name=name, digest=doc.sha256, content=doc.raw_text)
-        db.execute(stmt.on_conflict_do_nothing(index_elements=["digest"]))
+        if db.scalar(stmt.on_conflict_do_nothing(index_elements=["digest"]).returning(Resume.id)):
+            refresh(db, load(db))
         return describe(db.scalar(select(Resume).where(Resume.digest == doc.sha256)))
 
 
@@ -103,6 +107,7 @@ def match(opportunity_id: UUID, body: MatchRequest):
 @router.delete("/resumes/{resume_id}")
 def remove(resume_id: UUID):
     with get_session_factory().begin() as db:
+        lock_rankings(db)
         row = db.get(Resume, resume_id, with_for_update=True)
         if not row:
             raise HTTPException(404, "Resume unavailable")
@@ -112,31 +117,32 @@ def remove(resume_id: UUID):
             )
         )
         db.delete(row)
+        db.flush()
+        refresh(db, load(db))
     return {"removed": True}
 
 
 @router.get("/opportunities/{opportunity_id}/resume-ranking")
 def rank_resumes(opportunity_id: UUID):
     """Compare snapshots locally, with no saved task or external model calls."""
-    from app.matching import rank_key, requirements, score
+    from app.matching import requirements
 
     with get_session_factory()() as db:
         opp = db.get(Opportunity, opportunity_id)
         if not opp:
             raise HTTPException(404, "Opportunity unavailable")
+        cached = db.get(Shortlist, opportunity_id)
+        if cached and cached.reports:
+            names = {str(uid): name for uid, name in db.execute(select(Resume.id, Resume.name))}
+            return [
+                dict(report, name=names[report["id"]])
+                for report in cached.reports
+                if report["id"] in names
+            ]
+        rows = snapshots(db)
+        names = {str(row.id): row.name for row in rows}
         skills = extract_skills(opp.title + "\n" + (opp.description or ""))
-        required = requirements(opp.description)
-        results = []
-        rows = db.scalars(
-            select(Resume)
-            .order_by(Resume.created_at.desc(), Resume.id.desc())
-            .execution_options(yield_per=10)
-        )
-        for row in rows:
-            result = score(row.content, skills, required=required)
-            results.append(dict(id=row.id, name=row.name, **result))
-    return sorted(
-        results,
-        key=rank_key,
-        reverse=True,
-    )
+        return [
+            dict(report, name=names[report["id"]])
+            for report in compare(rows, skills, requirements(opp.description))
+        ]

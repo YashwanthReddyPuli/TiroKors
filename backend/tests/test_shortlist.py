@@ -288,3 +288,26 @@ def test_transferable_experience_is_not_exact_coverage():
         == 100
     )
     assert not score("Python and JavaScript", ["Java"])["related"]
+
+
+def test_ranking_invalidates_when_listing_changes(monkeypatch):
+    from uuid import uuid4
+
+    from app import rankings
+    from app.models import Shortlist
+
+    uid = uuid4()
+    item = SimpleNamespace(
+        id=str(uid), title="Intern", description="Python SQL", listing_status="active"
+    )
+    resume = SimpleNamespace(id=uuid4(), content="Python SQL")
+    monkeypatch.setattr(rankings, "snapshots", lambda db: [resume])
+    cache = []
+    db = SimpleNamespace(scalars=lambda stmt: cache, add=lambda row: cache.append(row))
+    first = rankings.refresh(db, [item])[uid]
+    assert isinstance(first, Shortlist) and first.score == 100
+    previous = first.signature
+    item.description = "Python Docker"
+    changed = rankings.refresh(db, [item])[uid]
+    assert changed.signature != previous and changed.score == 50
+    assert changed.reports[0]["missing"] == ["Docker"]

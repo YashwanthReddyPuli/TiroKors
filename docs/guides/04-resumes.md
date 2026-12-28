@@ -25,7 +25,11 @@ Choose **Use PDF and cover letter in draft** to save a new local resume snapshot
 
 ## Compare versions
 
-With multiple resumes, **Compare all resumes locally** ranks versions for the selected internship by exact skill coverage, fewer explicit requirement gaps, related project evidence, other related skills and then newest upload. Choose a result to see matched and missing terms. This comparison never calls an AI provider. Missing job skills give no score. A high score does not predict acceptance.
+Discover and Saved show the best local score first. Upload a resume or import an internship to refresh rankings. On upgrade, allow a worker cycle for older listings. A reload restores local rankings. Optional AI and embedding suggestions require a separate comparison.
+
+Open **Settings → Matching** to change the default order, minimum score, visibility of submitted applications and automatic resume selection. **More filters** changes the current view. You can choose another version before preparing an application. Existing drafts retain their own resume.
+
+TiroKors ranks versions by exact skill coverage, fewer explicit requirement gaps, related project evidence, other related skills and then newest upload. Choose a result to see matched and missing terms. This comparison never calls an AI provider. Missing job skills give no score. A high score does not predict acceptance.
 
 ### Related experience and embeddings
 

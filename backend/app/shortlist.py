@@ -1,11 +1,9 @@
 """Compute local coverage and reserve private notifications before network I/O."""
 
-import hashlib
-import json
 import re
 from uuid import UUID
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.api.v1.core import Preferences
@@ -16,8 +14,8 @@ from app.discovery.normalizer import extract_skills
 from app.discovery.quality.internship import evaluate_internship_eligibility
 from app.discovery.store import load
 from app.matching import rank_key, requirements, score
-from app.models import Application, Notice, Preference, Resume, Shortlist
-from app.related import VERSION
+from app.models import Application, Notice, Preference
+from app.rankings import lock_rankings, refresh
 
 
 def eligible(item, prefs, now):
@@ -84,39 +82,25 @@ def alert_details(item, match, skills, required):
 def refresh_matches(now, send=False):
     pending = []
     with get_session_factory().begin() as db:
-        db.execute(text("SELECT pg_advisory_xact_lock(74008)"))
         owner = db.get(Preference, 1, with_for_update=True)
         prefs = Preferences.model_validate(owner.settings if owner else {})
         alerts = prefs.notifications
         since = owner.alerts_since if owner and alerts.telegram and alerts.match_alerts else None
-        resumes = db.scalars(
-            select(Resume).order_by(Resume.created_at.desc(), Resume.id.desc())
-        ).all()
+        lock_rankings(db)
+        items = load(db)
+        cached = refresh(db, items)
+        if not send or not since:
+            return []
         applied = set(db.scalars(select(Application.opportunity_id)))
-        cached = {m.opportunity_id: m for m in db.scalars(select(Shortlist))}
-        for item in load(db):
+        for item in items:
             uid = UUID(item.id)
             match = cached.get(uid)
-            skills = extract_skills(f"{item.title}\n{item.description or ''}")
-            if not resumes or len(skills) < 2 or not eligible(item, prefs, now):
-                if match:
-                    db.delete(match)
+            if not match or not eligible(item, prefs, now):
                 continue
+            skills = extract_skills(f"{item.title}\n{item.description or ''}")
             required = requirements(item.description)
-            signature = hashlib.sha256(
-                json.dumps([VERSION, skills, required, [r.digest for r in resumes]]).encode()
-            ).hexdigest()
-            if not match or match.signature != signature:
-                resume, result = best_resume(resumes, skills, required)
-                match = match or Shortlist(opportunity_id=uid)
-                match.resume_id = resume.id
-                match.signature = signature
-                match.score = result["score"]
-                match.missing = sorted(result["missing"], key=lambda s: s not in required)
-                db.add(match)
             if (
-                not send
-                or not since
+                len(skills) < 2
                 or not item.first_seen_at
                 or item.first_seen_at < since
                 or uid in applied
