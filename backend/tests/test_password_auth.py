@@ -384,3 +384,37 @@ def test_validation_errors_never_echo_secrets(endpoint, field):
     assert response.status_code == 422
     assert secret not in response.text
     assert response.headers["cache-control"] == "no-store"
+
+
+def test_resume_setup_requires_original_secrets_and_replaces_pending_codes(auth_db):
+    client = TestClient(app)
+    password = "మేఘం café 🌙 " + secrets.token_hex(10)
+
+    def start(secret, pw, confirm=None):
+        return client.post(
+            "/api/v1/auth/setup",
+            headers=CSRF,
+            json={"bootstrap_secret": secret, "password": pw, "confirm_password": confirm or pw},
+        )
+
+    assert start(auth_db, password, password + "x").status_code == 422
+    first = start(auth_db, password).json()
+    assert client.get("/api/v1/auth/session").json()["setup_pending_ack"]
+    assert start("wrong-secret", password).status_code == 401
+    assert start(auth_db, password + "x").status_code == 401
+    assert client.get("/api/v1/preferences").status_code == 401
+    second = start(auth_db, password).json()
+    assert set(first["recovery_codes"]).isdisjoint(second["recovery_codes"])
+    for batch, expected in ((first, 401), (second, 200)):
+        assert client.post(
+            "/api/v1/auth/setup/acknowledge",
+            headers=CSRF,
+            json={"ack_token": batch["ack_token"], "acknowledged": True},
+        ).status_code == expected
+    assert start(auth_db, password).status_code == 409
+    with get_session_factory()() as db:
+        assert set(db.scalars(select(OwnerRecoveryCode.code_digest))) == {
+            digest(code) for code in second["recovery_codes"]
+        }
+    assert client.post("/api/v1/auth/logout", headers=CSRF).status_code == 200
+    assert client.post("/api/v1/auth/login", headers=CSRF, json={"password": password}).status_code == 200

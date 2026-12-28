@@ -28,7 +28,15 @@ test.describe("TK-29 Password Authentication & Security E2E", () => {
       await expect(page.getByRole("heading", { name: "Save recovery codes" })).toBeVisible();
       const codes = page.locator(".recovery-code-item");
       await expect(codes).toHaveCount(8);
+      const previous = await codes.first().innerText();
+      await page.reload();
+      await page.locator("#bootstrap-secret").fill(BOOTSTRAP_SECRET);
+      await page.locator("#setup-password").fill(TEST_PASSWORD);
+      await page.locator("#setup-confirm").fill(TEST_PASSWORD);
+      await page.getByRole("button", { name: "Replace unconfirmed codes" }).click();
+      await expect(codes).toHaveCount(8);
       recovery = await codes.first().innerText();
+      if (previous === recovery) throw new Error("Recovery codes did not rotate");
       await page.getByLabel("I have stored these recovery codes securely").check();
       await page.getByRole("button", { name: "Complete setup" }).click();
     } else {

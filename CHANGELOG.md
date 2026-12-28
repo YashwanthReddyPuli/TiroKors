@@ -14,6 +14,7 @@ First integrated candidate for a single-owner, local Docker installation.
 ### Local operation
 
 - One-time password enrollment, eight recovery codes and revocable sessions replace routine token login.
+- Resume interrupted enrollment with the original setup secret and password. Confirmation accepts Unicode passphrases.
 - Check service health, back up the correct Compose project and detect a missing configuration in a known Windows installation.
 - Private dashboard on loopback. Scheduled discovery and external integrations are off by default.
 

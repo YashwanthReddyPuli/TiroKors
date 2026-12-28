@@ -17,6 +17,7 @@ interface LoginViewProps {
 type AuthMode = "login" | "setup" | "setup_codes" | "recover";
 
 export function LoginView({ sessionStatus, onSuccess }: LoginViewProps) {
+  const resuming = Boolean(sessionStatus?.setup_pending_ack);
   const initialMode: AuthMode = sessionStatus?.setup_required ? "setup" : "login";
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [showPassword, setShowPassword] = useState(false);
@@ -266,8 +267,8 @@ export function LoginView({ sessionStatus, onSuccess }: LoginViewProps) {
 
           {sessionStatus?.setup_pending_ack && (
             <div className="inline-alert warn" role="status">
-              Setup was started earlier without confirming recovery codes. If you lost them, run{" "}
-              <code>python -m app.core.auth_cli reset-password</code> on the server.
+              Enter the same setup secret and password you used earlier. Continuing replaces
+              all unconfirmed recovery codes.
             </div>
           )}
 
@@ -289,7 +290,7 @@ export function LoginView({ sessionStatus, onSuccess }: LoginViewProps) {
 
           <div className="field">
             <label className="field-label" htmlFor="setup-password">
-              New password
+              {resuming ? "Password chosen during setup" : "New password"}
             </label>
             <div className="token-input-wrap">
               <input
@@ -356,7 +357,7 @@ export function LoginView({ sessionStatus, onSuccess }: LoginViewProps) {
           )}
 
           <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>
-            {busy ? "Creating password..." : "Create password & recovery codes"}
+            {busy ? "Preparing codes…" : resuming ? "Replace unconfirmed codes" : "Create password & recovery codes"}
           </button>
         </form>
       )}

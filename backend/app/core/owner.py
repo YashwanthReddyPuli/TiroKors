@@ -140,7 +140,9 @@ def _device_label(request: Request) -> str:
 
 
 def validate_password(password: str, confirm_password: str | None = None) -> None:
-    if confirm_password is not None and not secrets.compare_digest(password, confirm_password):
+    if confirm_password is not None and not secrets.compare_digest(
+        password.encode(), confirm_password.encode()
+    ):
         raise HTTPException(422, "Passwords do not match")
     if len(password) < 12:
         raise HTTPException(422, "Password must be at least 12 characters long")
@@ -355,27 +357,36 @@ def setup_owner(payload: SetupRequest, request: Request):
     _BOOTSTRAP_COOLDOWN_UNTIL = None
 
     validate_password(payload.password, payload.confirm_password)
-    pw_hash = _PH.hash(payload.password)
     ack_token = secrets.token_urlsafe(32)
     recovery_codes = _generate_recovery_codes()
 
     try:
         with get_session_factory().begin() as db:
             existing = db.get(OwnerAuth, 1, with_for_update=True)
-            if existing is not None:
-                raise HTTPException(409, "Owner setup is already completed or awaiting confirmation")
-            db.add(
-                OwnerAuth(
-                    id=1,
-                    password_hash=pw_hash,
-                    setup_completed=False,
-                    pending_ack_digest=digest(ack_token),
-                    failed_attempts=0,
-                    cooldown_until=None,
-                    password_updated_at=now,
-                    created_at=now,
+            if existing is None:
+                db.add(
+                    OwnerAuth(
+                        id=1,
+                        password_hash=_PH.hash(payload.password),
+                        setup_completed=False,
+                        pending_ack_digest=digest(ack_token),
+                        failed_attempts=0,
+                        password_updated_at=now,
+                        created_at=now,
+                    )
                 )
-            )
+            else:
+                if existing.setup_completed:
+                    raise HTTPException(409, "Owner setup is already completed")
+                # After a reload the browser has lost its one-time acknowledgement.
+                # Require both original secrets before replacing unconfirmed codes.
+                _check_cooldown(existing, now)
+                if not _verify_password(existing.password_hash, payload.password):
+                    _record_failure(db, existing, now)
+                    raise HTTPException(401, "Enter the password you chose when setup began")
+                existing.pending_ack_digest = digest(ack_token)
+                existing.failed_attempts = 0
+                existing.cooldown_until = None
             db.execute(delete(OwnerRecoveryCode))
             for code in recovery_codes:
                 db.add(OwnerRecoveryCode(code_digest=digest(code), created_at=now))
