@@ -319,7 +319,7 @@ def test_source_catalog_honestly_marks_unsupported_portals():
     assert len(catalog) >= 25
     assert by_provider["linkedin"].policy_status == "unsupported"
     assert by_provider["internshala"].policy_status == "unsupported"
-    assert by_provider["aicte"].policy_status == "unsupported"
+    assert by_provider["aicte"].policy_status == "unverified"
     assert by_provider["manual"].policy_status == "manual_only"
 
 
