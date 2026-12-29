@@ -390,6 +390,10 @@ export function DiscoverView({
             Discovery complete · {lastRunBanner.sources_succeeded}/{lastRunBanner.sources_checked} boards ok ·{" "}
             {lastRunBanner.internships_kept} internships kept ({lastRunBanner.india_eligible_kept} India-eligible,{" "}
             {lastRunBanner.created_count} new)
+            {Boolean(lastRunBanner.aicte_pages) && (
+              <> · AICTE {lastRunBanner.aicte_pages} pages scanned
+                {lastRunBanner.aicte_partial ? " (partial)" : ""}</>
+            )}
           </span>
           <button
             type="button"

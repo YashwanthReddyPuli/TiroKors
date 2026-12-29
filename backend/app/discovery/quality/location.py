@@ -61,7 +61,7 @@ CITY_ALIASES: dict[str, tuple[str, str]] = {
 }
 
 _INDIA_STATES_RE = re.compile(
-    r"(?i)\b(karnataka|maharashtra|telangana|tamil\s+nadu|haryana|uttar\s+pradesh|west\s+bengal|gujarat|kerala|rajasthan|andhra\s+pradesh|odisha|madhya\s+pradesh|uttarakhand|assam|bihar|goa|chhattisgarh|jharkhand|himachal\s+pradesh)\b"
+    r"(?i)\b(karnataka|maharashtra|telangana|tamil\s+nadu|haryana|uttar\s+pradesh|west\s+bengal|gujarat|kerala|rajasthan|andhra\s+pradesh|odisha|madhya\s+pradesh|uttarakhand|assam|bihar|goa|chhattisgarh|jharkhand|himachal\s+pradesh|jammu\s+(?:and|&)\s+kashmir)\b"
 )
 _INDIA_TEXT_RE = re.compile(
     r"(?i)\b(india|anywhere\s+in\s+india|remote\s*[-–(/]?\s*india|india\s*[-–)/]?\s*remote)\b"

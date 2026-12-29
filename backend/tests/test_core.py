@@ -711,15 +711,18 @@ def test_aicte_worker_resumes_from_completed_report(database, monkeypatch):
         page = int(request.url.params["page"])
         pages.append(page)
         return httpx.Response(200, json={
-            "items": [{"isOpen": False}], "page": page, "totalPages": 8, "pageSize": 12,
+            "items": [{"isOpen": False}], "page": page, "totalPages": 8, "pageSize": int(request.url.params["pageSize"]),
         })
 
     monkeypatch.setattr(aicte.asyncio, "sleep", no_delay)
     monkeypatch.setattr(worker, "DiscoveryService", lambda: DiscoveryService(
         catalog=[cap], transport=httpx.MockTransport(handler), use_db=False
     ))
+    first = worker.discover({}, lambda: None)
+    assert pages == list(range(1, 9))
+    pages.clear()
     with get_session_factory().begin() as db:
-        db.add(Task(kind="discovery", status="completed", report={"aicte_next_page": 4},
+        db.add(Task(kind="discovery", status="completed", report={**first, "aicte_next_page": 4},
                     idempotency_key=secrets.token_hex(20)))
     report = worker.discover({}, lambda: None)
     assert pages == [1, 4, 5]

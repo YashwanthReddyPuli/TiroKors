@@ -169,6 +169,7 @@ export function SettingsView({
 
   const [keywords, setKeywords] = useState("");
   const [excludedKeywords, setExcludedKeywords] = useState("");
+  const [aicteSkills, setAicteSkills] = useState("");
   const [requiredSkills, setRequiredSkills] = useState("");
   const [preferredSkills, setPreferredSkills] = useState("");
   const [months, setMonths] = useState("");
@@ -205,6 +206,7 @@ export function SettingsView({
     );
     setKeywords(joinCommaList(prefs.keywords));
     setExcludedKeywords(joinCommaList(prefs.excluded_keywords));
+    setAicteSkills(joinCommaList(prefs.aicte_skills ?? []));
     setRequiredSkills(joinCommaList(prefs.required_skills));
     setPreferredSkills(joinCommaList(prefs.preferred_skills));
     setLocations(joinCommaList(prefs.locations));
@@ -327,6 +329,7 @@ export function SettingsView({
         duration_months: durations,
         keywords: splitCommaList(keywords),
         excluded_keywords: splitCommaList(excludedKeywords),
+        aicte_skills: splitCommaList(aicteSkills),
         required_skills: splitCommaList(requiredSkills),
         preferred_skills: splitCommaList(preferredSkills),
         locations: splitCommaList(locations),
@@ -756,6 +759,12 @@ export function SettingsView({
                   placeholder="Compiler tooling, XR developer"
                 />
 
+                <PreferenceList label="AICTE skills (match any)" value={aicteSkills}
+                  onChange={setAicteSkills} placeholder="Leave blank for all skills" />
+                <button type="button" className="btn btn-secondary btn-sm"
+                  onClick={() => setAicteSkills("Python, Artificial Intelligence, Machine Learning, Data Science, Javascript, Deep Learning, Generative AI, Html, Web Development, Computer Vision, AI, CSS, Pytorch, Neural Networks, Tensorflow, Java, Natural Language Processing, Node.Js, React.Js, Large Language Models, AI Engineering, Full Stack Development, Llm")}>
+                  Use 23 AI and web skills
+                </button>
                 <div className="grid-2">
                   <PreferenceList
                     label="Required skills"

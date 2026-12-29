@@ -299,6 +299,12 @@ class DiscoveryService:
         """Execute discovery across enabled, permitted ATS sources with bounded concurrency."""
         started_at = datetime.now(UTC)
         prefs = preferences if preferences is not None else self.get_preferences()
+        modes = prefs.get("work_modes") or []
+        self.aicte.filters = {}
+        if 0 < len(modes) < 3:
+            self.aicte.filters["mode"] = ",".join(m.title() for m in modes)
+        if prefs.get("aicte_skills"):
+            self.aicte.filters["skills"] = ",".join(prefs["aicte_skills"])
         excluded = prefs.get("excluded_keywords")
         excluded_list = [str(x) for x in excluded] if isinstance(excluded, list) else None
         custom_cats_raw = prefs.get("custom_categories")
@@ -344,13 +350,15 @@ class DiscoveryService:
             async with limits[cap.provider], semaphore:
                 try:
                     try:
-                        async with asyncio.timeout(40):
+                        async with asyncio.timeout(
+                            210 if connector is self.aicte and self.aicte.full_sync else 40
+                        ):
                             raw_list = await connector.fetch_postings(
                                 cap.external_key, cap.display_name
                             )
                     except TimeoutError as exc:
                         raise ConnectorError(
-                            "timeout", "Board exceeded the 40 second fetch budget"
+                            "timeout", "Board exceeded its fetch time budget"
                         ) from exc
                     if cap.provider == "smartrecruiters":
                         raw_list, _ = raw_list
@@ -402,6 +410,13 @@ class DiscoveryService:
                     norm = normalize_posting(raw)
                     norm.internship_duration = info.duration or norm.internship_duration
                     norm.role_category = screen.role(norm, custom_categories, excluded_list)
+                    if not norm.role_category and cap.provider == "aicte":
+                        norm.role_category = screen.catalogue_role(
+                            norm,
+                            raw.raw_metadata.get("catalogue_skills"),
+                            custom_categories,
+                            excluded_list,
+                        )
                     if not norm.role_category:
                         rejected["role"] += 1
                         continue
@@ -456,7 +471,9 @@ class DiscoveryService:
             health.status = "degraded" if missing_details or coverage else "operational"
             health.last_success_at = datetime.now(UTC)
             health.last_error = (
-                f"{missing_details} posting descriptions unavailable" if missing_details else coverage
+                f"{missing_details} posting descriptions unavailable"
+                if missing_details
+                else coverage
             )
             health.listings_count = len(kept_for_source)
             return kept_for_source
@@ -474,6 +491,9 @@ class DiscoveryService:
 
         finished_at = datetime.now(UTC)
         summary = DiscoveryRunResult(
+            aicte_pages=self.aicte.pages_read,
+            aicte_total=self.aicte.total,
+            aicte_partial=bool(self.aicte.coverage_note),
             run_id=str(uuid.uuid4()),
             started_at=started_at,
             finished_at=finished_at,

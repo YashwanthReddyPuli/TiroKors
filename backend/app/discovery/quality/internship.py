@@ -15,7 +15,7 @@ _TECH_TRAINEE_CONTEXT_RE = re.compile(
     r"(?i)\b(ai|ml|machine\s+learning|data|software|engineering|developer|tech|graduate|summer)\b"
 )
 _NON_INTERN_TITLE_RE = re.compile(
-    r"(?i)\b(senior|sr\.?|staff|principal|lead|director|vp|head\s+of|manager|architect|account\s+executive)\b"
+    r"(?i)\b(senior|sr\.?|staff|principal|lead(?!\s+(?:generation|acquisition|management|nurturing|conversion)\b)|director|vp|head\s+of|manager|architect|account\s+executive)\b"
 )
 _GRAD_YEAR_RE = re.compile(r"\b(202[5-9]|2030)\b")
 _STUDENT_ELIG_RE = re.compile(

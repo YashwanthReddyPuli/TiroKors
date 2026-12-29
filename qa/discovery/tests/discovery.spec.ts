@@ -215,16 +215,17 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     await signInWithPassword(page, OWNER_TOKEN);
     await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
 
+    test.setTimeout(310_000);
     const reset = await page.request.patch("/api/v1/preferences", {
-      headers: {"X-TiroKors":"1"}, data:{stipend_min_inr:0}
+      headers: {"X-TiroKors":"1"}, data:{stipend_min_inr:0, work_modes:["remote"], aicte_skills:"Python,Artificial Intelligence,Machine Learning,Data Science,Javascript,Deep Learning,Generative AI,Html,Web Development,Computer Vision,AI,CSS,Pytorch,Neural Networks,Tensorflow,Java,Natural Language Processing,Node.Js,React.Js,Large Language Models,AI Engineering,Full Stack Development,Llm".split(",")}
     });
     expect(reset.ok()).toBeTruthy();
     expect((await reset.json()).stipend_min_inr).toBe(0);
-    const runBtn = page.getByRole("button", { name: "Run discovery" }).first();
+    const runBtn = page.getByRole("button", { name: "Full sync", exact: true });
+    const started = page.waitForResponse(res => res.url().includes("/discovery/runs?full_sync=true") && res.request().method() === "POST");
     await runBtn.click();
-    await expect(runBtn).toBeEnabled({
-      timeout: 60_000,
-    });
+    expect((await started).status()).toBe(202);
+    await expect(runBtn).toBeEnabled({ timeout: 285_000 });
 
     // Read honest source health & run summary via authenticated session
     const sourcesRes = await page.request.get("/api/v1/sources");
@@ -244,7 +245,7 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
       if (src.provider === "aicte") {
         expect(src.external_key).toBe("aicte-internship");
         expect(src.policy_status).toBe("unverified");
-        expect(src.listings_count).toBeLessThanOrEqual(36);
+        expect(src.listings_count).toBeLessThanOrEqual((summary.aicte_pages ?? 0) * 50);
       } else {
         expect(src.policy_status).toBe("verified");
       }

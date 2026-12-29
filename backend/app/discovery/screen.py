@@ -76,6 +76,37 @@ def role(item, categories, excluded):
     return None
 
 
+def catalogue_role(item, skills, categories, excluded):
+    """Use published tags and supporting text when the AICTE title is generic."""
+    if not skills or re.search(
+        r"(?i)\b(marketing|sales|recruitment|business development|customer support|human resources)\b",
+        item.title,
+    ):
+        return None
+    evidence = ", ".join(skills)
+    if not re.search(r"[a-zA-Z]", item.title):
+        return None
+    tags = {v.casefold() for v in skills}
+    if "javascript" in tags and tags.intersection({"html5", "css3", "responsive web design"}):
+        evidence += ", web development"
+    if {"javascript", "google apps script", "workflow automation"} <= tags:
+        evidence += ", software development"
+    tagged = item.model_copy(
+        update={"title": evidence, "description": f"{item.title} {item.description or ''}"}
+    )
+    direct = role(tagged, categories, excluded)
+    if direct:
+        return direct
+    # Require technical tags before considering the free-form job description.
+    if not re.search(
+        r"(?i)\b(html5?|css3?|sql|javascript|java|python|cuda|pytorch|tensorflow|llm|ml|ai|c\+\+|react|flutter|iot|robotics|software|computer science)\b",
+        evidence,
+    ):
+        return None
+    body = (item.description or "").split("Skills:")[0][:1800]
+    return role(tagged.model_copy(update={"title": body}), categories, excluded)
+
+
 def compensation(item, floor):
     comp = normalize_compensation(item.description)
     if comp.stipend_min is not None:

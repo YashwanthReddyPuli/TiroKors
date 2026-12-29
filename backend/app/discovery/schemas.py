@@ -137,6 +137,9 @@ class DiscoveryRunResult(BaseModel):
     started_at: datetime
     finished_at: datetime
     rejection_counts: dict[str, int] = Field(default_factory=dict)
+    aicte_pages: int = 0
+    aicte_total: int | None = None
+    aicte_partial: bool = False
     sources_checked: int
     sources_succeeded: int
     sources_failed: int

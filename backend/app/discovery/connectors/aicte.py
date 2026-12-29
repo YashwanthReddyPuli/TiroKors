@@ -84,11 +84,10 @@ def parse_posting(item):
             "currency": "INR",
             "stipend_period": "month" if "/ month" in display.casefold() else None,
         }
-    location = ", ".join(
-        dict.fromkeys(
-            filter(None, [_text(item.get("location"), 250), _text(item.get("state"), 100)])
-        )
-    )
+    location = _text(item.get("location"), 250)
+    state = _text(item.get("state"), 100)
+    if state and state.casefold() not in location.casefold():
+        location = ", ".join(filter(None, [location, state]))
     # Keep the actual published location. In particular, remote alone is not India.
     duration = _text(item.get("duration"), 100)
     skills = _labels(item.get("skills"))
@@ -122,7 +121,7 @@ def parse_posting(item):
         deadline=_date(item.get("deadline"), deadline=True),
         academic_requirements=requirements,
         host_type=_HOST.get(_text(item.get("category"), 80).casefold(), "unknown"),
-        raw_metadata=stipend,
+        raw_metadata={**stipend, "catalogue_skills": skills},
     )
 
 
@@ -131,6 +130,10 @@ class AICTEConnector(BaseConnector):
 
     def __init__(self, *args, max_pages=MAX_PAGES, **kwargs):
         super().__init__(*args, **kwargs)
+        self.full_sync = False
+        self.filters = {}
+        self.pages_read = 0
+        self.total = None
         self.next_page = 2
         self.max_pages = min(MAX_PAGES, max(1, max_pages))
         self.coverage_note = None
@@ -179,12 +182,16 @@ class AICTEConnector(BaseConnector):
             posts = {}
             malformed = 0
             page = 1
-            for scanned in range(1, self.max_pages + 1):
+            size = 50 if self.full_sync else PAGE_SIZE
+            limit = 32 if self.full_sync else self.max_pages
+            self.pages_read = 0
+            self.total = None
+            for scanned in range(1, limit + 1):
                 await asyncio.sleep(2)
                 payload = await self._read(
                     client,
                     CATALOGUE,
-                    params={"sort": "newest", "page": page, "pageSize": PAGE_SIZE},
+                    params={**self.filters, "sort": "newest", "page": page, "pageSize": size},
                     content_type="application/json",
                 )
                 try:
@@ -194,9 +201,9 @@ class AICTEConnector(BaseConnector):
                         type(total_pages) is not int
                         or total_pages < 0
                         or data["page"] != page
-                        or data["pageSize"] != PAGE_SIZE
+                        or data["pageSize"] != size
                         or not isinstance(items, list)
-                        or len(items) > PAGE_SIZE
+                        or len(items) > size
                         or (not items and page < total_pages)
                     ):
                         raise ValueError
@@ -204,16 +211,34 @@ class AICTEConnector(BaseConnector):
                     raise ConnectorError(
                         "invalid_payload", "AICTE catalogue schema changed"
                     ) from exc
+                self.pages_read = scanned
+                self.total = data.get("total")
+                if self.total is not None and (type(self.total) is not int or self.total < 0):
+                    raise ConnectorError("invalid_payload", "Invalid AICTE result count")
+                if self.filters:
+                    for param in ("mode", "skills"):
+                        if param in self.filters:
+                            actual = (data.get("filters") or {}).get(
+                                "modes" if param == "mode" else param, []
+                            )
+                            if {str(v).casefold() for v in actual} != {
+                                v.casefold() for v in self.filters[param].split(",")
+                            }:
+                                raise ConnectorError(
+                                    "invalid_payload", "AICTE ignored requested filters"
+                                )
                 for item in items:
                     posting = parse_posting(item)
                     if posting:
                         posts[posting.external_id] = posting
                     elif not isinstance(item, dict) or item.get("isOpen") is not False:
                         malformed += 1
-                if page >= total_pages or scanned == self.max_pages:
+                if page >= total_pages or scanned == limit:
                     break
                 page = (
-                    self.next_page if page == 1 and 2 <= self.next_page <= total_pages else page + 1
+                    self.next_page
+                    if not self.full_sync and page == 1 and 2 <= self.next_page <= total_pages
+                    else page + 1
                 )
             if malformed or scanned < total_pages:
                 self.coverage_note = (
@@ -222,5 +247,9 @@ class AICTEConnector(BaseConnector):
                 )
             if malformed and not posts:
                 raise ConnectorError("invalid_payload", "No recognizable AICTE rows")
-            self.next_page = page + 1 if page < total_pages else 2
+            if self.full_sync and self.total is not None and len(posts) < self.total:
+                self.coverage_note = (
+                    f"Partial AICTE coverage: {len(posts)} unique open listings of {self.total}."
+                )
+            self.next_page = page + 1 if not self.full_sync and page < total_pages else 2
             return list(posts.values())
