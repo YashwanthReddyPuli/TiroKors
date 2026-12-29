@@ -243,9 +243,8 @@ function WorkspaceShell({
   const [sources, setSources] = useState<ConnectorHealth[]>([]);
   const [lastRun, setLastRun] = useState<DiscoveryRunResult | null>(null);
   const [sourcesLoading, setSourcesLoading] = useState(false);
-  const [regularSearch, setRegularSearch] = useState(false);
-  const [fullSyncStatus, setFullSyncStatus] = useState("");
-  const runningDiscovery = regularSearch || Boolean(fullSyncStatus);
+  const [discoveryStatus, setDiscoveryStatus] = useState("");
+  const runningDiscovery = Boolean(discoveryStatus);
   const [lastRunBanner, setLastRunBanner] = useState<DiscoveryRunResult | null>(null);
 
   const [applications, setApplications] = useState<BackendApplicationRow[] | null>(null);
@@ -450,13 +449,12 @@ function WorkspaceShell({
     return () => controller.abort();
   }, [loadSources, refreshAppsAndAnalytics, refreshNotifications, healthTick]);
 
-  async function handleRunDiscovery(fullSync = false) {
-    if (fullSyncStatus || (regularSearch && !fullSync)) return;
-    if (fullSync) setFullSyncStatus("Requesting full sync…");
-    else setRegularSearch(true);
+  async function handleRunDiscovery() {
+    if (runningDiscovery) return;
+    setDiscoveryStatus("Starting…");
     setOppsError(null);
     try {
-      const result = await triggerDiscoveryRun(fullSync, fullSync ? setFullSyncStatus : undefined);
+      const result = await triggerDiscoveryRun(setDiscoveryStatus);
       setLastRun(result);
       setLastRunBanner(result);
       pushToast(
@@ -469,8 +467,7 @@ function WorkspaceShell({
       setOppsError(msg);
       pushToast(msg, "error");
     } finally {
-      if (fullSync) setFullSyncStatus("");
-      else setRegularSearch(false);
+      setDiscoveryStatus("");
     }
   }
 
@@ -733,20 +730,13 @@ function WorkspaceShell({
                   <Plus size={13} />
                   Import
                 </button>
-                {sources.some(s => s.provider === "aicte" && s.enabled) && (
-                  <button type="button" className="btn btn-secondary btn-sm"
-                    disabled={Boolean(fullSyncStatus) || !apiOnline}
-                    onClick={() => void handleRunDiscovery(true)}>
-                    {fullSyncStatus || "Full sync"}
-                  </button>
-                )}
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
                   disabled={runningDiscovery || !apiOnline}
                   onClick={() => void handleRunDiscovery()}
                 >
-                  {regularSearch ? "Running..." : "Run discovery"}
+                  {discoveryStatus || "Run discovery"}
                 </button>
               </>
             )}

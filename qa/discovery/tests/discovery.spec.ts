@@ -221,8 +221,9 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     });
     expect(reset.ok()).toBeTruthy();
     expect((await reset.json()).stipend_min_inr).toBe(0);
-    const runBtn = page.getByRole("button", { name: "Full sync", exact: true });
-    const started = page.waitForResponse(res => res.url().includes("/discovery/runs?full_sync=true") && res.request().method() === "POST");
+    await expect(page.getByRole("button", { name: "Full sync" })).toHaveCount(0);
+    const runBtn = page.getByRole("button", { name: "Run discovery", exact: true }).first();
+    const started = page.waitForResponse(res => res.url().endsWith("/discovery/runs") && res.request().method() === "POST");
     await runBtn.click();
     expect((await started).status()).toBe(202);
     await expect(runBtn).toBeEnabled({ timeout: 285_000 });
