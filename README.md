@@ -19,7 +19,7 @@ A single-owner dashboard for finding computer science and quant internships in I
 
 </details>
 
-Discovery includes the experimental [AICTE public catalogue](docs/AICTE-access.md) by default. Discovery scans matching pages on first use and after filter changes. Use **Full sync** to repeat the scan. Set `AICTE_PUBLIC_DISCOVERY=0` in `.env` to opt out. Background scheduling remains opt-in.
+Discovery includes the experimental [AICTE public catalogue](docs/AICTE-access.md) by default. Every **Run discovery** request scans matching AICTE pages within the [documented limits](docs/AICTE-access.md). Set `AICTE_PUBLIC_DISCOVERY=0` in `.env` to opt out. Background scheduling remains opt-in.
 
 
 ## Start on Windows

@@ -113,5 +113,5 @@ def list_sources() -> SourcesResponse:
 
 
 @router.post("/discovery/runs", status_code=202)
-def trigger_discovery_run(full_sync: bool = False):
+def trigger_discovery_run(full_sync: bool = True):
     return {"task_id": request_run(full_sync=full_sync)}

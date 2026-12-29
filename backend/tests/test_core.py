@@ -234,6 +234,9 @@ def test_discovery_flow(database, monkeypatch):
     monkeypatch.setattr(worker, "DiscoveryService", lambda: DiscoveryService(catalog=[]))
     task = client.post("discovery/runs").json()["task_id"]
     assert client.post("discovery/runs").json()["task_id"] == task
+    from uuid import UUID
+    with get_session_factory()() as db:
+        assert db.get(Task, UUID(task)).payload["full_sync"] is True
     assert run_once({"discovery": worker.discover}, get_session_factory())
     result = client.get(f"tasks/{task}").json()
     assert result["status"] == "completed" and result["summary"]["sources_checked"] == 0
@@ -727,6 +730,9 @@ def test_aicte_worker_resumes_from_completed_report(database, monkeypatch):
     report = worker.discover({}, lambda: None)
     assert pages == [1, 4, 5]
     assert report["aicte_next_page"] == 6
+    pages.clear()
+    worker.discover({"full_sync": True}, lambda: None)
+    assert pages == list(range(1, 9))
 
 
 def test_full_sync_upgrades_pending_and_queues_once_behind_running(database):
