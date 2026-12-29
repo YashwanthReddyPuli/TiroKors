@@ -98,6 +98,9 @@ export interface DiscoveryRunResult {
   sources_checked: number;
   sources_succeeded: number;
   sources_failed: number;
+  aicte_pages?: number;
+  aicte_total?: number;
+  aicte_partial?: boolean;
   raw_fetched: number;
   rejection_counts?: Record<string, number>;
   internships_kept: number;
@@ -147,6 +150,7 @@ export interface AcademicProfile {
 }
 
 export interface Preferences {
+  aicte_skills?: string[];
   academic_profile?: AcademicProfile;
   match_sort?: OpportunityFilters["sort"];
   match_minimum?: number;

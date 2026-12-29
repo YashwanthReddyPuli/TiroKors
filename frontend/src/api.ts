@@ -225,8 +225,8 @@ export async function fetchSources(signal?: AbortSignal): Promise<SourcesRespons
   return requestJson<SourcesResponse>("/api/v1/sources", { signal });
 }
 
-export async function triggerDiscoveryRun(): Promise<DiscoveryRunResult> {
-  const { task_id } = await requestJson<{ task_id: string }>("/api/v1/discovery/runs", {
+export async function triggerDiscoveryRun(fullSync = false): Promise<DiscoveryRunResult> {
+  const { task_id } = await requestJson<{ task_id: string }>("/api/v1/discovery/runs" + (fullSync ? "?full_sync=true" : ""), {
     method: "POST",
     body: JSON.stringify({}),
   });

@@ -71,8 +71,8 @@ test.describe("Full Application Journey QA (Steps 1–23)", () => {
     }
     await expect(page.getByRole("option", { name: new RegExp(title) })).toHaveCount(1);
     await page.getByRole("option", {name:new RegExp(title)}).click();
-    await page.getByRole("button", { name: /^Save$/ }).click();
-    await expect(page.getByRole("button", { name: /^Saved$/ })).toBeVisible();
+    await page.getByRole("region", { name: "Opportunity details" }).getByRole("button", { name: /^Save$/ }).click();
+    await expect(page.getByRole("region", { name: "Opportunity details" }).getByRole("button", { name: /^Saved$/ })).toBeVisible();
 
     // 7-8. Synthetic PDF and DOCX resume upload
     await page.getByRole("link", { name: "Resumes" }).click();

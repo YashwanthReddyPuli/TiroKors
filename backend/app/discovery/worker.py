@@ -1,6 +1,8 @@
 """Local discovery worker. Scheduled network access is opt-in."""
 
 import asyncio
+import hashlib
+import json
 import logging
 import os
 import time
@@ -18,7 +20,7 @@ from app.matching import match_resume
 from app.models import Task
 
 
-def request_run(interval_hours=None):
+def request_run(interval_hours=None, *, full_sync=False):
     with get_session_factory().begin() as db:
         db.execute(text("SELECT pg_advisory_xact_lock(74006)"))
         latest = db.scalar(
@@ -26,16 +28,44 @@ def request_run(interval_hours=None):
         )
         if latest:
             if latest.status in ("pending", "running"):
+                if full_sync and not latest.payload.get("full_sync"):
+                    from fastapi import HTTPException
+
+                    raise HTTPException(
+                        409, "Wait for the current search to finish before a full sync."
+                    )
                 return latest.id
             if interval_hours and datetime.now(UTC) < latest.created_at + timedelta(
                 hours=interval_hours
             ):
                 return latest.id
-        return enqueue(db, "discovery", f"discovery:{uuid4()}", {})
+        return enqueue(db, "discovery", f"discovery:{uuid4()}", {"full_sync": full_sync})
 
 
 def discover(payload, heartbeat):
     service = DiscoveryService()
+    prefs = read_preferences().model_dump()
+    signature = hashlib.sha256(
+        b"aicte-monthly-5000:"
+        + json.dumps(
+            {
+                k: prefs.get(k)
+                for k in (
+                    "work_modes",
+                    "roles",
+                    "aicte_skills",
+                    "keywords",
+                    "excluded_keywords",
+                    "required_skills",
+                    "locations",
+                    "duration_months",
+                    "stipend_min_inr",
+                )
+            },
+            sort_keys=True,
+        ).encode()
+    ).hexdigest()
+    previous = None
     if os.getenv("AICTE_PUBLIC_DISCOVERY", "1") == "1":
         with get_session_factory().begin() as db:
             previous = db.scalar(
@@ -47,7 +77,11 @@ def discover(payload, heartbeat):
         cursor = (previous or {}).get("aicte_next_page")
         if type(cursor) is int and cursor >= 2:
             service.aicte.next_page = cursor
-    prefs = read_preferences().model_dump()
+        service.aicte.full_sync = bool(payload.get("full_sync")) or (
+            (previous or {}).get("aicte_signature") != signature
+        )
+        if service.aicte.full_sync:
+            service.aicte.next_page = 2
 
     async def execute():
         async with asyncio.timeout(240):
@@ -64,6 +98,9 @@ def discover(payload, heartbeat):
                 f"{result.created_count} new internship listings in Discover.",
             )
     return {
+        "aicte_signature": signature
+        if service.aicte.pages_read and not any(err.provider == "aicte" for err in result.errors)
+        else None,
         "aicte_next_page": service.aicte.next_page,
         "summary": result.model_dump(mode="json"),
         "sources": [s.model_dump(mode="json") for s in service.list_sources()],

@@ -44,6 +44,7 @@ class Preferences(Strict):
     roles: Terms = list(CS_ROLES)
     keywords: Terms = []
     excluded_keywords: Terms = []
+    aicte_skills: Terms = []
     required_skills: Terms = []
     preferred_skills: Terms = []
     locations: Terms = ["India"]

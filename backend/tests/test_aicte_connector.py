@@ -35,8 +35,8 @@ def row(**changes):
     }
 
 
-def payload(page=1, total=1, **changes):
-    return {"page": page, "totalPages": total, "pageSize": 12, "items": [row()], **changes}
+def payload(page=1, pages=1, **changes):
+    return {"page": page, "totalPages": pages, "pageSize": 12, "items": [row()], **changes}
 
 
 @pytest.fixture(autouse=True)
@@ -192,3 +192,108 @@ def test_rotation_resumes_wraps_and_preserves_position_on_error():
     scan()
     assert connector.next_page == 2
     assert pages == [1, 2, 3, 1, 4, 5, 1, 4, 5, 1, 6]
+
+
+def test_filtered_full_sync_beyond_first_36_and_repeat():
+    pages = []
+
+    def handler(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nAllow: /")
+        params = req.url.params
+        assert params["skills"] == "Python,SQL"
+        assert params["mode"] == "Remote"
+        assert params["pageSize"] == "50"
+        page = int(params["page"])
+        pages.append(page)
+        items = [
+            row(id=f"1-INTERNSHIP_{i:08d}", title="Research Intern", skills=["Python"])
+            for i in range((page - 1) * 50, min(page * 50, 186))
+        ]
+        return httpx.Response(
+            200,
+            json=payload(
+                page,
+                4,
+                items=items,
+                total=186,
+                pageSize=50,
+                filters={"modes": ["Remote"], "skills": ["Python", "SQL"]},
+            ),
+        )
+
+    service = DiscoveryService(use_db=False, transport=httpx.MockTransport(handler))
+    service.aicte.full_sync = True
+    prefs = {"work_modes": ["remote"], "aicte_skills": ["Python", "SQL"]}
+    for expected in (186, 0):
+        result = asyncio.run(service.run_discovery(providers=["aicte"], preferences=prefs))
+        assert result.raw_fetched == result.india_eligible_kept == 186
+        assert result.created_count == expected
+        assert not result.aicte_partial
+        assert len(service.list_opportunities()) == 186
+    assert pages == [1, 2, 3, 4] * 2
+
+
+def test_reject_ignored_filter():
+    def handler(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nAllow: /")
+        return httpx.Response(200, json=payload(filters={"skills": []}))
+
+    connector = AICTEConnector(transport=httpx.MockTransport(handler))
+    connector.filters = {"skills": "Python"}
+    with pytest.raises(ConnectorError, match="ignored"):
+        asyncio.run(connector.fetch_postings("aicte-internship", "AICTE"))
+
+
+def test_title_and_location_regressions():
+    from app.discovery.catalog import CS_ROLES, categories_for
+    from app.discovery.quality.internship import evaluate_internship_eligibility as check
+
+    assert check("AI for Lead Generation", employment_type="internship").is_internship
+    assert not check("Lead Developer", employment_type="internship").is_internship
+    listing = normalize_posting(
+        parse_posting(
+            row(
+                title="Marketing Intern",
+                location="Srinagar, Jammu and Kashmir",
+                state="Jammu and Kashmir",
+            )
+        )
+    )
+    screen.locate(listing)
+    assert listing.eligibility_status == "eligible"
+    assert listing.location == "Srinagar, Jammu and Kashmir"
+    assert not screen.catalogue_role(listing, ["Python"], categories_for(CS_ROLES), [])
+
+
+@pytest.mark.parametrize(
+    "amount,display,expected",
+    [
+        (0, "Unpaid", False),
+        (4999, "₹4,999 / month", False),
+        (5000, "₹5,000 / month", True),
+        (10000, "₹10,000 / month", True),
+        (60000, "₹60,000 / year", False),
+        (None, "Negotiable", False),
+    ],
+)
+def test_monthly_floor_and_existing_inbox(amount, display, expected):
+    posting = parse_posting(
+        row(
+            stipend=amount,
+            stipendDisplay=display,
+            stipendMax=80000,
+            description="Potential bonus INR 90000 per month",
+        )
+    )
+    item = normalize_posting(posting)
+    screen.locate(item)
+    assert screen.compensation(item, 0) is expected
+    assert not screen.compensation(item, 12000)
+    service = DiscoveryService(use_db=False)
+    service._opportunities = [item]
+    assert bool(service.list_opportunities()) is expected
+    item.source_provider = "lever"
+    assert service.list_opportunities()
+    assert screen.compensation(item, 0)

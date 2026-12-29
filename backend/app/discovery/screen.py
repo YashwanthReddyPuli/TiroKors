@@ -76,11 +76,64 @@ def role(item, categories, excluded):
     return None
 
 
+def catalogue_role(item, skills, categories, excluded):
+    """Use published tags and supporting text when the AICTE title is generic."""
+    if not skills or re.search(
+        r"(?i)\b(marketing|sales|recruitment|business development|customer support|human resources)\b",
+        item.title,
+    ):
+        return None
+    evidence = ", ".join(skills)
+    if not re.search(r"[a-zA-Z]", item.title):
+        return None
+    tags = {v.casefold() for v in skills}
+    if "javascript" in tags and tags.intersection({"html5", "css3", "responsive web design"}):
+        evidence += ", web development"
+    if {"javascript", "google apps script", "workflow automation"} <= tags:
+        evidence += ", software development"
+    tagged = item.model_copy(
+        update={"title": evidence, "description": f"{item.title} {item.description or ''}"}
+    )
+    direct = role(tagged, categories, excluded)
+    if direct:
+        return direct
+    # Require technical tags before considering the free-form job description.
+    if not re.search(
+        r"(?i)\b(html5?|css3?|sql|javascript|java|python|cuda|pytorch|tensorflow|llm|ml|ai|c\+\+|react|flutter|iot|robotics|software|computer science)\b",
+        evidence,
+    ):
+        return None
+    body = (item.description or "").split("Skills:")[0][:1800]
+    return role(tagged.model_copy(update={"title": body}), categories, excluded)
+
+
+AICTE_MIN_MONTHLY_INR = 5000
+
+
+def is_aicte(item):
+    return item.source_provider == "aicte" or (
+        item.source_provider == "gmail" and item.source_key == "aicte-india.org"
+    )
+
+
+def meets_aicte_stipend(item, floor=0):
+    return (
+        item.currency == "INR"
+        and item.stipend_period == "month"
+        and (item.stipend_min or 0) >= max(AICTE_MIN_MONTHLY_INR, floor)
+    )
+
+
 def compensation(item, floor):
+    if item.source_provider == "aicte":
+        # Never replace the published lower bound with figures from ad copy.
+        return meets_aicte_stipend(item, floor)
     comp = normalize_compensation(item.description)
     if comp.stipend_min is not None:
         item.stipend_min, item.stipend_max = comp.stipend_min, comp.stipend_max
         item.currency, item.stipend_period = comp.currency, comp.period
+    if is_aicte(item):
+        return meets_aicte_stipend(item, floor)
     if not floor:
         return True
     if item.currency != "INR" or item.stipend_period not in ("year", "month"):

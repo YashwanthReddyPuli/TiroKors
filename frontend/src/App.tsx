@@ -448,11 +448,11 @@ function WorkspaceShell({
     return () => controller.abort();
   }, [loadSources, refreshAppsAndAnalytics, refreshNotifications, healthTick]);
 
-  async function handleRunDiscovery() {
+  async function handleRunDiscovery(fullSync = false) {
     setRunningDiscovery(true);
     setOppsError(null);
     try {
-      const result = await triggerDiscoveryRun();
+      const result = await triggerDiscoveryRun(fullSync);
       setLastRun(result);
       setLastRunBanner(result);
       pushToast(
@@ -728,6 +728,13 @@ function WorkspaceShell({
                   <Plus size={13} />
                   Import
                 </button>
+                {sources.some(s => s.provider === "aicte" && s.enabled) && (
+                  <button type="button" className="btn btn-secondary btn-sm"
+                    disabled={runningDiscovery || !apiOnline}
+                    onClick={() => void handleRunDiscovery(true)}>
+                    Full sync
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
