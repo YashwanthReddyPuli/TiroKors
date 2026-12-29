@@ -174,8 +174,6 @@ def normalize_posting(raw: RawPosting, now: datetime | None = None) -> Normalize
         stipend_max = meta_max if isinstance(meta_max, int) else meta_min
         currency = str(meta_curr) if isinstance(meta_curr, str) and meta_curr else "INR"
         stipend_period = str(meta_period) if isinstance(meta_period, str) else None
-    elif raw.source_provider == "aicte":
-        stipend_min = stipend_max = currency = stipend_period = None
     else:
         stipend_min, stipend_max, currency, stipend_period = extract_inr_stipend(description)
 

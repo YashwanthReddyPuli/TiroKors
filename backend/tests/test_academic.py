@@ -77,7 +77,7 @@ def test_authenticated_aicte_alert_and_no_host_inference():
     deadline = (now + timedelta(days=9)).date().isoformat()
     payload = mail(
         f"Software Engineer Intern\nSynthetic Labs\nBengaluru, India\nSkills: Python, SQL\n"
-        f"Stipend: INR 5000/month\nDegree: B.Tech\nApply by: {deadline}\n{LINK}?tracking=private"
+        f"Degree: B.Tech\nApply by: {deadline}\n{LINK}?tracking=private"
     )
     payload["headers"][0]["value"] = "internship@aicte-india.org"
     payload["headers"][1]["value"] = "mx.google.com; dmarc=pass header.from=aicte-india.org"

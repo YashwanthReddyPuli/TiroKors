@@ -107,33 +107,11 @@ def catalogue_role(item, skills, categories, excluded):
     return role(tagged.model_copy(update={"title": body}), categories, excluded)
 
 
-AICTE_MIN_MONTHLY_INR = 5000
-
-
-def is_aicte(item):
-    return item.source_provider == "aicte" or (
-        item.source_provider == "gmail" and item.source_key == "aicte-india.org"
-    )
-
-
-def meets_aicte_stipend(item, floor=0):
-    return (
-        item.currency == "INR"
-        and item.stipend_period == "month"
-        and (item.stipend_min or 0) >= max(AICTE_MIN_MONTHLY_INR, floor)
-    )
-
-
 def compensation(item, floor):
-    if item.source_provider == "aicte":
-        # Never replace the published lower bound with figures from ad copy.
-        return meets_aicte_stipend(item, floor)
     comp = normalize_compensation(item.description)
     if comp.stipend_min is not None:
         item.stipend_min, item.stipend_max = comp.stipend_min, comp.stipend_max
         item.currency, item.stipend_period = comp.currency, comp.period
-    if is_aicte(item):
-        return meets_aicte_stipend(item, floor)
     if not floor:
         return True
     if item.currency != "INR" or item.stipend_period not in ("year", "month"):

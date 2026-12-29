@@ -225,16 +225,18 @@ export async function fetchSources(signal?: AbortSignal): Promise<SourcesRespons
   return requestJson<SourcesResponse>("/api/v1/sources", { signal });
 }
 
-export async function triggerDiscoveryRun(fullSync = false): Promise<DiscoveryRunResult> {
+export async function triggerDiscoveryRun(fullSync = false, onStatus?: (label: string) => void): Promise<DiscoveryRunResult> {
   const { task_id } = await requestJson<{ task_id: string }>("/api/v1/discovery/runs" + (fullSync ? "?full_sync=true" : ""), {
     method: "POST",
     body: JSON.stringify({}),
   });
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < (fullSync ? 330 : 150); i++) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
     const task = await requestJson<{ status: string; summary: DiscoveryRunResult | null }>(
       "/api/v1/tasks/" + encodeURIComponent(task_id),
     );
+    if (task.status === "pending") onStatus?.("Full sync queued");
+    if (task.status === "running") onStatus?.("Syncing…");
     if (task.status === "completed" && task.summary) return task.summary;
     if (task.status === "failed") throw new Error("Discovery failed. Check the worker logs.");
   }

@@ -243,7 +243,9 @@ function WorkspaceShell({
   const [sources, setSources] = useState<ConnectorHealth[]>([]);
   const [lastRun, setLastRun] = useState<DiscoveryRunResult | null>(null);
   const [sourcesLoading, setSourcesLoading] = useState(false);
-  const [runningDiscovery, setRunningDiscovery] = useState(false);
+  const [regularSearch, setRegularSearch] = useState(false);
+  const [fullSyncStatus, setFullSyncStatus] = useState("");
+  const runningDiscovery = regularSearch || Boolean(fullSyncStatus);
   const [lastRunBanner, setLastRunBanner] = useState<DiscoveryRunResult | null>(null);
 
   const [applications, setApplications] = useState<BackendApplicationRow[] | null>(null);
@@ -449,10 +451,12 @@ function WorkspaceShell({
   }, [loadSources, refreshAppsAndAnalytics, refreshNotifications, healthTick]);
 
   async function handleRunDiscovery(fullSync = false) {
-    setRunningDiscovery(true);
+    if (fullSyncStatus || (regularSearch && !fullSync)) return;
+    if (fullSync) setFullSyncStatus("Requesting full sync…");
+    else setRegularSearch(true);
     setOppsError(null);
     try {
-      const result = await triggerDiscoveryRun(fullSync);
+      const result = await triggerDiscoveryRun(fullSync, fullSync ? setFullSyncStatus : undefined);
       setLastRun(result);
       setLastRunBanner(result);
       pushToast(
@@ -465,7 +469,8 @@ function WorkspaceShell({
       setOppsError(msg);
       pushToast(msg, "error");
     } finally {
-      setRunningDiscovery(false);
+      if (fullSync) setFullSyncStatus("");
+      else setRegularSearch(false);
     }
   }
 
@@ -730,9 +735,9 @@ function WorkspaceShell({
                 </button>
                 {sources.some(s => s.provider === "aicte" && s.enabled) && (
                   <button type="button" className="btn btn-secondary btn-sm"
-                    disabled={runningDiscovery || !apiOnline}
+                    disabled={Boolean(fullSyncStatus) || !apiOnline}
                     onClick={() => void handleRunDiscovery(true)}>
-                    Full sync
+                    {fullSyncStatus || "Full sync"}
                   </button>
                 )}
                 <button
@@ -741,7 +746,7 @@ function WorkspaceShell({
                   disabled={runningDiscovery || !apiOnline}
                   onClick={() => void handleRunDiscovery()}
                 >
-                  {runningDiscovery ? "Running..." : "Run discovery"}
+                  {regularSearch ? "Running..." : "Run discovery"}
                 </button>
               </>
             )}
