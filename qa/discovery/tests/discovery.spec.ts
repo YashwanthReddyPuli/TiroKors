@@ -210,7 +210,7 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
     await expect(job).toBeVisible();
   });
 
-  test("live discovery check through UI against enabled verified boards only", async ({ page }) => {
+  test("live discovery checks verified boards and the experimental AICTE catalogue", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await signInWithPassword(page, OWNER_TOKEN);
     await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
@@ -241,7 +241,13 @@ test.describe("TK-05 Authenticated Discovery & Browser QA", () => {
       (s: { enabled: boolean; provider: string }) => s.enabled && s.provider !== "manual",
     );
     for (const src of enabledAtsSources) {
-      expect(src.policy_status).toBe("verified");
+      if (src.provider === "aicte") {
+        expect(src.external_key).toBe("aicte-internship");
+        expect(src.policy_status).toBe("unverified");
+        expect(src.listings_count).toBeLessThanOrEqual(36);
+      } else {
+        expect(src.policy_status).toBe("verified");
+      }
     }
     expect(summary).toBeTruthy();
     expect(enabledAtsSources.length).toBeGreaterThan(0);
