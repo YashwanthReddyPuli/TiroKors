@@ -91,6 +91,7 @@ class DiscoveryService:
         self.config = config or ConnectorConfig()
         self._transport = transport
         self.use_db = use_db
+        self.aicte = AICTEConnector(config=self.config, transport=transport)
         self._connectors: dict[str, BaseConnector] = {
             "smartrecruiters": SmartRecruitersAdapter(
                 config=ExpansionHttpConfig(
@@ -98,7 +99,7 @@ class DiscoveryService:
                 ),
                 transport=transport,
             ),
-            "aicte": AICTEConnector(config=self.config, transport=transport),
+            "aicte": self.aicte,
             "greenhouse": GreenhouseConnector(config=self.config, transport=transport),
             "lever": LeverConnector(config=self.config, transport=transport),
             "ashby": AshbyConnector(config=self.config, transport=transport),

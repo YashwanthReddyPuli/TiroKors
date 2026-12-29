@@ -417,7 +417,7 @@ INVESTIGATED_PORTAL_CATALOG: list[SourceCapability] = [
         auth_required=False,
         availability="Public frontend JSON observed; supported access not confirmed",
         usage_restrictions="Explicit permission required; no login or challenge bypass",
-        rate_limit_note="Newest 3 pages per run, 2 seconds between requests; no retries",
+        rate_limit_note="Newest page plus up to two rotating pages, 2 seconds between requests; no retries",
         data_quality="Partial, structured catalogue",
         enabled=False,
     ),

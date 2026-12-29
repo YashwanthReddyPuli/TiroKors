@@ -688,3 +688,39 @@ def test_persistent_rankings(database, monkeypatch):
     assert next(r for r in listings() if r["id"] == first)["best_match"]["score"] == 0
     assert client.delete("resumes/" + js).status_code == 200
     assert all(r["best_match"] is None for r in listings())
+
+
+def test_aicte_worker_resumes_from_completed_report(database, monkeypatch):
+    import httpx
+
+    from app.discovery import worker
+    from app.discovery.connectors import aicte
+    from app.discovery.registry import get_full_source_catalog
+    from app.discovery.service import DiscoveryService
+
+    monkeypatch.setenv("AICTE_PUBLIC_DISCOVERY", "1")
+    cap = next(x for x in get_full_source_catalog() if x.provider == "aicte")
+    pages = []
+
+    async def no_delay(_):
+        pass
+
+    def handler(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\\nAllow: /")
+        page = int(request.url.params["page"])
+        pages.append(page)
+        return httpx.Response(200, json={
+            "items": [{"isOpen": False}], "page": page, "totalPages": 8, "pageSize": 12,
+        })
+
+    monkeypatch.setattr(aicte.asyncio, "sleep", no_delay)
+    monkeypatch.setattr(worker, "DiscoveryService", lambda: DiscoveryService(
+        catalog=[cap], transport=httpx.MockTransport(handler), use_db=False
+    ))
+    with get_session_factory().begin() as db:
+        db.add(Task(kind="discovery", status="completed", report={"aicte_next_page": 4},
+                    idempotency_key=secrets.token_hex(20)))
+    report = worker.discover({}, lambda: None)
+    assert pages == [1, 4, 5]
+    assert report["aicte_next_page"] == 6

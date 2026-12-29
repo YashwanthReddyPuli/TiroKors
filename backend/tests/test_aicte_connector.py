@@ -158,3 +158,34 @@ def test_permission_flag_and_discovery_flow(monkeypatch):
     assert result.created_count == 1
     assert len(service.list_opportunities(source="aicte")) == 1
     assert result.rejection_counts["expired"] == 1
+
+
+def test_rotation_resumes_wraps_and_preserves_position_on_error():
+    pages = []
+    block = False
+
+    def handler(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nAllow: /")
+        page = int(req.url.params["page"])
+        pages.append(page)
+        if block and page == 5:
+            return httpx.Response(429)
+        return httpx.Response(200, json=payload(page, 6))
+
+    connector = AICTEConnector(transport=httpx.MockTransport(handler))
+
+    def scan():
+        asyncio.run(connector.fetch_postings("aicte-internship", "AICTE"))
+
+    scan()
+    assert connector.next_page == 4
+    block = True
+    with pytest.raises(ConnectorError):
+        scan()
+    assert connector.next_page == 4
+    block = False
+    scan()
+    scan()
+    assert connector.next_page == 2
+    assert pages == [1, 2, 3, 1, 4, 5, 1, 4, 5, 1, 6]

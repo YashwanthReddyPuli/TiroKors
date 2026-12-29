@@ -131,6 +131,7 @@ class AICTEConnector(BaseConnector):
 
     def __init__(self, *args, max_pages=MAX_PAGES, **kwargs):
         super().__init__(*args, **kwargs)
+        self.next_page = 2
         self.max_pages = min(MAX_PAGES, max(1, max_pages))
         self.coverage_note = None
 
@@ -177,7 +178,8 @@ class AICTEConnector(BaseConnector):
                 raise ConnectorError("policy_blocked", "AICTE robots policy requires review")
             posts = {}
             malformed = 0
-            for page in range(1, self.max_pages + 1):
+            page = 1
+            for scanned in range(1, self.max_pages + 1):
                 await asyncio.sleep(2)
                 payload = await self._read(
                     client,
@@ -208,13 +210,17 @@ class AICTEConnector(BaseConnector):
                         posts[posting.external_id] = posting
                     elif not isinstance(item, dict) or item.get("isOpen") is not False:
                         malformed += 1
-                if page >= total_pages:
+                if page >= total_pages or scanned == self.max_pages:
                     break
-            if malformed or page < total_pages:
+                page = (
+                    self.next_page if page == 1 and 2 <= self.next_page <= total_pages else page + 1
+                )
+            if malformed or scanned < total_pages:
                 self.coverage_note = (
-                    f"Bounded AICTE scan: {page}/{total_pages} pages; "
+                    f"Bounded AICTE scan: {scanned}/{total_pages} pages; "
                     f"{malformed} unsupported rows. Partial coverage."
                 )
             if malformed and not posts:
                 raise ConnectorError("invalid_payload", "No recognizable AICTE rows")
+            self.next_page = page + 1 if page < total_pages else 2
             return list(posts.values())
