@@ -265,3 +265,35 @@ def test_title_and_location_regressions():
     assert listing.eligibility_status == "eligible"
     assert listing.location == "Srinagar, Jammu and Kashmir"
     assert not screen.catalogue_role(listing, ["Python"], categories_for(CS_ROLES), [])
+
+
+@pytest.mark.parametrize(
+    "amount,display,expected",
+    [
+        (0, "Unpaid", False),
+        (4999, "₹4,999 / month", False),
+        (5000, "₹5,000 / month", True),
+        (10000, "₹10,000 / month", True),
+        (60000, "₹60,000 / year", False),
+        (None, "Negotiable", False),
+    ],
+)
+def test_monthly_floor_and_existing_inbox(amount, display, expected):
+    posting = parse_posting(
+        row(
+            stipend=amount,
+            stipendDisplay=display,
+            stipendMax=80000,
+            description="Potential bonus INR 90000 per month",
+        )
+    )
+    item = normalize_posting(posting)
+    screen.locate(item)
+    assert screen.compensation(item, 0) is expected
+    assert not screen.compensation(item, 12000)
+    service = DiscoveryService(use_db=False)
+    service._opportunities = [item]
+    assert bool(service.list_opportunities()) is expected
+    item.source_provider = "lever"
+    assert service.list_opportunities()
+    assert screen.compensation(item, 0)

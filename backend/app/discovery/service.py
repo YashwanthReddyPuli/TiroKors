@@ -175,6 +175,8 @@ class DiscoveryService:
         profile = AcademicProfile.model_validate(self.get_preferences().get("academic_profile", {}))
         now = datetime.now(UTC)
         for opp in items:
+            if screen.is_aicte(opp) and not screen.meets_aicte_stipend(opp):
+                continue
             opp = opp.model_copy()
             opp.academic_status, opp.academic_reasons = assess(opp.academic_requirements, profile)
             if academic_status and opp.academic_status != academic_status:

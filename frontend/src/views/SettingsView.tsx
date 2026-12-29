@@ -759,6 +759,7 @@ export function SettingsView({
                   placeholder="Compiler tooling, XR developer"
                 />
 
+                <p className="setting-copy">AICTE listings require a confirmed stipend of at least ₹5,000/month. A higher minimum in your settings still applies.</p>
                 <PreferenceList label="AICTE skills (match any)" value={aicteSkills}
                   onChange={setAicteSkills} placeholder="Leave blank for all skills" />
                 <button type="button" className="btn btn-secondary btn-sm"

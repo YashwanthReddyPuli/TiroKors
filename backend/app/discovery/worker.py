@@ -46,7 +46,8 @@ def discover(payload, heartbeat):
     service = DiscoveryService()
     prefs = read_preferences().model_dump()
     signature = hashlib.sha256(
-        json.dumps(
+        b"aicte-monthly-5000:"
+        + json.dumps(
             {
                 k: prefs.get(k)
                 for k in (
