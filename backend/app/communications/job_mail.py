@@ -65,7 +65,7 @@ def job_url(raw, root):
     if root == "aicte-india.org":
         if url.scheme != "https" or url.netloc != "internship.aicte-india.org":
             return None
-        if re.fullmatch(r"/internships/1-INTERNSHIP_[a-zA-Z0-9]{8,100}/?", url.path):
+        if re.fullmatch(r"/internships/1-INTERNSHIP(?:GOV)?_[a-zA-Z0-9]{8,100}/?", url.path):
             return "https://internship.aicte-india.org" + url.path.rstrip("/")
         if url.path == "/internship-details.php":
             uid = parse_qs(url.query).get("uid", [""])[0]

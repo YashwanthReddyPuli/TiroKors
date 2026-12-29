@@ -21,6 +21,7 @@ from app.discovery.connectors import (
     LeverConnector,
     ManualConnector,
 )
+from app.discovery.connectors.aicte import AICTEConnector
 from app.discovery.deduplication import deduplicate_opportunities
 from app.discovery.india_expansion import SmartRecruitersAdapter
 from app.discovery.india_expansion.base import ExpansionHttpConfig
@@ -90,6 +91,7 @@ class DiscoveryService:
         self.config = config or ConnectorConfig()
         self._transport = transport
         self.use_db = use_db
+        self.aicte = AICTEConnector(config=self.config, transport=transport)
         self._connectors: dict[str, BaseConnector] = {
             "smartrecruiters": SmartRecruitersAdapter(
                 config=ExpansionHttpConfig(
@@ -97,6 +99,7 @@ class DiscoveryService:
                 ),
                 transport=transport,
             ),
+            "aicte": self.aicte,
             "greenhouse": GreenhouseConnector(config=self.config, transport=transport),
             "lever": LeverConnector(config=self.config, transport=transport),
             "ashby": AshbyConnector(config=self.config, transport=transport),
@@ -316,7 +319,7 @@ class DiscoveryService:
             for s in self.catalog
             if s.provider in self._connectors
             and s.enabled
-            and (s.policy_status == "verified" or include_unverified)
+            and (s.policy_status == "verified" or include_unverified or s.provider == "aicte")
             and (not providers or s.provider in providers)
         ]
 
@@ -449,10 +452,11 @@ class DiscoveryService:
                 norm.id = str(uuid.uuid4())
                 kept_for_source.append(norm)
 
-            health.status = "degraded" if missing_details else "operational"
+            coverage = getattr(connector, "coverage_note", None)
+            health.status = "degraded" if missing_details or coverage else "operational"
             health.last_success_at = datetime.now(UTC)
             health.last_error = (
-                f"{missing_details} posting descriptions unavailable" if missing_details else None
+                f"{missing_details} posting descriptions unavailable" if missing_details else coverage
             )
             health.listings_count = len(kept_for_source)
             return kept_for_source
