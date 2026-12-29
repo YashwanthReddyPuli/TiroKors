@@ -3,11 +3,12 @@
 import base64
 import hashlib
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from email.utils import getaddresses
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlencode, urlsplit
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -15,6 +16,7 @@ from app.api.v1.core import Preferences
 from app.communications.gmail.sync import GMAIL_API_BASE, GmailSyncAdapter
 from app.communications.live import gateway
 from app.core.database import get_session_factory
+from app.discovery.academic import AcademicRequirements
 from app.discovery.normalizer import extract_skills, normalize_posting
 from app.discovery.schemas import RawPosting
 from app.discovery.store import merge_in_session
@@ -32,6 +34,7 @@ ROOTS = (
     "cutshort.io",
     "hirist.tech",
     "unstop.com",
+    "aicte-india.org",
 )
 
 
@@ -58,6 +61,18 @@ def job_url(raw, root):
     try:
         url = urlsplit(raw)
     except ValueError:
+        return None
+    if root == "aicte-india.org":
+        if url.scheme != "https" or url.netloc != "internship.aicte-india.org":
+            return None
+        if re.fullmatch(r"/internships/1-INTERNSHIP_[a-zA-Z0-9]{8,100}/?", url.path):
+            return "https://internship.aicte-india.org" + url.path.rstrip("/")
+        if url.path == "/internship-details.php":
+            uid = parse_qs(url.query).get("uid", [""])[0]
+            if re.fullmatch(r"[a-zA-Z0-9+/=]{8,180}", uid):
+                return "https://internship.aicte-india.org/internship-details.php?" + urlencode(
+                    {"uid": uid}
+                )
         return None
     if url.scheme != "https" or url.netloc not in {root, "www." + root, "in." + root}:
         return None
@@ -208,6 +223,42 @@ def listing_fields(fields):
     return *values, "\n".join(description) or None, mode
 
 
+def aicte_metadata(fields):
+    """Recognize explicit labels only in authenticated email cards; no link fetching."""
+    deadline = None
+    host = "unknown"
+    data = {}
+    evidence = []
+    for line in fields:
+        if m := re.fullmatch(r"(?i)(?:apply by|deadline):\s*(\d{4}-\d{2}-\d{2})", line):
+            try:
+                deadline = datetime.combine(
+                    datetime.strptime(m[1], "%Y-%m-%d").date(),
+                    time.max,
+                    ZoneInfo("Asia/Kolkata"),
+                ).astimezone(UTC)
+            except ValueError:
+                pass
+        if m := re.fullmatch(
+            r"(?i)host type:\s*(government|public sector|academic|private|nonprofit)", line
+        ):
+            host = m[1].lower().replace(" ", "_")
+        if m := re.fullmatch(r"(?i)(degree|branch):\s*([\w .,/&-]{1,150})", line):
+            if m[2].casefold() not in {"any", "all"}:
+                data["degrees" if m[1].lower() == "degree" else "branches"] = [
+                    part.strip() for part in m[2].split(",") if part.strip()
+                ]
+                evidence.append(line)
+        if m := re.fullmatch(r"(?i)graduation year:\s*(20\d{2})", line):
+            data["graduation_years"] = [int(m[1])]
+            evidence.append(line)
+    return (
+        deadline,
+        host,
+        AcademicRequirements(evidence="\n".join(evidence), **data) if data else None,
+    )
+
+
 def parse_alert(payload, prefs, now):
     root = sender(payload)
     if not root:
@@ -219,6 +270,9 @@ def parse_alert(payload, prefs, now):
             if not parsed:
                 continue
             title, company, location, description, mode = parsed
+            deadline, host, criteria = (
+                aicte_metadata(fields) if root == "aicte-india.org" else (None, "unknown", None)
+            )
             raw = RawPosting(
                 external_id=hashlib.sha256(link.encode()).hexdigest(),
                 title=title,
@@ -226,6 +280,9 @@ def parse_alert(payload, prefs, now):
                 location=location,
                 description=description,
                 work_mode_hint=mode,
+                deadline=deadline,
+                host_type=host,
+                academic_requirements=criteria,
                 apply_url=link,
                 source_url=link,
                 source_provider="gmail",

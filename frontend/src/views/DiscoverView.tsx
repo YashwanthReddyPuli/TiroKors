@@ -248,6 +248,8 @@ export function DiscoverView({
   const advancedCount =
     (filters.location.trim() ? 1 : 0) +
     (filters.source ? 1 : 0) +
+    (filters.academic_status ? 1 : 0) +
+    (filters.host_type ? 1 : 0) +
     (filters.stipend_min ? 1 : 0) +
     (filters.posted_window && filters.posted_window !== "all" ? 1 : 0) +
     (filters.min_score ? 1 : 0) +
@@ -555,6 +557,16 @@ export function DiscoverView({
                 </select>
               </label>
 
+              <label className="field"><span className="field-label">Academic eligibility</span>
+                <select className="select" value={filters.academic_status ?? ""} onChange={e => onFiltersChange({...filters, academic_status: e.target.value})}>
+                  <option value="">All</option><option value="eligible">Eligible</option><option value="needs_review">Needs review</option><option value="ineligible">Ineligible</option>
+                </select>
+              </label>
+              <label className="field"><span className="field-label">Host organisation</span>
+                <select className="select" value={filters.host_type ?? ""} onChange={e => onFiltersChange({...filters, host_type: e.target.value})}>
+                  <option value="">All</option><option value="government">Government</option><option value="public_sector">Public sector</option><option value="academic">Academic</option><option value="private">Private</option><option value="nonprofit">Nonprofit</option><option value="unknown">Unknown</option>
+                </select>
+              </label>
               <label className="field">
                 <span className="field-label">Minimum match (%)</span>
                 <input className="input" type="number" min={0} max={100} placeholder="Any"
@@ -580,6 +592,7 @@ export function DiscoverView({
                   }
                 >
                   <option value="match">Best match first</option>
+                  <option value="urgent">Urgency and match</option>
                   <option value="deadline">Closest deadline</option>
                   <option value="stipend">Highest monthly stipend</option>
                   <option value="newest">Newest first</option>
@@ -886,6 +899,9 @@ export function DiscoverView({
                   <span className="fact-label">{selected.posted_at ? "Posted" : "Discovered"}</span>
                   <span className="fact-value tabular">{formatIstDateOnly(selected.posted_at ?? selected.first_seen_at)}</span>
                 </div>
+                {selected.host_type && selected.host_type !== "unknown" && <div className="fact-cell"><span className="fact-label">Host</span><span className="fact-value">{selected.host_type.replace("_"," ")}</span></div>}
+                {selected.academic_status && (selected.academic_status !== "needs_review" || selected.academic_reasons?.some(r => r !== "No structured academic criteria published.")) && <div className="fact-cell"><span className="fact-label">Academic eligibility</span><span className="fact-value" title={selected.academic_reasons?.join("; ")}>{selected.academic_status.replace("_"," ")}</span></div>}
+                {selected.academic_reasons?.some(r => r !== "No structured academic criteria published.") && <div className="fact-cell"><span className="fact-label">Academic criteria</span><span className="fact-value">{selected.academic_reasons.join(" · ")}</span></div>}
                 {selected.deadline && <div className="fact-cell">
                   <span className="fact-label">Apply by</span><span className="fact-value">{formatIstDateOnly(selected.deadline)}</span>
                 </div>}

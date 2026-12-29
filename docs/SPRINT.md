@@ -43,3 +43,7 @@ Draft PR #48 adds local shortlisting, labeled Gmail alerts and opt-in private Te
 PR #48 follow-up adds related project evidence, optional host-side embeddings, nine email link patterns and synthetic Gmail-to-Telegram database integration coverage. Live message formats, owner delivery and installed model quality need owner-environment verification. AGY's company source work remains independent.
 
 TK-30/31 in draft PR #51 integrate 51 verified boards from #49. Requests are paced per ATS with bounded SmartRecruiters pagination. TK-32/33 add an Azure VM template, encrypted backup and health timers with disposable recovery checks. TK-34 includes the sidebar and Settings changes from #50. Password integration awaits the separate authentication handoff. No cloud resources provisioned.
+
+## TK-38 · Academic discovery (v1.1.0 groundwork)
+
+Academic profile, independent eligibility status, structured requirements, host-type and urgency filters, AICTE authenticated Gmail link handling. Direct AICTE source is still disabled pending a documented and permitted retrieval route. See [access investigation](AICTE-access.md).

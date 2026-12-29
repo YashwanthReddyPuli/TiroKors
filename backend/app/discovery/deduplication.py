@@ -122,6 +122,12 @@ def deduplicate_opportunities(
                 target.external_id,
             ):
                 target.work_mode = item.work_mode
+                target.deadline = item.deadline or target.deadline
+                target.academic_requirements = (
+                    item.academic_requirements or target.academic_requirements
+                )
+                if item.host_type != "unknown":
+                    target.host_type = item.host_type
                 if item.title == target.title:
                     if item.role_category:
                         target.role_category = item.role_category
@@ -143,6 +149,12 @@ def deduplicate_opportunities(
                 target.stipend_max = item.stipend_max
                 target.currency = item.currency
                 target.stipend_period = item.stipend_period
+            if target.academic_requirements is None and item.academic_requirements:
+                target.academic_requirements = item.academic_requirements
+            if target.host_type == "unknown" and item.host_type != "unknown":
+                target.host_type = item.host_type
+            if target.deadline is None and item.deadline:
+                target.deadline = item.deadline
             existing_prov = {
                 (p.get("provider"), p.get("source_key"), p.get("external_id"))
                 for p in target.provenance

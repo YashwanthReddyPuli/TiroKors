@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.core.database import get_session_factory
 from app.core.owner import require_owner
+from app.discovery.academic import AcademicProfile
 from app.discovery.catalog import CS_ROLES
 from app.models import Preference, Task
 
@@ -32,8 +33,9 @@ class Alerts(Strict):
 
 
 class Preferences(Strict):
+    academic_profile: AcademicProfile = Field(default_factory=AcademicProfile)
     match_sort: Literal[
-        "match", "newest", "deadline", "stipend", "preferred", "company", "title"
+        "match", "newest", "deadline", "urgent", "stipend", "preferred", "company", "title"
     ] = "match"
     match_minimum: int = Field(0, ge=0, le=100)
     hide_applied: bool = False
@@ -73,6 +75,10 @@ def patch_preferences(patch: Preferences) -> Preferences:
         if "notifications" in changes:
             changes["notifications"] = (
                 row.settings.get("notifications", {}) | changes["notifications"]
+            )
+        if "academic_profile" in changes:
+            changes["academic_profile"] = (
+                row.settings.get("academic_profile", {}) | changes["academic_profile"]
             )
         updated = Preferences.model_validate(row.settings | changes)
         previous = Preferences.model_validate(row.settings)

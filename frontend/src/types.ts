@@ -48,6 +48,9 @@ export interface NormalizedOpportunity {
   review_warnings?: string[];
   eligibility_status: EligibilityStatus;
   eligibility_reason: string | null;
+  academic_status?: "eligible" | "ineligible" | "needs_review";
+  academic_reasons?: string[];
+  host_type?: string;
   apply_url: string | null;
   source_url: string | null;
   source_name: string;
@@ -134,7 +137,17 @@ export interface NotificationSettings {
   quiet_end?: number;
 }
 
+export interface AcademicProfile {
+  degree: string;
+  branch: string;
+  graduation_year: number | null;
+  semester: number | null;
+  cgpa: number | null;
+  available_months: number | null;
+}
+
 export interface Preferences {
+  academic_profile?: AcademicProfile;
   match_sort?: OpportunityFilters["sort"];
   match_minimum?: number;
   select_best_resume?: boolean;
@@ -166,7 +179,9 @@ export interface OpportunityFilters {
   india_only: boolean;
   min_score?: number;
   hide_applied?: boolean;
-  sort: "match" | "deadline" | "stipend" | "newest" | "company" | "title" | "preferred";
+  academic_status?: string;
+  host_type?: string;
+  sort: "match" | "urgent" | "deadline" | "stipend" | "newest" | "company" | "title" | "preferred";
   stipend_min?: string;
   posted_window?: "all" | "24h" | "7d" | "30d";
 }

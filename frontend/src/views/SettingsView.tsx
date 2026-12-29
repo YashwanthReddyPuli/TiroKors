@@ -39,6 +39,7 @@ import {
 import { PreferenceList } from "../components/PreferenceList";
 import { PageSkeleton } from "../components/ui/Skeleton";
 import type {
+  AcademicProfile,
   NotificationsResponse,
   Preferences,
   ThemePreference,
@@ -180,6 +181,7 @@ export function SettingsView({
   const [notifyTelegram, setNotifyTelegram] = useState(false);
   const [notifyEmail, setNotifyEmail] = useState(false);
   const [gmailJobs, setGmailJobs] = useState(false);
+  const [academic, setAcademic] = useState<AcademicProfile>({degree: "", branch: "", graduation_year: null, semester: null, cgpa: null, available_months: null});
   const [matchSort, setMatchSort] = useState<Preferences["match_sort"]>("match");
   const [minimum, setMinimum] = useState(0);
   const [hideApplied, setHideApplied] = useState(false);
@@ -215,6 +217,7 @@ export function SettingsView({
     setNotifyTelegram(Boolean(prefs.notifications?.telegram));
     setNotifyEmail(Boolean(prefs.notifications?.email));
     setGmailJobs(Boolean(prefs.gmail_jobs));
+    setAcademic(prefs.academic_profile ?? {degree: "", branch: "", graduation_year: null, semester: null, cgpa: null, available_months: null});
     setMatchSort(prefs.match_sort ?? "match");
     setMinimum(prefs.match_minimum ?? 0);
     setHideApplied(prefs.hide_applied ?? false);
@@ -314,6 +317,7 @@ export function SettingsView({
     setSaving(true);
     try {
       const updated = await patchPreferences({
+        academic_profile: academic,
         match_sort: matchSort,
         match_minimum: minimum,
         hide_applied: hideApplied,
@@ -783,6 +787,7 @@ export function SettingsView({
                       onChange={e => setMatchSort(e.target.value as Preferences["match_sort"])}>
                       <option value="match">Best match first</option>
                       <option value="newest">Newest first</option>
+                      <option value="urgent">Urgency and match</option>
                       <option value="deadline">Closest deadline</option>
                       <option value="stipend">Highest monthly stipend</option>
                       <option value="preferred">Preferred skills first</option>
@@ -804,6 +809,15 @@ export function SettingsView({
                     <input type="checkbox" checked={hideApplied} onChange={e => setHideApplied(e.target.checked)} />
                     Hide already applied
                   </label>
+                </div>
+                <h3>Academic profile</h3>
+                <p className="setting-copy">Optional. Used locally to check explicit academic criteria independently of resume scores.</p>
+                <div className="grid-2">
+                  <label className="field"><span className="field-label">Degree</span><input className="input" maxLength={100} placeholder="B.Tech" value={academic.degree} onChange={e => setAcademic({...academic, degree: e.target.value})}/></label>
+                  <label className="field"><span className="field-label">Branch</span><input className="input" maxLength={100} placeholder="Computer Science" value={academic.branch} onChange={e => setAcademic({...academic, branch: e.target.value})}/></label>
+                  {([["graduation_year","Graduation year",1900,2100,1],["semester","Semester",1,20,1],["cgpa","CGPA (out of 10)",0,10,.01],["available_months","Available months",1,60,1]] as const).map(([key,label,min,max,step]) =>
+                    <label key={key} className="field"><span className="field-label">{label}</span><input className="input" type="number" min={min} max={max} step={step} value={academic[key] ?? ""} onChange={e => setAcademic({...academic,[key]:e.target.value === "" ? null : Number(e.target.value)})}/></label>
+                  )}
                 </div>
                 <p className="setting-copy">
                   You can override the resume before preparing a draft. Manage private match alerts in Notifications.

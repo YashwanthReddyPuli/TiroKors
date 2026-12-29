@@ -110,6 +110,18 @@ def test_owner(database):
         == 200
     )
     assert client.patch(endpoint, headers=headers, json={"unknown": True}).status_code == 422
+    assert client.patch(
+        endpoint, headers=headers, json={"academic_profile": {"degree": "B.Tech", "semester": 5}}
+    ).is_success
+    assert client.patch(
+        endpoint, headers=headers, json={"academic_profile": {"branch": "CSE"}}
+    ).is_success
+    profile = client.get(endpoint).json()["academic_profile"]
+    assert profile["degree"] == "B.Tech" and profile["branch"] == "CSE" and profile["semester"] == 5
+    assert (
+        client.patch(endpoint, headers=headers, json={"academic_profile": {"cgpa": 11}}).status_code
+        == 422
+    )
     schedule = {"quiet_start": 23, "quiet_end": 8, "digest_hour": 0}
     assert (
         client.patch(endpoint, headers=headers, json={"notifications": schedule}).status_code == 200
