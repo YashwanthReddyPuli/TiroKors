@@ -187,6 +187,8 @@ export async function fetchOpportunities(
   if (filters.work_mode) params.set("work_mode", filters.work_mode);
   if (filters.source) params.set("source", filters.source);
   if (filters.status) params.set("status", filters.status);
+  if (filters.academic_status) params.set("academic_status", filters.academic_status);
+  if (filters.host_type) params.set("host_type", filters.host_type);
   params.set("india_only", String(filters.india_only));
   params.set("sort", filters.sort);
   if (filters.min_score) params.set("min_score", String(filters.min_score));

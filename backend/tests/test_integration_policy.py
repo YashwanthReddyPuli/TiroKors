@@ -21,7 +21,11 @@ def sample(location="Bengaluru, IN", title="AI/ML Intern"):
 
 def test_catalog_and_access():
     boards = [s for s in get_full_source_catalog() if s.enabled and s.provider != "manual"]
-    assert all(s.policy_status == "verified" for s in boards)
+    for source in boards:
+        if (source.provider, source.external_key) == ("aicte", "aicte-internship"):
+            assert source.policy_status == "unverified"
+        else:
+            assert source.policy_status == "verified"
     assert len({(s.provider, s.external_key.casefold()) for s in boards}) == len(boards) >= 126
     client = TestClient(app)
     for path in ("notifications", "analytics?format=csv", "opportunities/x/materials/y"):

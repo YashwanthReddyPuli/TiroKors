@@ -36,6 +36,17 @@ def request_run(interval_hours=None):
 
 def discover(payload, heartbeat):
     service = DiscoveryService()
+    if os.getenv("AICTE_PUBLIC_DISCOVERY", "1") == "1":
+        with get_session_factory().begin() as db:
+            previous = db.scalar(
+                select(Task.report)
+                .where(Task.kind == "discovery", Task.status == "completed")
+                .order_by(Task.created_at.desc())
+                .limit(1)
+            )
+        cursor = (previous or {}).get("aicte_next_page")
+        if type(cursor) is int and cursor >= 2:
+            service.aicte.next_page = cursor
     prefs = read_preferences().model_dump()
 
     async def execute():
@@ -53,6 +64,7 @@ def discover(payload, heartbeat):
                 f"{result.created_count} new internship listings in Discover.",
             )
     return {
+        "aicte_next_page": service.aicte.next_page,
         "summary": result.model_dump(mode="json"),
         "sources": [s.model_dump(mode="json") for s in service.list_sources()],
     }

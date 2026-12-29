@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, HttpUrl, computed_field
 
+from app.discovery.academic import AcademicRequirements, AcademicStatus, HostType
 from app.discovery.risk import warnings
 
 WorkMode = Literal["remote", "hybrid", "onsite", "unknown"]
@@ -33,6 +34,8 @@ class RawPosting(BaseModel):
     posted_at: datetime | None = None
     deadline: datetime | None = None
     is_remote_hint: bool | None = None
+    academic_requirements: AcademicRequirements | None = None
+    host_type: HostType = "unknown"
     raw_metadata: dict[str, object] = Field(default_factory=dict)
 
 
@@ -59,6 +62,12 @@ class NormalizedOpportunity(BaseModel):
     role_category: str | None = None
     eligibility_status: EligibilityStatus = "needs_review"
     eligibility_reason: str | None = None
+    academic_requirements: AcademicRequirements | None = None
+    academic_status: AcademicStatus = "needs_review"
+    academic_reasons: list[str] = Field(
+        default_factory=lambda: ["No structured academic criteria published."]
+    )
+    host_type: HostType = "unknown"
     apply_url: str | None = None
     source_url: str | None = None
     source_name: str
@@ -155,5 +164,7 @@ class ManualImportPayload(BaseModel):
     currency: str | None = Field(default=None, max_length=10)
     stipend_period: str | None = Field(default=None, max_length=32)
     eligibility: str | None = Field(default=None, max_length=500)
+    academic_requirements: AcademicRequirements | None = None
+    host_type: HostType = "unknown"
     posted_at: datetime | None = None
     deadline: datetime | None = None

@@ -12,6 +12,7 @@ from typing import Protocol
 import httpx
 
 from app.discovery import screen, store
+from app.discovery.academic import AcademicProfile, assess, deadline_utc, urgency_key
 from app.discovery.base import BaseConnector, ConnectorConfig, ConnectorError
 from app.discovery.catalog import CS_ROLES, FAMILIES, categories_for
 from app.discovery.connectors import (
@@ -20,6 +21,7 @@ from app.discovery.connectors import (
     LeverConnector,
     ManualConnector,
 )
+from app.discovery.connectors.aicte import AICTEConnector
 from app.discovery.deduplication import deduplicate_opportunities
 from app.discovery.india_expansion import SmartRecruitersAdapter
 from app.discovery.india_expansion.base import ExpansionHttpConfig
@@ -89,6 +91,7 @@ class DiscoveryService:
         self.config = config or ConnectorConfig()
         self._transport = transport
         self.use_db = use_db
+        self.aicte = AICTEConnector(config=self.config, transport=transport)
         self._connectors: dict[str, BaseConnector] = {
             "smartrecruiters": SmartRecruitersAdapter(
                 config=ExpansionHttpConfig(
@@ -96,6 +99,7 @@ class DiscoveryService:
                 ),
                 transport=transport,
             ),
+            "aicte": self.aicte,
             "greenhouse": GreenhouseConnector(config=self.config, transport=transport),
             "lever": LeverConnector(config=self.config, transport=transport),
             "ashby": AshbyConnector(config=self.config, transport=transport),
@@ -147,6 +151,8 @@ class DiscoveryService:
         sort: str = "match",
         min_score: int = 0,
         hide_applied: bool = False,
+        academic_status: str | None = None,
+        host_type: str | None = None,
     ) -> list[NormalizedOpportunity]:
         items = list(self._opportunities)
         if self.use_db:
@@ -166,7 +172,19 @@ class DiscoveryService:
         preferred = (
             self.get_preferences().get("preferred_skills", []) if sort == "preferred" else []
         )
+        profile = AcademicProfile.model_validate(self.get_preferences().get("academic_profile", {}))
+        now = datetime.now(UTC)
         for opp in items:
+            opp = opp.model_copy()
+            opp.academic_status, opp.academic_reasons = assess(opp.academic_requirements, profile)
+            if academic_status and opp.academic_status != academic_status:
+                continue
+            if host_type and opp.host_type != host_type:
+                continue
+            if opp.deadline and deadline_utc(opp.deadline) < now and opp.listing_status == "active":
+                opp.listing_status = "expired"
+            if not status and opp.listing_status == "expired":
+                continue
             if min_score and (not opp.best_match or opp.best_match["score"] < min_score):
                 continue
             if india_only and opp.eligibility_status != "eligible":
@@ -184,7 +202,19 @@ class DiscoveryService:
             if work_mode and opp.work_mode != work_mode:
                 continue
             if source and opp.source_provider != source:
-                continue
+                if not (
+                    source == "aicte"
+                    and (
+                        opp.source_provider == "gmail"
+                        and opp.source_key == "aicte-india.org"
+                        or any(
+                            p.get("provider") == "gmail"
+                            and p.get("source_key") == "aicte-india.org"
+                            for p in opp.provenance
+                        )
+                    )
+                ):
+                    continue
             if loc_lower and loc_lower not in (opp.location or "").lower():
                 continue
             if q_lower:
@@ -215,8 +245,12 @@ class DiscoveryService:
             filtered.sort(
                 key=lambda item: item.best_match["score"] if item.best_match else -1, reverse=True
             )
+        elif sort == "urgent":
+            filtered.sort(key=lambda item: urgency_key(item, now))
         elif sort == "deadline":
-            filtered.sort(key=lambda item: item.deadline or datetime.max.replace(tzinfo=UTC))
+            filtered.sort(
+                key=lambda item: deadline_utc(item.deadline) or datetime.max.replace(tzinfo=UTC)
+            )
         elif sort == "stipend":
             filtered.sort(
                 key=lambda item: (
@@ -285,7 +319,7 @@ class DiscoveryService:
             for s in self.catalog
             if s.provider in self._connectors
             and s.enabled
-            and (s.policy_status == "verified" or include_unverified)
+            and (s.policy_status == "verified" or include_unverified or s.provider == "aicte")
             and (not providers or s.provider in providers)
         ]
 
@@ -418,10 +452,11 @@ class DiscoveryService:
                 norm.id = str(uuid.uuid4())
                 kept_for_source.append(norm)
 
-            health.status = "degraded" if missing_details else "operational"
+            coverage = getattr(connector, "coverage_note", None)
+            health.status = "degraded" if missing_details or coverage else "operational"
             health.last_success_at = datetime.now(UTC)
             health.last_error = (
-                f"{missing_details} posting descriptions unavailable" if missing_details else None
+                f"{missing_details} posting descriptions unavailable" if missing_details else coverage
             )
             health.listings_count = len(kept_for_source)
             return kept_for_source

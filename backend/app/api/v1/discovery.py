@@ -57,6 +57,8 @@ def list_opportunities(
     sort: str = Query(default="match"),
     min_score: int = Query(default=0, ge=0, le=100),
     hide_applied: bool = False,
+    academic_status: str | None = Query(default=None, max_length=32),
+    host_type: str | None = Query(default=None, max_length=32),
 ) -> OpportunitiesResponse:
     service = get_discovery_service()
     items = service.list_opportunities(
@@ -70,6 +72,8 @@ def list_opportunities(
         sort=sort,
         min_score=min_score,
         hide_applied=hide_applied,
+        academic_status=academic_status,
+        host_type=host_type,
     )
     return OpportunitiesResponse(items=items, total=len(items))
 

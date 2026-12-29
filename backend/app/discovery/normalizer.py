@@ -6,6 +6,7 @@ import html
 import re
 from datetime import UTC, datetime
 
+from app.discovery.academic import deadline_utc
 from app.discovery.schemas import NormalizedOpportunity, RawPosting, WorkMode
 from app.skill_terms import ADDITIONAL_SKILLS, mentions
 
@@ -180,7 +181,7 @@ def normalize_posting(raw: RawPosting, now: datetime | None = None) -> Normalize
     skills = extract_skills(f"{raw.title}\n{description or ''}")
 
     listing_status = "active"
-    if raw.deadline and raw.deadline < current_time:
+    if raw.deadline and deadline_utc(raw.deadline) < current_time:
         listing_status = "expired"
 
     return NormalizedOpportunity(
@@ -206,7 +207,9 @@ def normalize_posting(raw: RawPosting, now: datetime | None = None) -> Normalize
         source_provider=raw.source_provider,
         source_key=raw.source_key,
         posted_at=raw.posted_at,
-        deadline=raw.deadline,
+        deadline=deadline_utc(raw.deadline),
+        academic_requirements=raw.academic_requirements,
+        host_type=raw.host_type,
         first_seen_at=current_time,
         last_seen_at=current_time,
         listing_status=listing_status,

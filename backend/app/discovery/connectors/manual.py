@@ -33,6 +33,8 @@ class ManualConnector:
             source_key="manual-import",
             posted_at=payload.posted_at,
             deadline=payload.deadline,
+            academic_requirements=payload.academic_requirements,
+            host_type=payload.host_type,
             raw_metadata={
                 "stipend_min": payload.stipend_min,
                 "stipend_max": payload.stipend_max,

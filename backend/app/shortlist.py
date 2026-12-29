@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.api.v1.core import Preferences
 from app.core.database import get_session_factory
 from app.discovery import screen
+from app.discovery.academic import assess, urgency_key
 from app.discovery.catalog import CS_ROLES, categories_for
 from app.discovery.normalizer import extract_skills
 from app.discovery.quality.internship import evaluate_internship_eligibility
@@ -20,6 +21,8 @@ from app.rankings import lock_rankings, refresh
 
 def eligible(item, prefs, now):
     if item.listing_status not in ("active", "saved") or item.review_warnings:
+        return False
+    if assess(item.academic_requirements, prefs.academic_profile)[0] == "ineligible":
         return False
     result = evaluate_internship_eligibility(
         item.title,
@@ -53,7 +56,7 @@ def safe(value):
     return re.sub(r"[^\w +#&(),/-]", " ", value or "")[:80].strip()
 
 
-def alert_details(item, match, skills, required):
+def alert_details(item, match, skills, required, profile=None):
     details = [safe(item.location)]
     if item.work_mode != "unknown":
         details.append(item.work_mode.capitalize())
@@ -76,6 +79,9 @@ def alert_details(item, match, skills, required):
         lines.append(
             ("Required gaps: " if gaps else "Gaps: ") + ", ".join((gaps or match.missing)[:3])
         )
+    if item.academic_requirements and profile:
+        status, _ = assess(item.academic_requirements, profile)
+        lines.append("Academic eligibility: " + status.replace("_", " "))
     return "\n".join(lines)
 
 
@@ -92,7 +98,15 @@ def refresh_matches(now, send=False):
         if not send or not since:
             return []
         applied = set(db.scalars(select(Application.opportunity_id)))
-        for item in items:
+        for item in sorted(
+            items,
+            key=lambda item: urgency_key(
+                item.model_copy(update={"best_match": {"score": cached[UUID(item.id)].score}})
+                if UUID(item.id) in cached
+                else item,
+                now,
+            ),
+        ):
             uid = UUID(item.id)
             match = cached.get(uid)
             if not match or not eligible(item, prefs, now):
@@ -114,7 +128,7 @@ def refresh_matches(now, send=False):
                 key=key, message=message, delivery={"telegram": "outcome_unknown"}
             )
             if db.scalar(stmt.on_conflict_do_nothing().returning(Notice.key)):
-                body = alert_details(item, match, skills, required)
+                body = alert_details(item, match, skills, required, prefs.academic_profile)
 
                 pending.append((key, message, body + "\nReview in TiroKors → Discover"))
     return pending
