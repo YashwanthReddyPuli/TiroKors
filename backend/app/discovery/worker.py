@@ -36,7 +36,7 @@ def request_run(interval_hours=None):
 
 def discover(payload, heartbeat):
     service = DiscoveryService()
-    if os.getenv("AICTE_PUBLIC_DISCOVERY") == "1":
+    if os.getenv("AICTE_PUBLIC_DISCOVERY", "1") == "1":
         with get_session_factory().begin() as db:
             previous = db.scalar(
                 select(Task.report)

@@ -413,10 +413,10 @@ INVESTIGATED_PORTAL_CATALOG: list[SourceCapability] = [
         external_key="aicte-internship",
         display_name="AICTE Internship Portal",
         policy_status="unverified",
-        integration_method="Experimental anonymous catalogue (permission required); optional Gmail alerts",
+        integration_method="Experimental anonymous catalogue (bounded public reads); optional Gmail alerts",
         auth_required=False,
         availability="Public frontend JSON observed; supported access not confirmed",
-        usage_restrictions="Explicit permission required; no login or challenge bypass",
+        usage_restrictions="Public listings only. Respect portal terms and robots policy.",
         rate_limit_note="Newest page plus up to two rotating pages, 2 seconds between requests; no retries",
         data_quality="Partial, structured catalogue",
         enabled=False,
@@ -462,7 +462,7 @@ def get_full_source_catalog() -> list[SourceCapability]:
     names = {b.display_name.casefold() for b in boards.values() if b.enabled}
     visible = [b for b in boards.values() if b.enabled or b.display_name.casefold() not in names]
     portals = [
-        s.model_copy(update={"enabled": os.getenv("AICTE_PUBLIC_DISCOVERY") == "1"})
+        s.model_copy(update={"enabled": os.getenv("AICTE_PUBLIC_DISCOVERY", "1") == "1"})
         if s.provider == "aicte" else s
         for s in INVESTIGATED_PORTAL_CATALOG
     ]

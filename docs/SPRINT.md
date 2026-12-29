@@ -46,4 +46,4 @@ TK-30/31 in draft PR #51 integrate 51 verified boards from #49. Requests are pac
 
 ## TK-38 · Academic discovery (v1.1.0 groundwork)
 
-Academic profile, independent eligibility status, structured requirements, host-type and urgency filters, AICTE authenticated Gmail link handling. Experimental anonymous catalogue connector is contract-tested and disabled by default pending permission; bounded live public JSON observations are documented. See [access investigation](AICTE-access.md).
+Academic profile, independent eligibility status, structured requirements, host-type and urgency filters, AICTE authenticated Gmail link handling. Experimental anonymous catalogue connector is contract-tested and enabled by default with an opt-out; bounded live public JSON observations are documented. See [access investigation](AICTE-access.md).

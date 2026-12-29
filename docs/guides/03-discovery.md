@@ -20,7 +20,7 @@ Click **Sources (...)** in the topbar to open the **Source health** drawer. Sour
 - **Verified:** Public documented ATS feeds actively queried.
 - **Unverified:** Company board tokens requiring live validation before enabling.
 - **Manual only:** Owner-supplied imports.
-- **Unsupported:** Restricted portals (LinkedIn, Internshala, Naukri, Indeed, Wellfound, Unstop, Foundit, Cutshort, Hirist, AICTE) — never scraped automatically.
+- **Unsupported:** Restricted portals (LinkedIn, Internshala, Naukri, Indeed, Wellfound, Unstop, Foundit, Cutshort, Hirist) — never scraped automatically.
 
 ## Manual Opportunity Import
 For postings from unsupported portals:
@@ -73,4 +73,4 @@ The [CS feed audit](https://github.com/YashwanthReddyPuli/TiroKors/actions/runs/
 
 Settings → Matching includes an optional academic profile. Academic eligibility is separate from geographic eligibility and resume match. It evaluates explicit structured requirements against your degree, branch, graduation year, semester, CGPA and availability. Missing or incomplete evidence stays Needs review. Explicit mismatches suppress automatic match alerts. Use More filters to select academic status and host type; unknown host types are never assumed to be government. Urgency and match sorts deadlines within three and seven days ahead of other listings, then uses resume score. Expired active listings are omitted from the default inbox.
 
-AICTE's public anonymous frontend JSON catalogue was observed live on 29 December 2026. An experimental adapter is implemented but off by default. Set `AICTE_PUBLIC_DISCOVERY=1` only after AICTE confirms permitted automated access; scheduled discovery also requires `AUTO_DISCOVERY=1`. It samples the newest page and up to two rotating older pages (at most 36 cards) per run and reports partial coverage; it is not an official API or complete historical index. Authenticated AICTE alert messages in the existing opt-in Gmail job label can also be processed if they contain recognizable cards and official posting URLs; native alert availability is unverified. See [access investigation](../AICTE-access.md).
+AICTE's public anonymous frontend JSON catalogue was observed live on 29 December 2026. The experimental adapter is enabled by default. Set `AICTE_PUBLIC_DISCOVERY=0` to disable it. Scheduled discovery still requires `AUTO_DISCOVERY=1`. It samples the newest page and up to two rotating older pages (at most 36 cards) per run and reports partial coverage; it is not an official API or complete historical index. Authenticated AICTE alert messages in the existing opt-in Gmail job label can also be processed if they contain recognizable cards and official posting URLs; native alert availability is unverified. See [access investigation](../AICTE-access.md).

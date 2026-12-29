@@ -1,7 +1,7 @@
-"""Opt-in experimental adapter for the anonymous AICTE catalogue.
+"""Experimental adapter for the anonymous AICTE catalogue.
 
-The observed frontend contract is not an officially supported API. Enable only
-after obtaining permission. No login, cookies, challenge handling or retries.
+The observed frontend contract is not an officially supported API. Enabled by default.
+No login, cookies, challenge handling or retries.
 """
 
 from __future__ import annotations

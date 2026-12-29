@@ -134,6 +134,9 @@ def test_schema_change_stops():
 def test_permission_flag_and_discovery_flow(monkeypatch):
     monkeypatch.delenv("AICTE_PUBLIC_DISCOVERY", raising=False)
     cap = next(x for x in get_full_source_catalog() if x.provider == "aicte")
+    assert cap.enabled and cap.policy_status == "unverified"
+    monkeypatch.setenv("AICTE_PUBLIC_DISCOVERY", "0")
+    cap = next(x for x in get_full_source_catalog() if x.provider == "aicte")
     assert not cap.enabled and cap.policy_status == "unverified"
     monkeypatch.setenv("AICTE_PUBLIC_DISCOVERY", "1")
     cap = next(x for x in get_full_source_catalog() if x.provider == "aicte")

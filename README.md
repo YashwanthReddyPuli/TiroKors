@@ -19,6 +19,9 @@ A single-owner dashboard for finding computer science and quant internships in I
 
 </details>
 
+Discovery includes the experimental [AICTE public catalogue](docs/AICTE-access.md) by default. Each search checks up to 36 public listings. Set `AICTE_PUBLIC_DISCOVERY=0` in `.env` to opt out. Background scheduling remains opt-in.
+
+
 ## Start on Windows
 
 For a **new installation**, start Docker Desktop in Linux container mode. Run these commands in PowerShell from a folder where you keep private projects. Git and PowerShell 5.1 or later are required. Docker supplies the application runtimes.

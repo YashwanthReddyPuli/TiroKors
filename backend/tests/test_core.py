@@ -698,7 +698,7 @@ def test_aicte_worker_resumes_from_completed_report(database, monkeypatch):
     from app.discovery.registry import get_full_source_catalog
     from app.discovery.service import DiscoveryService
 
-    monkeypatch.setenv("AICTE_PUBLIC_DISCOVERY", "1")
+    monkeypatch.delenv("AICTE_PUBLIC_DISCOVERY", raising=False)
     cap = next(x for x in get_full_source_catalog() if x.provider == "aicte")
     pages = []
 

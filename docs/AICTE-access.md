@@ -12,7 +12,7 @@
 
 ## Experimental connector
 
-The adapter is implemented and contract-tested but **disabled by default**. After AICTE confirms permitted automated public catalogue access, an operator may set `AICTE_PUBLIC_DISCOVERY=1` in the local ignored `.env` and recreate the backend and worker. With `AUTO_DISCOVERY=1`, the worker includes it in its normal schedule. Source policy stays visibly unverified until a supported contract is established. Do not enable it while permission is unresolved.
+The experimental public catalogue is enabled by default on manual and scheduled discovery runs. Set `AICTE_PUBLIC_DISCOVERY=0` to exclude it and recreate the backend and worker. Scheduling requires `AUTO_DISCOVERY=1`. AICTE has not confirmed official support or ongoing access terms. Review the portal terms before use.
 
 The adapter checks robots policy, uses an identifiable user agent, fetches the newest page and up to two rotating older pages of 12 cards with two seconds between each request, and stops on unexpected responses or any non-200 status (including 429). No retries, login, session reuse, redirects, private endpoints, arbitrary URL fetch or full-detail crawling. A partial scan is reported as degraded with a coverage note. It is a recent-listings sample, not a complete backfill or guaranteed recall of all CS internships. Pagination and coverage can change upstream. The worker stores the next page in the completed discovery task report. It wraps at the last page and keeps its position on request failure. Page boundaries shift as listings change, so some listings may be missed.
 
