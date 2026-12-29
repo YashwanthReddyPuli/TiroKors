@@ -23,21 +23,21 @@ from app.models import Task
 def request_run(interval_hours=None, *, full_sync=False):
     with get_session_factory().begin() as db:
         db.execute(text("SELECT pg_advisory_xact_lock(74006)"))
-        latest = db.scalar(
-            select(Task).where(Task.kind == "discovery").order_by(Task.created_at.desc()).limit(1)
-        )
-        if latest:
-            if latest.status in ("pending", "running"):
-                if full_sync and not latest.payload.get("full_sync"):
-                    from fastapi import HTTPException
-
-                    raise HTTPException(
-                        409, "Wait for the current search to finish before a full sync."
-                    )
-                return latest.id
-            if interval_hours and datetime.now(UTC) < latest.created_at + timedelta(
-                hours=interval_hours
-            ):
+        discovery = select(Task).where(Task.kind == "discovery").order_by(Task.created_at.desc())
+        active = db.scalars(
+            discovery.where(Task.status.in_(("pending", "running"))).with_for_update()
+        ).all()
+        for task in active:
+            if not full_sync or task.payload.get("full_sync"):
+                return task.id
+        for task in active:
+            if task.status == "pending":
+                task.payload = {**task.payload, "full_sync": True}
+                return task.id
+        # A running worker already holds a copy of its payload. Queue one follow-up.
+        if interval_hours:
+            latest = db.scalar(discovery.limit(1))
+            if latest and datetime.now(UTC) < latest.created_at + timedelta(hours=interval_hours):
                 return latest.id
         return enqueue(db, "discovery", f"discovery:{uuid4()}", {"full_sync": full_sync})
 
@@ -46,8 +46,7 @@ def discover(payload, heartbeat):
     service = DiscoveryService()
     prefs = read_preferences().model_dump()
     signature = hashlib.sha256(
-        b"aicte-monthly-5000:"
-        + json.dumps(
+        json.dumps(
             {
                 k: prefs.get(k)
                 for k in (

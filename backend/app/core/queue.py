@@ -23,6 +23,18 @@ def enqueue(db: Session, kind: str, key: str, payload: dict) -> UUID:
 
 
 def claim(db: Session, kinds: list[str]) -> Task | None:
+    if "discovery" in kinds:
+        # Serialize discovery claims with request_run, even with multiple workers.
+        db.execute(select(func.pg_advisory_xact_lock(74006)))
+        running = db.scalar(
+            select(Task.id).where(
+                Task.kind == "discovery", Task.status == "running", Task.lease_until > func.now()
+            ).limit(1)
+        )
+        if running:
+            kinds = [kind for kind in kinds if kind != "discovery"]
+            if not kinds:
+                return None
     expired = and_(Task.status == "running", Task.lease_until <= func.now())
     db.execute(
         update(Task)

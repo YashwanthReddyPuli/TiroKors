@@ -727,3 +727,32 @@ def test_aicte_worker_resumes_from_completed_report(database, monkeypatch):
     report = worker.discover({}, lambda: None)
     assert pages == [1, 4, 5]
     assert report["aicte_next_page"] == 6
+
+
+def test_full_sync_upgrades_pending_and_queues_once_behind_running(database):
+    from app.discovery.worker import request_run
+
+    factory = get_session_factory()
+    pending = request_run()
+    assert request_run(full_sync=True) == pending
+    with factory.begin() as db:
+        first = claim(db, ["discovery"])
+        assert first.id == pending and first.payload["full_sync"]
+    assert request_run(full_sync=True) == pending
+    with factory.begin() as db:
+        assert transition(db, pending, 1, "success")
+    regular = request_run()
+    with factory.begin() as db:
+        current = claim(db, ["discovery"])
+        assert current.id == regular and not current.payload["full_sync"]
+    queued = request_run(full_sync=True)
+    assert queued != regular
+    assert request_run(full_sync=True) == queued
+    assert request_run(interval_hours=2) == queued
+    with factory.begin() as db:
+        assert claim(db, ["discovery"]) is None
+        assert transition(db, regular, 1, "success")
+    with factory.begin() as db:
+        followup = claim(db, ["discovery"])
+        assert followup.id == queued and followup.payload["full_sync"]
+        assert transition(db, queued, 1, "success")
